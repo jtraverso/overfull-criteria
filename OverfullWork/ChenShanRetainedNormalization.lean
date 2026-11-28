@@ -50,39 +50,19 @@ theorem exists_retained_normalization {I K : Type*} [Fintype I]
           ε*((A i).card:ℝ) ≤ X.card → ε*((A j).card:ℝ) ≤ Y.card →
           |density (retainedDigraph R) X Y -
             (d/ρ (parent i) (parent j))*density (retainedDigraph G) X Y| ≤ δ+2*γ/ε) := by
-  let η := min 1 (min (δ*τ) (δ*(τ*ε)^2))
-  have hη : 0 < η := lt_min (by norm_num) (lt_min (by positivity) (by positivity))
-  have hη₂ : η ≤ 2 := (min_le_left _ _).trans (by norm_num)
-  obtain ⟨N,hN⟩ := exists_normalization_sample (I := I) η hη hη₂
+  obtain ⟨N,hN⟩ := exists_coarse_rate_sample (I := I) (K := K) τ ε δ hτ hε hδ
   refine ⟨N,?_⟩
   intro V _ hn G U A owner parent request ρ d α γ hDis hParent hOpp hCells hAdded
     hSym hρ hd hdρ hα hγ hCap hOrig
   let O := originalEdges G U
-  let p : Sym2 V → ℝ :=
-    Sym2.lift ⟨fun x y => d/ρ (owner x) (owner y),fun x y => by
-      change d/ρ (owner x) (owner y) = d/ρ (owner y) (owner x)
-      rw [hSym (owner x) (owner y)]⟩
-  have hRate (x y : V) : p s(x,y) = d/ρ (owner x) (owner y) := rfl
-  have hp : ∀ e, 0 ≤ p e := by
-    intro e
-    induction e using Sym2.inductionOn with
-    | _ x y => rw [hRate]; exact div_nonneg hd (hρ _ _).le
-  have hpOne : ∀ e, p e ≤ 1 := by
-    intro e
-    induction e using Sym2.inductionOn with
-    | _ x y => rw [hRate]; exact (div_le_one (hρ _ _)).mpr (hdρ _ _)
-  obtain ⟨S,hSO,hDegree,hCut⟩ := hN hn O A p hp hpOne
+  obtain ⟨S,hSO,hDegree,hCut⟩ :=
+    hN hn O A owner parent (fun a b => d/ρ a b) hParent hCells
+      (fun a b => by rw [hSym a b])
+      (fun a b => div_nonneg hd (hρ a b).le)
+      (fun a b => (div_le_one (hρ a b)).mpr (hdρ a b))
   have hOG : O ≤ G := fun _ _ h => h.1
   have hOAgree : ∀ x ∉ U, ∀ y ∉ U, G.Adj x y ↔ O.Adj x y :=
     fun _ hx _ hy => ⟨fun h => ⟨h,hx,hy⟩,And.left⟩
-  let n : ℝ := Fintype.card V
-  have hn₀ : 0 ≤ n := Nat.cast_nonneg _
-  have hDegreeBudget (i : I) : η*n ≤ δ*(A i).card := by
-    calc
-      _ ≤ (δ*τ)*n := mul_le_mul_of_nonneg_right
-        ((min_le_right _ _).trans (min_le_left _ _)) hn₀
-      _ = δ*(τ*n) := by ring
-      _ ≤ _ := mul_le_mul_of_nonneg_left (hCells i) hδ.le
   have hSample (x : V) (hx : x ∉ U) (i : I) (hi : request x i) :
       |(((A i).filter (S.Adj x)).card : ℝ)-d*(A i).card| ≤ (α+δ)*(A i).card := by
     let r := d/ρ (owner x) (parent i)
@@ -92,15 +72,8 @@ theorem exists_retained_normalization {I K : Type*} [Fintype I]
       ext y
       simp only [mem_filter,mem_sdiff,O,originalEdges,hx]
       tauto
-    have hMean : (∑ y ∈ (A i).filter (O.Adj x), p s(x,y)) = r*o := by
-      calc
-        _ = ∑ _y ∈ (A i).filter (O.Adj x), r := by
-          apply sum_congr rfl
-          intro y hy
-          rw [hRate,hParent i y (mem_filter.mp hy).1]
-        _ = _ := by rw [hFilter]; simp [o,mul_comm]
     have hD := hDegree x i (hOpp x i hi)
-    rw [hMean] at hD
+    rw [hFilter] at hD
     have hr : 0 ≤ r := div_nonneg hd (hρ _ _).le
     have hrOne : r ≤ 1 := (div_le_one (hρ _ _)).mpr (hdρ _ _)
     have hFactor : r*ρ (owner x) (parent i) = d := by
@@ -117,7 +90,7 @@ theorem exists_retained_normalization {I K : Type*} [Fintype I]
       _ ≤ |s-r*o| + |r*(o-ρ (owner x) (parent i)*(A i).card)| := abs_add_le _ _
       _ ≤ δ*(A i).card+α*(A i).card := by
         rw [abs_mul,abs_of_nonneg hr]
-        exact add_le_add (hD.le.trans (hDegreeBudget i))
+        exact add_le_add hD
           ((mul_le_of_le_one_left (abs_nonneg _) hrOne).trans hOrig')
       _ = _ := by ring
   obtain ⟨R,hSR,hRG,hQuota,hFinal,hNoAdded,hAgree⟩ :=
@@ -128,39 +101,7 @@ theorem exists_retained_normalization {I K : Type*} [Fintype I]
     exact (hFinal x i hi).trans (max_le_max_left _
       (by nlinarith only [hAdded i]))
   · intro i j hij X hX Y hY hx hy
-    let r := d/ρ (parent i) (parent j)
-    have hMean : (∑ q ∈ (X ×ˢ Y).filter (fun q => O.Adj q.1 q.2), p s(q.1,q.2)) =
-        r*incidences (retainedDigraph O) X Y := by
-      calc
-        _ = ∑ _q ∈ (X ×ˢ Y).filter (fun q => O.Adj q.1 q.2), r := by
-          apply sum_congr rfl
-          intro q hq
-          have hq' := mem_product.mp (mem_filter.mp hq).1
-          rw [hRate,hParent i q.1 (hX hq'.1),hParent j q.2 (hY hq'.2)]
-        _ = _ := by
-          have hc := card_filter_product_adj (retainedDigraph O) X Y
-          change ((X ×ˢ Y).filter (fun q => O.Adj q.1 q.2)).card =
-            incidences (retainedDigraph O) X Y at hc
-          simp only [sum_const,nsmul_eq_mul,hc,mul_comm]
-    have hCut' := hCut X Y ((hDis hij).mono hX hY)
-    rw [hMean] at hCut'
-    have hLower (k : I) (Z : Finset V) (hZ : ε*((A k).card:ℝ) ≤ Z.card) :
-        (τ*ε)*n ≤ (Z.card : ℝ) := by
-      calc
-        _ = ε*(τ*n) := by ring
-        _ ≤ ε*((A k).card:ℝ) := mul_le_mul_of_nonneg_left (hCells k) hε.le
-        _ ≤ _ := hZ
-    have hArea := mul_le_mul (hLower i X hx) (hLower j Y hy)
-      (show 0 ≤ (τ*ε)*n by positivity) (Nat.cast_nonneg _)
-    have hDensity : |density (retainedDigraph S) X Y -
-        r*density (retainedDigraph O) X Y| ≤ δ := by
-      apply scaled_density_of_incidence_discrepancy _ _ _ _ hδ.le
-      calc
-        _ ≤ η*n^2 := hCut'.le
-        _ ≤ (δ*(τ*ε)^2)*n^2 := mul_le_mul_of_nonneg_right
-          ((min_le_right _ _).trans (min_le_right _ _)) (sq_nonneg n)
-        _ = δ*(((τ*ε)*n)*((τ*ε)*n)) := by ring
-        _ ≤ _ := mul_le_mul_of_nonneg_left hArea hδ.le
+    have hDensity := hCut i j (hDis hij) X hX Y hY hx hy
     exact density_discrepancy_after_adding_vertices G O S R hOG hSR U (A i) (A j) X Y
       hOAgree hAgree (div_nonneg hd (hρ _ _).le) ((div_le_one (hρ _ _)).mpr (hdρ _ _))
       hε hγ hX hY (hAdded i) (hAdded j) hx hy hDensity

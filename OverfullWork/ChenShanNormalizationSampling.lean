@@ -2,13 +2,14 @@ module
 
 public import OverfullWork.ChenShanOriginalEdgeSampling
 public import OverfullWork.ChenShanSpecialReserveDiscrepancies
+public import OverfullWork.ChenShanSpecialReserveTransfer
 import Mathlib.Tactic
 
 @[expose] public section
 
 namespace OverfullWork.ChenShan
 
-open Finset SimpleGraph DirectedRobustExpansion
+open Finset SimpleGraph DirectedRobustExpansion DirectedRegularPairs
 open scoped Classical
 
 private theorem ordered_test_budget (C η : ℝ) (hC : 0 ≤ C) (hη : 0 < η) :
@@ -136,5 +137,87 @@ theorem exists_normalization_sample
     change ((B ×ˢ D).filter (fun q => S.Adj q.1 q.2)).card =
       incidences (retainedDigraph S) B D at hInc
     rwa [hInc] at h
+
+/-- Sample each unordered edge at the rate for its coarse pair. One
+sample gives relative degree and density discrepancies on all the
+listed test cells. -/
+theorem exists_coarse_rate_sample {I K : Type*} [Fintype I]
+    (τ ε δ : ℝ) (hτ : 0 < τ) (hε : 0 < ε) (hδ : 0 < δ) :
+    ∃ N : ℕ, ∀ {V : Type*} [Fintype V], N ≤ Fintype.card V →
+      ∀ (G : SimpleGraph V) (A : I → Finset V)
+        (owner : V → K) (parent : I → K) (rate : K → K → ℝ),
+      (∀ i x, x ∈ A i → owner x = parent i) →
+      (∀ i, τ*Fintype.card V ≤ ((A i).card : ℝ)) →
+      (∀ a b, rate a b = rate b a) → (∀ a b, 0 ≤ rate a b) → (∀ a b, rate a b ≤ 1) →
+      ∃ S : SimpleGraph V, S ≤ G ∧
+        (∀ x i, x ∉ A i →
+          |(((A i).filter (S.Adj x)).card : ℝ) -
+            rate (owner x) (parent i)*((A i).filter (G.Adj x)).card| ≤ δ*(A i).card) ∧
+        (∀ i j, Disjoint (A i) (A j) → ∀ X ⊆ A i, ∀ Y ⊆ A j,
+          ε*((A i).card:ℝ) ≤ X.card → ε*((A j).card:ℝ) ≤ Y.card →
+          |density (retainedDigraph S) X Y -
+            rate (parent i) (parent j)*density (retainedDigraph G) X Y| ≤ δ) := by
+  let η := min 1 (min (δ*τ) (δ*(τ*ε)^2))
+  have hη : 0 < η := lt_min (by norm_num) (lt_min (by positivity) (by positivity))
+  have hη₂ : η ≤ 2 := (min_le_left _ _).trans (by norm_num)
+  obtain ⟨N,hN⟩ := exists_normalization_sample (I := I) η hη hη₂
+  refine ⟨N,?_⟩
+  intro V _ hn G A owner parent rate hParent hCells hSym hRate₀ hRate₁
+  let p : Sym2 V → ℝ :=
+    Sym2.lift ⟨fun x y => rate (owner x) (owner y),fun x y => hSym (owner x) (owner y)⟩
+  have hp (x y : V) : p s(x,y) = rate (owner x) (owner y) := rfl
+  obtain ⟨S,hSG,hDegree,hCut⟩ := hN hn G A p
+    (fun e => Sym2.inductionOn e (fun _ _ => hRate₀ _ _))
+    (fun e => Sym2.inductionOn e (fun _ _ => hRate₁ _ _))
+  let n : ℝ := Fintype.card V
+  have hn₀ : 0 ≤ n := Nat.cast_nonneg _
+  refine ⟨S,hSG,?_,?_⟩
+  · intro x i hx
+    have hCenter : (∑ y ∈ (A i).filter (G.Adj x), p s(x,y)) =
+        rate (owner x) (parent i)*((A i).filter (G.Adj x)).card := by
+      calc
+        _ = ∑ _y ∈ (A i).filter (G.Adj x), rate (owner x) (parent i) := by
+          apply sum_congr rfl
+          intro y hy
+          rw [hp,hParent i y (mem_filter.mp hy).1]
+        _ = _ := by simp [mul_comm]
+    have h := hDegree x i hx
+    rw [hCenter] at h
+    calc
+      _ ≤ η*n := h.le
+      _ ≤ (δ*τ)*n := mul_le_mul_of_nonneg_right
+        ((min_le_right _ _).trans (min_le_left _ _)) hn₀
+      _ = δ*(τ*n) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left (hCells i) hδ.le
+  · intro i j hij X hX Y hY hx hy
+    let r := rate (parent i) (parent j)
+    have hCenter : (∑ q ∈ (X ×ˢ Y).filter (fun q => G.Adj q.1 q.2), p s(q.1,q.2)) =
+        r*incidences (retainedDigraph G) X Y := by
+      calc
+        _ = ∑ _q ∈ (X ×ˢ Y).filter (fun q => G.Adj q.1 q.2), r := by
+          apply sum_congr rfl
+          intro q hq
+          have hm := mem_product.mp (mem_filter.mp hq).1
+          rw [hp,hParent i q.1 (hX hm.1),hParent j q.2 (hY hm.2)]
+        _ = _ := by
+          have hc := card_filter_product_adj (retainedDigraph G) X Y
+          change ((X ×ˢ Y).filter (fun q => G.Adj q.1 q.2)).card =
+            incidences (retainedDigraph G) X Y at hc
+          simp only [sum_const,nsmul_eq_mul,hc,mul_comm]
+    have h := hCut X Y (hij.mono hX hY)
+    rw [hCenter] at h
+    apply scaled_density_of_incidence_discrepancy _ _ _ _ hδ.le
+    have hSize (i : I) (T : Finset V) (hT : ε*((A i).card:ℝ) ≤ T.card) :
+        (τ*ε)*n ≤ (T.card : ℝ) := by
+      rw [mul_comm τ ε,mul_assoc]
+      exact (mul_le_mul_of_nonneg_left (hCells i) hε.le).trans hT
+    have hArea := mul_le_mul (hSize i X hx) (hSize j Y hy)
+      (show 0 ≤ (τ*ε)*n by positivity) (Nat.cast_nonneg _)
+    calc
+      _ ≤ η*n^2 := h.le
+      _ ≤ (δ*(τ*ε)^2)*n^2 := mul_le_mul_of_nonneg_right
+        ((min_le_right _ _).trans (min_le_right _ _)) (sq_nonneg n)
+      _ = δ*(((τ*ε)*n)*((τ*ε)*n)) := by ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left hArea hδ.le
 
 end OverfullWork.ChenShan
