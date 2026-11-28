@@ -169,6 +169,38 @@ theorem abs_tail_bound_of_mean_le (p : I → ℝ) (hp : ∀ i, 0 ≤ p i) (hp' :
     _ ≤ M*t^2-t*D := sub_le_sub_right (mul_le_mul_of_nonneg_right hMean (sq_nonneg t)) _
     _ = _ := by dsimp only [t]; field_simp; ring
 
+/-- A finite probability space has a sample avoiding all the bad events
+when the sum of their mass bounds is strictly below one. -/
+theorem exists_avoiding_finite_events {A J : Type*} [Fintype A] [Fintype J]
+    (weight : A → ℝ) (hWeight : ∀ s, 0 ≤ weight s) (hMass : (∑ s, weight s) = 1)
+    (bad : J → A → Prop) (bound : J → ℝ)
+    (hTail : ∀ j, (∑ s ∈ univ.filter (bad j), weight s) ≤ bound j)
+    (hUnion : (∑ j, bound j) < 1) :
+    ∃ s, ∀ j, ¬bad j s := by
+  by_contra! h
+  let B : J → Finset A := fun j =>
+    univ.filter (fun s => bad j s)
+  have hBad (s : A) : weight s ≤ ∑ j, if s ∈ B j then weight s else 0 := by
+    obtain ⟨j,hj⟩ := h s
+    have hs : s ∈ B j := mem_filter.mpr ⟨mem_univ _,hj⟩
+    have hh := single_le_sum
+      (f := fun j => if s ∈ B j then weight s else 0)
+      (fun i _ => by split_ifs <;> first | exact hWeight s | rfl)
+      (mem_univ j)
+    simpa only [hs,ite_true] using hh
+  have hTotal : (∑ s, weight s) ≤ ∑ j, ∑ s ∈ B j, weight s := by
+    calc
+      _ ≤ ∑ s : A, ∑ j, if s ∈ B j then weight s else 0 :=
+        sum_le_sum fun s _ => hBad s
+      _ = _ := by
+        rw [sum_comm]
+        apply sum_congr rfl
+        intro j _
+        rw [← sum_filter]
+        simp
+  rw [hMass] at hTotal
+  exact (not_le_of_gt hUnion) (hTotal.trans (sum_le_sum fun j _ => hTail j))
+
 /-- A finite family of bad events can be avoided in one Bernoulli
 sample if their total upper bound is below one. The events can use
 different statistics of the same sample. -/
@@ -177,38 +209,9 @@ theorem exists_avoiding_bad_events {J : Type*} [Fintype J] (p : I → ℝ)
     (bad : J → (I → Bool) → Prop) (C : ℝ)
     (hTail : ∀ j, (∑ s ∈ univ.filter (bad j), mass p s) ≤ C)
     (hUnion : (Fintype.card J : ℝ)*C < 1) :
-    ∃ s : I → Bool, ∀ j, ¬bad j s := by
-  by_contra! h
-  let B : J → Finset (I → Bool) := fun j =>
-    univ.filter (fun s => bad j s)
-  have hBad (s : I → Bool) : mass p s ≤ ∑ j, if s ∈ B j then mass p s else 0 := by
-    obtain ⟨j,hj⟩ := h s
-    have hs : s ∈ B j := mem_filter.mpr ⟨mem_univ _,hj⟩
-    have hh := single_le_sum
-      (f := fun j => if s ∈ B j then mass p s else 0)
-      (fun i _ => by split_ifs <;> first | exact mass_nonneg p hp hp' s | rfl)
-      (mem_univ j)
-    simpa only [hs,ite_true] using hh
-  have hTotal : (∑ s, mass p s) ≤ ∑ j, ∑ s ∈ B j, mass p s := by
-    calc
-      _ ≤ ∑ s : I → Bool, ∑ j, if s ∈ B j then mass p s else 0 :=
-        sum_le_sum fun s _ => hBad s
-      _ = _ := by
-        rw [sum_comm]
-        apply sum_congr rfl
-        intro j _
-        rw [← sum_filter]
-        simp
-  have hBounds : (∑ j, ∑ s ∈ B j, mass p s) ≤
-      (Fintype.card J : ℝ) * C := by
-    calc
-      _ ≤ ∑ _j : J, C := by
-        apply sum_le_sum
-        intro j _
-        exact hTail j
-      _ = _ := by simp only [sum_const,card_univ,nsmul_eq_mul]
-  rw [sum_mass] at hTotal
-  exact (not_le_of_gt hUnion) (hTotal.trans hBounds)
+    ∃ s : I → Bool, ∀ j, ¬bad j s :=
+  exists_avoiding_finite_events (mass p) (mass_nonneg p hp hp') (sum_mass p) bad
+    (fun _ => C) hTail (by simpa only [sum_const,card_univ,nsmul_eq_mul] using hUnion)
 
 private theorem exists_simultaneous_count_from_tails {J : Type*} [Fintype J] (p : I → ℝ)
     (hp : ∀ i, 0 ≤ p i) (hp' : ∀ i, p i ≤ 1) (S : J → Finset I) (D C : ℝ)
