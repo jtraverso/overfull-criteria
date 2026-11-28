@@ -16,7 +16,7 @@ variable {V : Type*} [Fintype V]
 def retainedDigraph (G : SimpleGraph V) : Digraph V := ⟨G.Adj⟩
 
 omit [Fintype V] in
-private theorem card_filter_product_adj (D : Digraph V) (X Y : Finset V) :
+theorem card_filter_product_adj (D : Digraph V) (X Y : Finset V) :
     ((X ×ˢ Y).filter (fun q => D.Adj q.1 q.2)).card = incidences D X Y := by
   simp only [card_eq_sum_ones, sum_filter, sum_product, incidences, inNeighbours]
   rw [sum_comm]
