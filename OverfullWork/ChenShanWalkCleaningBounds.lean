@@ -43,6 +43,39 @@ theorem walk_cell_deficit_bound (n a m k e t b : ℕ)
 /-- Clean all selected walk and cycle pairs simultaneously and choose
 the same divisible size in each cluster. The loss estimate is paid
 by the number of tested partners at one cluster. -/
+theorem exists_cleaned_walk_partition_with_centers {V I : Type*} [Fintype V] [Fintype I]
+    (G : Digraph V) (f : V → Option I) (R H : Digraph I)
+    (n b Δ : ℕ) (ε η d : ℝ)
+    (hR : H ≤ R) (hSize : ∀ i, (cluster f i).card = n)
+    (hb : 0 < b) (hε : 0 < ε) (hε₁ : ε ≤ 1) (hη : 0 ≤ η) (hη₁ : η ≤ 1)
+    (hDegree : ∀ i, inDegree H i + outDegree H i ≤ Δ)
+    (hMargin : 2*(2*ε*n+(Δ:ℝ)*(2*ε*n)+b+1) ≤ η*n)
+    (hReg : ∀ i j, R.Adj i j → IsUniform G ε (cluster f i) (cluster f j) ∧
+      d+ε ≤ density G (cluster f i) (cluster f j)) :
+    ∃ (g : V → Option I) (a : ℕ),
+      (∀ i, cluster g i ⊆ cluster f i ∧ (cluster g i).card = a) ∧ b ∣ a ∧ a ≤ n ∧
+      ((n-a:ℕ):ℝ) ≤ (Δ:ℝ)*(2*ε*n)+b+1 ∧
+      (∀ i j, R.Adj i j → IsUniform G η (cluster g i) (cluster g j) ∧
+        d ≤ density G (cluster g i) (cluster g j)) ∧
+      (∀ i j, H.Adj i j →
+        IsSuperregularPair G η (density G (cluster f i) (cluster f j)) (cluster g i) (cluster g j)) := by
+  let w : ℝ := Δ*(2*ε*n)
+  let t := ⌈w⌉₊
+  let a := ((n-t)/b)*b
+  have hcn : t+b ≤ n ∧ w ≤ t ∧ 2*ε ≤ η ∧
+      2*ε*(n:ℝ)+((n-a:ℕ):ℝ) ≤ η*(a:ℝ) :=
+    kuhn_osthus_integral_superregularity_budget n b Δ ε η hb hε.le hη hη₁ hMargin
+  obtain ⟨g,hG,_,_,_,hRegular,hSuper⟩ :=
+    kuhn_osthus_divisible_superregularization_with_centers G f R H n t b Δ ε η d
+      hR hSize hb hcn.1 hε hε₁ hη₁ hcn.2.2.1 hDegree hcn.2.1 hReg hcn.2.2.2
+  obtain ⟨hDiv,hA,_,hLoss⟩ := round_down_cluster_size n t b hb (by omega)
+  have hRounding : (t:ℝ) < w+1 := Nat.ceil_lt_add_one (by dsimp [w]; positivity)
+  have hLossR : ((n-a:ℕ):ℝ) < (t:ℝ)+b := by exact_mod_cast hLoss
+  refine ⟨g,a,hG,hDiv,hA.trans (Nat.sub_le _ _),?_,hRegular,hSuper⟩
+  change ((n-a:ℕ):ℝ) ≤ w+b+1
+  linarith only [hRounding,hLossR]
+
+/-- The cleaned walk partition with a common density floor. -/
 theorem exists_cleaned_walk_partition {V I : Type*} [Fintype V] [Fintype I]
     (G : Digraph V) (f : V → Option I) (R H : Digraph I)
     (n b Δ : ℕ) (ε η d : ℝ)
@@ -58,21 +91,14 @@ theorem exists_cleaned_walk_partition {V I : Type*} [Fintype V] [Fintype I]
       (∀ i j, R.Adj i j → IsUniform G η (cluster g i) (cluster g j) ∧
         d ≤ density G (cluster g i) (cluster g j)) ∧
       (∀ i j, H.Adj i j → IsLowerSuperregularPair G η d (cluster g i) (cluster g j)) := by
-  let w : ℝ := Δ*(2*ε*n)
-  let t := ⌈w⌉₊
-  let a := ((n-t)/b)*b
-  have hcn : t+b ≤ n ∧ w ≤ t ∧ 2*ε ≤ η ∧
-      2*ε*(n:ℝ)+((n-a:ℕ):ℝ) ≤ η*(a:ℝ) :=
-    kuhn_osthus_integral_superregularity_budget n b Δ ε η hb hε.le hη hη₁ hMargin
-  obtain ⟨g,hG,_,_,_,hRegular,hSuper⟩ :=
-    kuhn_osthus_divisible_superregularization G f R H n t b Δ ε η d
-      hR hSize hb hcn.1 hε hε₁ hη₁ hcn.2.2.1 hDegree hcn.2.1 hReg hcn.2.2.2
-  obtain ⟨hDiv,hA,_,hLoss⟩ := round_down_cluster_size n t b hb (by omega)
-  have hRounding : (t:ℝ) < w+1 := Nat.ceil_lt_add_one (by dsimp [w]; positivity)
-  have hLossR : ((n-a:ℕ):ℝ) < (t:ℝ)+b := by exact_mod_cast hLoss
-  refine ⟨g,a,hG,hDiv,hA.trans (Nat.sub_le _ _),?_,hRegular,hSuper⟩
-  change ((n-a:ℕ):ℝ) ≤ w+b+1
-  linarith only [hRounding,hLossR]
+  obtain ⟨g,a,hG,hDiv,hSize',hLoss,hUniform,hSuper⟩ :=
+    exists_cleaned_walk_partition_with_centers G f R H n b Δ ε η d hR hSize hb
+      hε hε₁ hη hη₁ hDegree hMargin hReg
+  refine ⟨g,a,hG,hDiv,hSize',hLoss,hUniform,?_⟩
+  intro i j hij
+  refine ⟨density G (cluster f i) (cluster f j),?_,DirectedPairEnergy.density_le_one G _ _,?_⟩
+  · linarith only [(hReg i j (hR hij)).2,hε]
+  · exact hSuper i j hij
 
 /-- A cleaned degree estimate transfers from the initial refinement
 cell to the original vertices of the adjusted cell. The first error

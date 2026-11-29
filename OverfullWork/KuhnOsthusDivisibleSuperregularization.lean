@@ -48,7 +48,7 @@ set_option maxHeartbeats 650000 in
 then trim each cluster to the same multiple of `b`. Every selected
 pair becomes superregular, and the reduced pairs retain regularity
 on the same labels. -/
-theorem kuhn_osthus_divisible_superregularization (G : Digraph V) (f : V → Option I)
+theorem kuhn_osthus_divisible_superregularization_with_centers (G : Digraph V) (f : V → Option I)
     (R H : Digraph I) (m t b Δ : ℕ) (ε η d : ℝ)
     (hR : H ≤ R) (hSize : ∀ i, (cluster f i).card = m)
     (hb : 0 < b) (ht : t+b ≤ m)
@@ -65,7 +65,8 @@ theorem kuhn_osthus_divisible_superregularization (G : Digraph V) (f : V → Opt
       (exceptional g).card ≤ (exceptional f).card+(t+b-1)*Fintype.card I ∧
       (∀ i j, R.Adj i j → IsUniform G η (cluster g i) (cluster g j) ∧
         d ≤ density G (cluster g i) (cluster g j)) ∧
-      ∀ i j, H.Adj i j → IsLowerSuperregularPair G η d (cluster g i) (cluster g j) := by
+      ∀ i j, H.Adj i j →
+        IsSuperregularPair G η (density G (cluster f i) (cluster f j)) (cluster g i) (cluster g j) := by
   intro a hPay
   let X := cluster f
   have hX (i : I) : (X i).card = m := hSize i
@@ -146,8 +147,7 @@ theorem kuhn_osthus_divisible_superregularization (G : Digraph V) (f : V → Opt
   · intro i j hij
     exact ⟨hUniform i j hij,by linarith only [(abs_lt.mp (hDensity i j hij)).1,(hReg i j hij).2]⟩
   · intro i j hij
-    refine ⟨c i j,by linarith only [(hReg i j (hR hij)).2,hε],density_le_one G _ _,
-      hUniform i j (hR hij),(hDensity i j (hR hij)).le.trans (by linarith),?_,?_⟩
+    refine ⟨hUniform i j (hR hij),(hDensity i j (hR hij)).le.trans (by linarith),?_,?_⟩
     · intro x hx
       let v := (e i).symm ⟨x,hSub i hx⟩
       have he : emb i v = x := congrArg Subtype.val ((e i).apply_symm_apply _)
@@ -178,6 +178,35 @@ theorem kuhn_osthus_divisible_superregularization (G : Digraph V) (f : V → Opt
       exact typical_profile_after_trimming _ _ _ (hSub i) _ _ _
         (density_nonneg G _ _) (density_le_one G _ _) hOld
         (by simpa only [hX,hY,hDrop] using hPay)
+
+/-- Forget the explicit density centers in the cleaned pairs. -/
+theorem kuhn_osthus_divisible_superregularization (G : Digraph V) (f : V → Option I)
+    (R H : Digraph I) (m t b Δ : ℕ) (ε η d : ℝ)
+    (hR : H ≤ R) (hSize : ∀ i, (cluster f i).card = m)
+    (hb : 0 < b) (ht : t+b ≤ m)
+    (hε : 0 < ε) (hε₁ : ε ≤ 1) (hη₁ : η ≤ 1) (hTol : 2*ε ≤ η)
+    (hDegree : ∀ i, inDegree H i+outDegree H i ≤ Δ)
+    (hBad : (Δ:ℝ)*(2*ε*(m:ℝ)) ≤ t)
+    (hReg : ∀ i j, R.Adj i j → IsUniform G ε (cluster f i) (cluster f j) ∧
+      d+ε ≤ density G (cluster f i) (cluster f j)) :
+    let a := ((m-t)/b)*b
+    2*ε*(m:ℝ)+((m-a:ℕ):ℝ) ≤ η*(a:ℝ) →
+    ∃ g : V → Option I, (∀ i, cluster g i ⊆ cluster f i ∧ (cluster g i).card = a) ∧
+      (∀ i, b ∣ (cluster g i).card) ∧
+      (exceptional g).card = (exceptional f).card+(m-a)*Fintype.card I ∧
+      (exceptional g).card ≤ (exceptional f).card+(t+b-1)*Fintype.card I ∧
+      (∀ i j, R.Adj i j → IsUniform G η (cluster g i) (cluster g j) ∧
+        d ≤ density G (cluster g i) (cluster g j)) ∧
+      ∀ i j, H.Adj i j → IsLowerSuperregularPair G η d (cluster g i) (cluster g j) := by
+  intro a hPay
+  obtain ⟨g,hG,hDiv,hVol,hVol',hUniform,hSuper⟩ :=
+    kuhn_osthus_divisible_superregularization_with_centers G f R H m t b Δ ε η d
+      hR hSize hb ht hε hε₁ hη₁ hTol hDegree hBad hReg hPay
+  refine ⟨g,hG,hDiv,hVol,hVol',hUniform,?_⟩
+  intro i j hij
+  refine ⟨density G (cluster f i) (cluster f j),?_,density_le_one G _ _,?_⟩
+  · linarith only [(hReg i j (hR hij)).2,hε]
+  · exact hSuper i j hij
 
 /-- Choose the mandatory deletion count by rounding up the actual
 degree-test budget. The remaining integer cluster size pays for all
