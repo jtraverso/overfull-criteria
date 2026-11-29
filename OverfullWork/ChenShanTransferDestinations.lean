@@ -1,6 +1,6 @@
 module
 
-public import OverfullWork.ChenShanThreeCellTransfers
+public import OverfullWork.ChenShanTransferChangeBounds
 public import OverfullWork.ChenShanTransferReducedGraph
 public import OverfullWork.ChenShanTransferEligibility
 import Mathlib.Tactic
@@ -98,7 +98,7 @@ theorem exists_unique_transfer_destination {I : Type*} {D : Digraph I} {q : ℕ}
 /-- Select the mover using the tests of its actual destination, then
 apply the moves. Each selected vertex is eligible for its own arc,
 and the returned partition places it in that arc's target cell. -/
-theorem exists_equalization_with_destination_eligibility {I V : Type*} [Fintype I]
+theorem exists_equalization_with_destination_eligibility_and_changes {I V : Type*} [Fintype I]
     (D : Digraph I) {q : ℕ}
     (B : I × Fin 3 → Finset V)
     (hDis : Pairwise (fun p p' => Disjoint (B p) (B p')))
@@ -122,7 +122,7 @@ theorem exists_equalization_with_destination_eligibility {I V : Type*} [Fintype 
       Pairwise (fun i j => Disjoint (C i) (C j)) ∧ univ.biUnion C = univ.biUnion B ∧
       (∀ p, (C p).card = m+u) ∧ Function.Injective f ∧
       (∀ e, f e ∈ eligible e.2.val.1.1 e.2.val.2 ∧ f e ∈ C e.2.val.2) ∧
-      (∑ e, ω (f e)) ≤ (4*(c:ℝ)/m)*(∑ v ∈ univ.biUnion A, ω v) := by
+      (∑ e, ω (f e)) ≤ (4*(c:ℝ)/m)*(∑ v ∈ univ.biUnion A, ω v) ∧ ThreeCellAdjustmentBounds B C c u := by
   intro E
   let L (i : I) := (univ : Finset (Fin q)).filter (fun j => transferDeparts src
     (fun j => (dst j).1) tails (fun j => decide ((dst j).2 ≠ 0)) j i)
@@ -166,10 +166,13 @@ theorem exists_equalization_with_destination_eligibility {I V : Type*} [Fintype 
     exact he ▸ hA _ ((hEligible _ _ (he.symm ▸ ha)).1 (hSel e))
   let T j := threeCellTail (dst j) (tails j)
   have hW (j : Fin q) := threeCellTail_wellformed (hPath j).1.2 (hPath j).2
-  obtain ⟨C,hCD,hCover,hMoved,hSize⟩ := exists_equalized_three_cells_of_transfer_paths
+  obtain ⟨C,hCD,hCover,hMoved,hSize,hAccounting⟩ := exists_equalized_three_cells_of_transfer_paths_with_accounting
     B hDis added m u hInitial src dst hSrc hDst T (fun j => (hW j).1) (fun j => (hW j).2)
     f (hInj.comp hIndex) hSource
-  refine ⟨C,f,hCD,hCover,hSize,hInj.comp hIndex,fun e => ⟨hSel e,hMoved e⟩,?_⟩
+  have hOut := physical_transfer_departures_le E L c hCap index hIndex hCoords
+  have hChanges := three_cell_adjustment_bounds_of_accounting B C _ _ hAccounting
+    m u c added hInitial hSize hOut
+  refine ⟨C,f,hCD,hCover,hSize,hInj.comp hIndex,fun e => ⟨hSel e,hMoved e⟩,?_,hChanges⟩
   let emb := (⟨index,hIndex⟩ : (Σ j, (E j : Type _)) ↪ (Σ i, (L i : Type)))
   calc
     _ = ∑ e ∈ (univ : Finset (Σ j, (E j : Type _))).map emb, ω (g e) := by
@@ -179,6 +182,37 @@ theorem exists_equalization_with_destination_eligibility {I V : Type*} [Fintype 
       sum_le_sum_of_subset_of_nonneg (subset_univ _) (fun e _ _ => hω (g e))
     _ ≤ _ := by rw [Fintype.sum_sigma]; exact hWeight
 
+
+/-- Equalize cells using their destination tests. -/
+theorem exists_equalization_with_destination_eligibility {I V : Type*} [Fintype I]
+    (D : Digraph I) {q : ℕ}
+    (B : I × Fin 3 → Finset V)
+    (hDis : Pairwise (fun p p' => Disjoint (B p) (B p')))
+    (A : I → Finset V) (hA : ∀ i, A i ⊆ B (i,0))
+    (added : I → ℕ) (m u c : ℕ) (hm : 0 < m) (hc : 4*c ≤ m)
+    (hInitial : ∀ i k, (B (i,k)).card = m+(if k = 0 then added i else 0))
+    (src : Fin q → I) (dst : Fin q → I × Fin 3)
+    (hSrc : ∀ i, (univ.filter (fun j => src j = i)).card = added i-u)
+    (hDst : ∀ i k, (univ.filter (fun j => dst j = (i,k))).card =
+      if k = 0 then u-added i else u)
+    (tails : Fin q → List I)
+    (hPath : ∀ j, Route D (src j) (dst j).1 (tails j) ∧ (src j :: tails j).Nodup)
+    (hCap : ∀ i, transferDepartureCount src (fun j => (dst j).1) tails
+      (fun j => decide ((dst j).2 ≠ 0)) i ≤ c)
+    (eligible : I → I × Fin 3 → Finset V)
+    (hEligible : ∀ i y, admissibleThreeCellStep D (i,0) y →
+      eligible i y ⊆ A i ∧ m ≤ 2*(eligible i y).card)
+    (ω : V → ℝ) (hω : ∀ v, 0 ≤ ω v) :
+    let E j := cellTransferArcs (src j,0) (threeCellTail (dst j) (tails j))
+    ∃ (C : I × Fin 3 → Finset V) (f : (Σ j, (E j : Type _)) → V),
+      Pairwise (fun i j => Disjoint (C i) (C j)) ∧ univ.biUnion C = univ.biUnion B ∧
+      (∀ p, (C p).card = m+u) ∧ Function.Injective f ∧
+      (∀ e, f e ∈ eligible e.2.val.1.1 e.2.val.2 ∧ f e ∈ C e.2.val.2) ∧
+      (∑ e, ω (f e)) ≤ (4*(c:ℝ)/m)*(∑ v ∈ univ.biUnion A, ω v) := by
+  obtain ⟨C,f,hDisC,hCover,hSize,hInj,hMoves,hWeight,_⟩ :=
+    exists_equalization_with_destination_eligibility_and_changes D B hDis A hA added m u c
+      hm hc hInitial src dst hSrc hDst tails hPath hCap eligible hEligible ω hω
+  exact ⟨C,f,hDisC,hCover,hSize,hInj,hMoves,hWeight⟩
 
 /-- The regularity and lower-degree tests for one physical destination. -/
 structure TransferDestinationTests {V J : Type*} (G : SimpleGraph V) [DecidableRel G.Adj]
@@ -216,6 +250,49 @@ theorem TransferDestinationTests.eligible_spec {A : Finset V}
 /-- Equalize a label class on its actual loopless transfer graph. Every
 realized arc is verified against all its destination tests. The same
 partition has the exact sizes and the weight bound from (5.7). -/
+theorem exists_equalization_on_reduced_graph_with_changes {I : Type*} [Fintype I]
+    (a b : I ↪ V) (r r' t z u K startCap m : ℕ)
+    (hGrow : BipartiteRobustMargin.ExpandsTo G (univ.map a) (univ.map b) (r+1) t)
+    (hr' : 0 < r') (hBudget : z+r' ≤ r)
+    (hA : ∀ i, t+z+1 ≤ PrunedCore.neighboursIn G (univ.map b) (a i))
+    (hB : ∀ i, t+1 ≤ PrunedCore.neighboursIn G (univ.map a) (b i))
+    (hScale : Fintype.card I ≤ K*(z+1))
+    (added : I → ℕ) (hTotal : (∑ i, added i) = 3*Fintype.card I*u)
+    (hStart : ∀ i, added i-u ≤ startCap)
+    (B : I × Fin 3 → Finset V) (hDis : Pairwise (fun p p' => Disjoint (B p) (B p')))
+    (hInitial : ∀ i k, (B (i,k)).card = m+(if k = 0 then added i else 0))
+    (A : I → Finset V) (hOriginal : ∀ i, A i ⊆ B (i,0)) (hSize : ∀ i, m ≤ (A i).card)
+    (tests : ∀ i, I × Fin 3 → TransferDestinationTests (J := J) G (A i))
+    (hm : 0 < m) (ω : V → ℝ) (hω : ∀ v, 0 ≤ ω v) :
+    let q := ∑ i, (added i-u)
+    let c := 3*K*(Fintype.card I/r'+3)*u+1+startCap+2*u
+    4*c ≤ m →
+    ∃ (src : Fin q → I) (dst : Fin q → I × Fin 3) (tails : Fin q → List I),
+      (∀ j, Route (chenShanTransferGraph G a b) (src j) (dst j).1 (tails j) ∧
+        (src j :: tails j).Nodup ∧ (tails j).length ≤ Fintype.card I/r'+3) ∧
+      let E j := cellTransferArcs (src j,0) (threeCellTail (dst j) (tails j))
+      ∃ (C : I × Fin 3 → Finset V) (f : (Σ j, (E j : Type _)) → V),
+        Pairwise (fun i j => Disjoint (C i) (C j)) ∧ univ.biUnion C = univ.biUnion B ∧
+        (∀ p, (C p).card = m+u) ∧ Function.Injective f ∧
+        (∀ e, f e ∈ C e.2.val.2 ∧
+          let T := tests e.2.val.1.1 e.2.val.2
+          ∀ j ∈ T.indices, T.threshold j ≤ PrunedCore.neighboursIn G (T.target j) (f e)) ∧
+        (∑ e, ω (f e)) ≤ (4*(c:ℝ)/m)*(∑ v ∈ univ.biUnion A, ω v) ∧ ThreeCellAdjustmentBounds B C c u := by
+  intro q c hc
+  obtain ⟨src,dst,tails,hSrc,hDst,hPaths,hCap⟩ :=
+    exists_chenShan_three_cell_reduced_schedule G a b r r' t z u K startCap hGrow hr'
+      hBudget hA hB hScale added hTotal hStart
+  obtain ⟨C,f,hCD,hCover,hSizeC,hInj,hMove,hWeight,hChanges⟩ :=
+    exists_equalization_with_destination_eligibility_and_changes (chenShanTransferGraph G a b)
+      B hDis A hOriginal added m u c hm hc hInitial src dst hSrc hDst tails
+      (fun j => ⟨(hPaths j).1,(hPaths j).2.1⟩) hCap
+      (fun i p => (tests i p).eligible) (fun i p _ => by
+        obtain ⟨hSub,hCount⟩ := (tests i p).eligible_spec (card_pos.mp (hm.trans_le (hSize i)))
+        exact ⟨hSub,(hSize i).trans hCount⟩) ω hω
+  exact ⟨src,dst,tails,hPaths,C,f,hCD,hCover,hSizeC,hInj,
+    fun e => ⟨(hMove e).2,(mem_filter.mp (hMove e).1).2⟩,hWeight,hChanges⟩
+
+/-- Equalize a label class on its loopless transfer graph. -/
 theorem exists_equalization_on_reduced_graph {I : Type*} [Fintype I]
     (a b : I ↪ V) (r r' t z u K startCap m : ℕ)
     (hGrow : BipartiteRobustMargin.ExpandsTo G (univ.map a) (univ.map b) (r+1) t)
@@ -245,17 +322,10 @@ theorem exists_equalization_on_reduced_graph {I : Type*} [Fintype I]
           ∀ j ∈ T.indices, T.threshold j ≤ PrunedCore.neighboursIn G (T.target j) (f e)) ∧
         (∑ e, ω (f e)) ≤ (4*(c:ℝ)/m)*(∑ v ∈ univ.biUnion A, ω v) := by
   intro q c hc
-  obtain ⟨src,dst,tails,hSrc,hDst,hPaths,hCap⟩ :=
-    exists_chenShan_three_cell_reduced_schedule G a b r r' t z u K startCap hGrow hr'
-      hBudget hA hB hScale added hTotal hStart
-  obtain ⟨C,f,hCD,hCover,hSizeC,hInj,hMove,hWeight⟩ :=
-    exists_equalization_with_destination_eligibility (chenShanTransferGraph G a b)
-      B hDis A hOriginal added m u c hm hc hInitial src dst hSrc hDst tails
-      (fun j => ⟨(hPaths j).1,(hPaths j).2.1⟩) hCap
-      (fun i p => (tests i p).eligible) (fun i p _ => by
-        obtain ⟨hSub,hCount⟩ := (tests i p).eligible_spec (card_pos.mp (hm.trans_le (hSize i)))
-        exact ⟨hSub,(hSize i).trans hCount⟩) ω hω
-  exact ⟨src,dst,tails,hPaths,C,f,hCD,hCover,hSizeC,hInj,
-    fun e => ⟨(hMove e).2,(mem_filter.mp (hMove e).1).2⟩,hWeight⟩
+  obtain ⟨src,dst,tails,hPaths,C,f,hDisC,hCover,hSizeC,hInj,hMove,hWeight,_⟩ :=
+    exists_equalization_on_reduced_graph_with_changes a b r r' t z u K startCap m
+      hGrow hr' hBudget hA hB hScale added hTotal hStart B hDis hInitial A hOriginal hSize
+      tests hm ω hω hc
+  exact ⟨src,dst,tails,hPaths,C,f,hDisC,hCover,hSizeC,hInj,hMove,hWeight⟩
 
 end OverfullWork.ChenShan

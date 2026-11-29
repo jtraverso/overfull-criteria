@@ -9,19 +9,31 @@ namespace OverfullWork.ChenShan
 open Finset
 open scoped Classical
 
+/-- Number of moves with the specified origin or destination. -/
+noncomputable def cellTransferCount {K M : Type*} [Fintype M] (cell : M → K) (k : K) : ℕ :=
+  (univ.filter (fun e => cell e = k)).card
+
+/-- Account for the changes of the actual cells, alongside the exact
+net size identity. -/
+structure CellTransferAccounting {K M V : Type*} [Fintype M]
+    (B C : K → Finset V) (src dst : M → K) : Prop where
+  balance : ∀ k, (C k).card + cellTransferCount src k =
+    (B k).card + cellTransferCount dst k
+  removed : ∀ k, (B k \ C k).card ≤ cellTransferCount src k
+  inserted : ∀ k, (C k \ B k).card ≤ cellTransferCount dst k
+
 /-- Simultaneously move the distinct selected vertices. Intermediate
 times are unnecessary: every move takes its vertex from its initial
 cell. The union and disjointness are preserved, and the exact size
 identity charges one loss and one gain for each move. -/
-theorem exists_apply_cell_transfers {K M V : Type*} [Fintype K] [Fintype M]
+theorem exists_apply_cell_transfers_with_accounting {K M V : Type*} [Fintype K] [Fintype M]
     (B : K → Finset V) (hDis : Pairwise (fun i j => Disjoint (B i) (B j)))
     (src dst : M → K) (v : M → V) (hInj : Function.Injective v)
     (hSource : ∀ e, v e ∈ B (src e)) :
     ∃ C : K → Finset V,
       Pairwise (fun i j => Disjoint (C i) (C j)) ∧ univ.biUnion C = univ.biUnion B ∧
       (∀ e, v e ∈ C (dst e)) ∧
-      ∀ k, (C k).card + (univ.filter (fun e => src e = k)).card =
-        (B k).card + (univ.filter (fun e => dst e = k)).card := by
+      CellTransferAccounting B C src dst := by
   let loss (k : K) := (univ.filter (fun e => src e = k)).image v
   let gain (k : K) := (univ.filter (fun e => dst e = k)).image v
   let stay (k : K) := B k \ loss k
@@ -70,14 +82,43 @@ theorem exists_apply_cell_transfers {K M V : Type*} [Fintype K] [Fintype M]
       · obtain ⟨e,_,rfl⟩ := mem_image.mp hs
         exact mem_biUnion.mpr ⟨dst e,mem_univ _,mem_union_right _ (hInGain e)⟩
       · exact mem_biUnion.mpr ⟨i,mem_univ _,mem_union_left _ (mem_sdiff.mpr ⟨hi,hs⟩)⟩
-  · intro k
-    have hl : (loss k).card = (univ.filter (fun e => src e = k)).card :=
-      card_image_of_injective _ hInj
-    have hg : (gain k).card = (univ.filter (fun e => dst e = k)).card :=
-      card_image_of_injective _ hInj
-    have hs : (stay k).card + (loss k).card = (B k).card := card_sdiff_add_card_eq_card (hLoss k)
-    rw [show (C k).card = (stay k).card+(gain k).card from card_union_of_disjoint (hStayGain k k),
-      ← hl,← hg]
-    omega
+  · refine ⟨?_,?_,?_⟩
+    · intro k
+      unfold cellTransferCount
+      have hl : (loss k).card = (univ.filter (fun e => src e = k)).card :=
+        card_image_of_injective _ hInj
+      have hg : (gain k).card = (univ.filter (fun e => dst e = k)).card :=
+        card_image_of_injective _ hInj
+      have hs : (stay k).card + (loss k).card = (B k).card := card_sdiff_add_card_eq_card (hLoss k)
+      rw [show (C k).card = (stay k).card+(gain k).card from card_union_of_disjoint (hStayGain k k),
+        ← hl,← hg]
+      omega
+    · intro k
+      have hSub : B k \ C k ⊆ loss k := by
+        intro v hv
+        obtain ⟨hB,hC⟩ := mem_sdiff.mp hv
+        by_contra hn
+        exact hC (mem_union_left _ (mem_sdiff.mpr ⟨hB,hn⟩))
+      exact (card_le_card hSub).trans_eq (card_image_of_injective _ hInj)
+    · intro k
+      have hSub : C k \ B k ⊆ gain k := by
+        intro v hv
+        obtain ⟨hC,hB⟩ := mem_sdiff.mp hv
+        exact (mem_union.mp hC).resolve_left (fun h => hB (mem_sdiff.mp h).1)
+      exact (card_le_card hSub).trans_eq (card_image_of_injective _ hInj)
+
+/-- Apply distinct moves and obtain the exact size identity. -/
+theorem exists_apply_cell_transfers {K M V : Type*} [Fintype K] [Fintype M]
+    (B : K → Finset V) (hDis : Pairwise (fun i j => Disjoint (B i) (B j)))
+    (src dst : M → K) (v : M → V) (hInj : Function.Injective v)
+    (hSource : ∀ e, v e ∈ B (src e)) :
+    ∃ C : K → Finset V,
+      Pairwise (fun i j => Disjoint (C i) (C j)) ∧ univ.biUnion C = univ.biUnion B ∧
+      (∀ e, v e ∈ C (dst e)) ∧
+      ∀ k, (C k).card + (univ.filter (fun e => src e = k)).card =
+        (B k).card + (univ.filter (fun e => dst e = k)).card := by
+  obtain ⟨C,hDisC,hCover,hMove,hCount⟩ :=
+    exists_apply_cell_transfers_with_accounting B hDis src dst v hInj hSource
+  exact ⟨C,hDisC,hCover,hMove,hCount.balance⟩
 
 end OverfullWork.ChenShan

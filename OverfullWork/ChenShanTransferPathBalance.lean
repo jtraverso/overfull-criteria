@@ -129,6 +129,39 @@ private theorem filtered_sigma_count {J X : Type*} [Fintype J]
 /-- Execute all routes at once. The size change in each cell is
 determined exactly by the number of requests beginning and ending
 there, because intermediate departures cancel. -/
+theorem exists_apply_transfer_paths_with_accounting {K J V : Type*} [Fintype K] [Fintype J]
+    (B : K → Finset V) (hDis : Pairwise (fun i j => Disjoint (B i) (B j)))
+    (src dst : J → K) (tails : J → List K)
+    (hLast : ∀ j, (src j :: tails j).getLast? = some (dst j))
+    (hSimple : ∀ j, (src j :: tails j).Nodup)
+    (v : (Σ j, (cellTransferArcs (src j) (tails j) : Type _)) → V)
+    (hInj : Function.Injective v) (hSource : ∀ e, v e ∈ B e.2.val.1) :
+    ∃ C : K → Finset V,
+      Pairwise (fun i j => Disjoint (C i) (C j)) ∧ univ.biUnion C = univ.biUnion B ∧
+      (∀ e, v e ∈ C e.2.val.2) ∧
+      (∀ k, (C k).card + (univ.filter (fun j => src j = k)).card =
+        (B k).card + (univ.filter (fun j => dst j = k)).card) ∧
+      CellTransferAccounting B C
+        (fun (e : Σ j, (cellTransferArcs (src j) (tails j) : Type _)) => e.2.val.1)
+        (fun (e : Σ j, (cellTransferArcs (src j) (tails j) : Type _)) => e.2.val.2) := by
+  let A j := cellTransferArcs (src j) (tails j)
+  let source : (Σ j, (A j : Type _)) → K := fun p => p.2.val.1
+  let target : (Σ j, (A j : Type _)) → K := fun p => p.2.val.2
+  obtain ⟨C,hCD,hCover,hMove,hCard⟩ := exists_apply_cell_transfers_with_accounting B hDis source target v hInj hSource
+  refine ⟨C,hCD,hCover,hMove,?_,hCard⟩
+  intro k
+  have hIn := filtered_sigma_count A (fun _ p => p.2 = k)
+  have hOut := filtered_sigma_count A (fun _ p => p.1 = k)
+  have hNet := sum_congr (rfl : (univ : Finset J) = univ)
+    (fun j _ => cellTransferArcs_balance (src j) (dst j) k (tails j) (hLast j) (hSimple j))
+  rw [sum_add_distrib,sum_add_distrib,← hIn,← hOut,← sum_filter,← sum_filter] at hNet
+  simp only [sum_const,nsmul_eq_mul,mul_one,Nat.cast_id] at hNet
+  have hc := hCard.balance k
+  dsimp only [source,target,cellTransferCount] at hc
+  omega
+
+
+/-- Execute the routes and read the net changes at their endpoints. -/
 theorem exists_apply_transfer_paths {K J V : Type*} [Fintype K] [Fintype J]
     (B : K → Finset V) (hDis : Pairwise (fun i j => Disjoint (B i) (B j)))
     (src dst : J → K) (tails : J → List K)
@@ -141,20 +174,8 @@ theorem exists_apply_transfer_paths {K J V : Type*} [Fintype K] [Fintype J]
       (∀ e, v e ∈ C e.2.val.2) ∧
       ∀ k, (C k).card + (univ.filter (fun j => src j = k)).card =
         (B k).card + (univ.filter (fun j => dst j = k)).card := by
-  let A j := cellTransferArcs (src j) (tails j)
-  let source : (Σ j, (A j : Type _)) → K := fun p => p.2.val.1
-  let target : (Σ j, (A j : Type _)) → K := fun p => p.2.val.2
-  obtain ⟨C,hCD,hCover,hMove,hCard⟩ := exists_apply_cell_transfers B hDis source target v hInj hSource
-  refine ⟨C,hCD,hCover,hMove,?_⟩
-  intro k
-  have hIn := filtered_sigma_count A (fun _ p => p.2 = k)
-  have hOut := filtered_sigma_count A (fun _ p => p.1 = k)
-  have hNet := sum_congr (rfl : (univ : Finset J) = univ)
-    (fun j _ => cellTransferArcs_balance (src j) (dst j) k (tails j) (hLast j) (hSimple j))
-  rw [sum_add_distrib,sum_add_distrib,← hIn,← hOut,← sum_filter,← sum_filter] at hNet
-  simp only [sum_const,nsmul_eq_mul,mul_one,Nat.cast_id] at hNet
-  have hc := hCard k
-  dsimp only [source,target] at hc
-  omega
+  obtain ⟨C,hDisC,hCover,hMove,hBalance,_⟩ :=
+    exists_apply_transfer_paths_with_accounting B hDis src dst tails hLast hSimple v hInj hSource
+  exact ⟨C,hDisC,hCover,hMove,hBalance⟩
 
 end OverfullWork.ChenShan

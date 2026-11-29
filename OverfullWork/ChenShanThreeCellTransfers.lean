@@ -15,6 +15,49 @@ open scoped Classical
 /-- Once the surplus-to-deficit paths have been supplied with distinct
 original vertices, executing all their moves gives the exact target
 size in all three subclusters. -/
+theorem exists_equalized_three_cells_of_transfer_paths_with_accounting {I V : Type*} [Fintype I]
+    {q : ℕ} (B : I × Fin 3 → Finset V)
+    (hDis : Pairwise (fun p p' => Disjoint (B p) (B p')))
+    (added : I → ℕ) (m u : ℕ)
+    (hInitial : ∀ i k, (B (i,k)).card = m+(if k = 0 then added i else 0))
+    (src : Fin q → I) (dst : Fin q → I × Fin 3)
+    (hSrc : ∀ i, (univ.filter (fun j => src j = i)).card = added i-u)
+    (hDst : ∀ i k, (univ.filter (fun j => dst j = (i,k))).card =
+      if k = 0 then u-added i else u)
+    (tails : Fin q → List (I × Fin 3))
+    (hLast : ∀ j, ((src j,0) :: tails j).getLast? = some (dst j))
+    (hSimple : ∀ j, ((src j,0) :: tails j).Nodup)
+    (v : (Σ j, (cellTransferArcs (src j,0) (tails j) : Type _)) → V)
+    (hInj : Function.Injective v) (hSource : ∀ e, v e ∈ B e.2.val.1) :
+    ∃ C : I × Fin 3 → Finset V,
+      Pairwise (fun i j => Disjoint (C i) (C j)) ∧ univ.biUnion C = univ.biUnion B ∧
+      (∀ e, v e ∈ C e.2.val.2) ∧
+      (∀ p, (C p).card = m+u) ∧
+      CellTransferAccounting B C
+        (fun (e : Σ j, (cellTransferArcs (src j,0) (tails j) : Type _)) => e.2.val.1)
+        (fun (e : Σ j, (cellTransferArcs (src j,0) (tails j) : Type _)) => e.2.val.2) := by
+  obtain ⟨C,hCD,hCover,hMove,hCard,hAccounting⟩ := exists_apply_transfer_paths_with_accounting B hDis
+    (fun j => (src j,0)) dst tails hLast hSimple v hInj hSource
+  refine ⟨C,hCD,hCover,hMove,?_,hAccounting⟩
+  rintro ⟨i,k⟩
+  have hh : (C (i,k)).card + (univ.filter (fun j => (src j,(0:Fin 3)) = (i,k))).card =
+      (B (i,k)).card + (univ.filter (fun j => dst j = (i,k))).card := by
+    convert hCard (i,k) using 1 <;> congr 1 <;> congr 1 <;> ext j <;> simp only [mem_filter]
+  rw [hInitial,hDst] at hh
+  by_cases hk : k = 0
+  · subst k
+    simp only [Prod.mk.injEq,and_true,ite_true] at hh
+    rw [hSrc] at hh
+    omega
+  · have hEmpty : (univ.filter (fun j => (src j,(0:Fin 3)) = (i,k))) = ∅ := by
+      apply filter_eq_empty_iff.mpr
+      intro j _ h
+      exact hk (congrArg Prod.snd h).symm
+    rw [hEmpty,card_empty,ite_eq_right hk,ite_eq_right hk] at hh
+    omega
+
+
+/-- Apply the prescribed paths to obtain exactly the target size. -/
 theorem exists_equalized_three_cells_of_transfer_paths {I V : Type*} [Fintype I]
     {q : ℕ} (B : I × Fin 3 → Finset V)
     (hDis : Pairwise (fun p p' => Disjoint (B p) (B p')))
@@ -33,26 +76,10 @@ theorem exists_equalized_three_cells_of_transfer_paths {I V : Type*} [Fintype I]
       Pairwise (fun i j => Disjoint (C i) (C j)) ∧ univ.biUnion C = univ.biUnion B ∧
       (∀ e, v e ∈ C e.2.val.2) ∧
       ∀ p, (C p).card = m+u := by
-  obtain ⟨C,hCD,hCover,hMove,hCard⟩ := exists_apply_transfer_paths B hDis
-    (fun j => (src j,0)) dst tails hLast hSimple v hInj hSource
-  refine ⟨C,hCD,hCover,hMove,?_⟩
-  rintro ⟨i,k⟩
-  have hh : (C (i,k)).card + (univ.filter (fun j => (src j,(0:Fin 3)) = (i,k))).card =
-      (B (i,k)).card + (univ.filter (fun j => dst j = (i,k))).card := by
-    convert hCard (i,k) using 1 <;> congr 1 <;> congr 1 <;> ext j <;> simp only [mem_filter]
-  rw [hInitial,hDst] at hh
-  by_cases hk : k = 0
-  · subst k
-    simp only [Prod.mk.injEq,and_true,ite_true] at hh
-    rw [hSrc] at hh
-    omega
-  · have hEmpty : (univ.filter (fun j => (src j,(0:Fin 3)) = (i,k))) = ∅ := by
-      apply filter_eq_empty_iff.mpr
-      intro j _ h
-      exact hk (congrArg Prod.snd h).symm
-    rw [hEmpty,card_empty,ite_eq_right hk,ite_eq_right hk] at hh
-    omega
-
+  obtain ⟨C,hDisC,hCover,hMove,hSize,_⟩ :=
+    exists_equalized_three_cells_of_transfer_paths_with_accounting B hDis added m u
+      hInitial src dst hSrc hDst tails hLast hSimple v hInj hSource
+  exact ⟨C,hDisC,hCover,hMove,hSize⟩
 
 def threeCellTail {I : Type*} (dst : I × Fin 3) (l : List I) : List (I × Fin 3) :=
   l.map (fun i => (i,0)) ++ if dst.2 = 0 then [] else [dst]
