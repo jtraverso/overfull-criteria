@@ -79,7 +79,7 @@ theorem exists_saturation_avoiding_selection
 noncomputable def chordInteriorLoad (s : Equiv.Perm I) (l : List I) (i : I) : ℕ :=
   l.dropLast.count i + l.dropLast.count (s i)
 
-private theorem sum_count_vertices (l : List I) : (∑ i, l.count i) = l.length := by
+theorem sum_count_vertices (l : List I) : (∑ i, l.count i) = l.length := by
   classical
   induction l with
   | nil => simp
