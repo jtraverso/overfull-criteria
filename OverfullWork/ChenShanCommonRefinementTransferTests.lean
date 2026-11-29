@@ -44,6 +44,21 @@ noncomputable def commonRefinementTransferTests [Fintype J] {l k : ℕ}
   density_lower p _ := hDensity p.1
   degree_margin p _ := (Nat.ceil_lt_add_one (by positivity : 0 ≤ d*size p+loss p)).le.trans (hPay p)
 
+/-- Read the rounded degree test of a vertex returned by the
+destination-eligibility construction. -/
+theorem rounded_destination_test_of_mem_eligible
+    {A : Finset V} (tests : TransferDestinationTests (J := J) G A)
+    {j : J} (hj : j ∈ tests.indices) {x : V} (hx : x ∈ tests.eligible)
+    (old final : Finset V) (loss : ℕ) (d : ℝ)
+    (hTarget : tests.target j = old)
+    (hThreshold : ⌈d*final.card+loss⌉₊ ≤ tests.threshold j) :
+    ⌈d*final.card+loss⌉₊ ≤ (old.filter (G.Adj x)).card := by
+  have hx' : x ∈ A.filter (fun v =>
+      ∀ p ∈ tests.indices, tests.threshold p ≤ PrunedCore.neighboursIn G (tests.target p) v) := hx
+  have hDegree := hThreshold.trans ((mem_filter.mp hx').2 j hj)
+  rw [hTarget,RobustExpansion.neighboursIn_eq_filter_card] at hDegree
+  exact hDegree
+
 /-- A vertex meeting its product-cell test still has enough original
 neighbors after that cell is adjusted. The allowance pays for all
 original vertices lost from that cell. -/

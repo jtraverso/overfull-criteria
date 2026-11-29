@@ -191,6 +191,102 @@ theorem labelled_cell_edit_budget {V K I L : Type*} [Fintype K] [Fintype L]
   have h := original_cell_edit_budget B A (clean (parent i)) (hOld i) hLoss' hSize'
   simpa only [sum_add_distrib,← mul_sum,Nat.cast_sum] using h
 
+/-- The exact one-sided loss of originals in an aligned cell is the
+sum of old vertices removed in the separate labels. An old vertex
+that remains in the aligned cell is always an original. -/
+theorem labelled_original_cell_loss_eq {V K I L : Type*} [Fintype K] [Fintype L]
+    (labels : L → Finset V) (hLabels : Pairwise (fun a b => Disjoint (labels a) (labels b)))
+    (O C : L → I → Finset V)
+    (hO : ∀ l i, O l i ⊆ labels l) (hC : ∀ l i, C l i ⊆ labels l)
+    (clean final : K → Finset V) (parent : I → K)
+    (hDis : Pairwise (fun a b => Disjoint (final a) (final b)))
+    (i : I) (hOld : labelledCell O i ⊆ clean (parent i))
+    (hFinal : labelledCell C i ⊆ final (parent i)) :
+    (labelledCell O i \ (labelledCell C i \ coarseAdded clean final)).card =
+      ∑ l, (O l i \ C l i).card := by
+  rw [cell_sdiff_coarseAdded clean final hDis hFinal]
+  have hEq : labelledCell O i \ (labelledCell C i ∩ clean (parent i)) =
+      labelledCell O i \ labelledCell C i := by
+    ext x
+    simp only [mem_sdiff,mem_inter]
+    exact ⟨fun h => ⟨h.1,fun hx => h.2 ⟨hx,hOld h.1⟩⟩,
+      fun h => ⟨h.1,fun hx => h.2 hx.1⟩⟩
+  rw [hEq,labelledCell_sdiff_card labels hLabels O C hO hC]
+
+/-- The rounded local destination tests pay the global one-sided
+loss. Their sum supplies the exact threshold required by retained
+normalization on the assembled product cell. -/
+theorem labelled_rounded_destination_tests_pay_original_loss {V K I L : Type*}
+    [Fintype K] [Fintype L]
+    (labels : L → Finset V) (hLabels : Pairwise (fun a b => Disjoint (labels a) (labels b)))
+    (O C : L → I → Finset V)
+    (hO : ∀ l i, O l i ⊆ labels l) (hC : ∀ l i, C l i ⊆ labels l)
+    (clean final : K → Finset V) (parent : I → K)
+    (hDis : Pairwise (fun a b => Disjoint (final a) (final b)))
+    (i : I) (hOld : labelledCell O i ⊆ clean (parent i))
+    (hFinal : labelledCell C i ⊆ final (parent i))
+    (Q : Finset V) (d : ℝ) (loss : L → ℕ)
+    (hLoss : ∀ l, (O l i \ C l i).card ≤ loss l)
+    (hTest : ∀ l, ⌈d*(C l i).card+loss l⌉₊ ≤ ((O l i) ∩ Q).card) :
+    ⌈d*(labelledCell C i).card+
+      ((labelledCell O i \ (labelledCell C i \ coarseAdded clean final)).card:ℝ)⌉₊ ≤
+        (labelledCell O i ∩ Q).card := by
+  apply Nat.ceil_le.mpr
+  change _ ≤ profileCount (labelledCell O i) Q
+  rw [labelled_original_cell_loss_eq labels hLabels O C hO hC clean final parent hDis i hOld hFinal,
+    labelledCell_card labels hLabels C hC,
+    labelledCell_profileCount labels hLabels O hO i Q,Nat.cast_sum,Nat.cast_sum,mul_sum,
+    ← sum_add_distrib]
+  apply sum_le_sum
+  intro l _
+  have h := Nat.ceil_le.mp (hTest l)
+  change d*(C l i).card+loss l ≤ profileCount (O l i) Q at h
+  exact (add_le_add_right (by exact_mod_cast hLoss l) _).trans h
+
+/-- On the assembled product refinement, the inserted and transferred
+vertices may supply their local rounded tests independently. The
+result is the rounded hypothesis for the oriented reserve construction. -/
+theorem labelled_product_refinement_rounded_capacity
+    {V K L J T : Type*} [Fintype V] [Fintype K] [Fintype L] [Fintype J] [Fintype T]
+    (G : SimpleGraph V)
+    (labels : L → Finset V) (hLabels : Pairwise (fun a b => Disjoint (labels a) (labels b)))
+    (O C : L → K × (J × T) → Finset V)
+    (hO : ∀ l i, O l i ⊆ labels l) (hC : ∀ l i, C l i ⊆ labels l)
+    (hDis : ∀ l, Pairwise (fun i j => Disjoint (C l i) (C l j)))
+    (final : K → Finset V)
+    (hCover : ∀ a, univ.biUnion (fun q : J × T => labelledCell C (a,q)) = final a)
+    (hFinalDis : Pairwise (fun a b => Disjoint (final a) (final b)))
+    (size : L → ℕ) (hSize : ∀ l i, (C l i).card = size l)
+    (owner : V → K) (required : K → K → Prop) (d : ℝ)
+    (loss : L → K × (J × T) → ℕ)
+    (hLoss : ∀ l i, (O l i \ C l i).card ≤ loss l i) :
+    let old := fun a q => labelledCell O (a,q)
+    let clean := fun a => univ.biUnion (old a)
+    let U := coarseAdded clean final
+    let F := labelledProductRefinement labels hLabels C hC hDis final size hSize hCover
+    (∀ x ∈ U, ∀ b q, required (owner x) b → ∀ l,
+      ⌈d*size l+loss l (b,q)⌉₊ ≤ ((O l (b,q)).filter (G.Adj x)).card) →
+    ∀ x ∈ U, ∀ b q, required (owner x) b →
+      ⌈d*((F b).cells q).card+((old b q \ ((F b).cells q \ U)).card:ℝ)⌉₊ ≤
+        ((old b q).filter (G.Adj x)).card := by
+  intro old clean U F hTests x hx b q hr
+  let Q := univ.filter (G.Adj x)
+  have hFilter (A : Finset V) : A ∩ Q = A.filter (G.Adj x) := by
+    ext y
+    simp [Q]
+  have hOld : labelledCell O (b,q) ⊆ clean b := by
+    intro y hy
+    exact mem_biUnion.mpr ⟨q,mem_univ _,hy⟩
+  have hFinal : labelledCell C (b,q) ⊆ final b := by
+    intro y hy
+    rw [← hCover b]
+    exact mem_biUnion.mpr ⟨q,mem_univ _,hy⟩
+  have hQuota := labelled_rounded_destination_tests_pay_original_loss labels hLabels O C hO hC
+    clean final Prod.fst hFinalDis (b,q) hOld hFinal Q d (fun l => loss l (b,q))
+    (fun l => hLoss l (b,q)) (fun l => by rw [hFilter,hSize]; exact hTests x hx b q hr l)
+  rw [hFilter] at hQuota
+  exact hQuota
+
 /-- The product refinement assembled from the adjusted labels, with
 the edit bound in the form consumed by the reserve geometry. The
 return to the initial coarse cluster ignores reallocations between

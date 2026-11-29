@@ -44,7 +44,8 @@ theorem exists_oriented_reserve_setup_geometry {K : Type*} {J T : Type u}
       let S : K ⊕ (K × J) → Finset V := Sum.elim P A
       let parent : K ⊕ (K × J) → K := Sum.elim id Prod.fst
       let C := fun a q => (F a).cells q
-      let edits := fun a q => max (Cinitial a q \ (C a q \ U)).card
+      let lost := fun a q => (Cinitial a q \ (C a q \ U)).card
+      let edits := fun a q => max (lost a q)
         ((C a q \ U) \ Cinitial a q).card
       let resize := fun a q => |((Cinitial a q).card:ℝ)-(C a q).card|
       (∀ a b, required a b ↔ required b a) → (∀ a, ¬required a a) →
@@ -68,7 +69,7 @@ theorem exists_oriented_reserve_setup_geometry {K : Type*} {J T : Type u}
       (∀ a q, (edits a q:ℝ)+resize a q ≤ γ*(C a q).card) →
       (∀ a q, εProduct*(Cinitial a q).card+edits a q+resize a q ≤ α*(C a q).card) →
       (∀ x ∈ U, ∀ b q, required (owner x) b →
-        d*(C b q).card+edits b q ≤ (((Cinitial b q).filter (G.Adj x)).card:ℝ)) →
+        d*(C b q).card+lost b q ≤ (((Cinitial b q).filter (G.Adj x)).card:ℝ)) →
       (∀ x ∉ U, ∀ b q, required (owner x) b →
         |(((Cinitial b q).filter (G.Adj x)).card:ℝ) -
           ρ (owner x) b*(Cinitial b q).card| ≤ εProduct*(Cinitial b q).card) →
@@ -122,7 +123,7 @@ theorem exists_oriented_reserve_setup_geometry {K : Type*} {J T : Type u}
   obtain ⟨N',hN'⟩ := exists_sampledSpecialReserves_cell_discrepancies (I := K × Option (J ⊕ T))
     τ εFinal δReserve hτ (hε.trans_le hFinalOrder) hδReserve
   refine ⟨max N N',?_⟩
-  intro V _ hn G U Pinitial P B Cinitial m F owner required visit ρ d A S parent C edits resize
+  intro V _ hn G U Pinitial P B Cinitial m F owner required visit ρ d A S parent C lost edits resize
     hSym hIrrefl hOwner hm
     hSymρ hρ hd hdOne hdFloor hdρ hDistinct hAdded hLoss hScale hInitialCoarse hInitialWalk
     hρOne hAddedBudget hOriginalBudget hOldCapacity hOldOriginal hCleanBudgetOld hCleanOld
@@ -160,7 +161,7 @@ theorem exists_oriented_reserve_setup_geometry {K : Type*} {J T : Type u}
   have hCapacity (x : V) (hx : x ∈ U) (b : K) (q : J × T) (hr : required (owner x) b) :
       d*(C b q).card ≤ (((C b q \ U).filter (G.Adj x)).card:ℝ) := by
     rw [← hProfile]
-    apply walk_added_profile_capacity (Cinitial b q) (C b q) U _ (s := edits b q) le_rfl
+    apply walk_added_profile_capacity_of_losses (Cinitial b q) (C b q) U _ le_rfl
     rw [hProfile]
     exact hOldCapacity x hx b q hr
   have hOriginal (x : V) (hx : x ∉ U) (b : K) (q : J × T) (hr : required (owner x) b) :
@@ -370,7 +371,8 @@ theorem exists_oriented_reserve_pair_geometry {K : Type*} {J T : Type u}
       let S : K ⊕ (K × J) → Finset V := Sum.elim P A
       let parent : K ⊕ (K × J) → K := Sum.elim id Prod.fst
       let C := fun a q => (F a).cells q
-      let edits := fun a q => max (Cinitial a q \ (C a q \ U)).card
+      let lost := fun a q => (Cinitial a q \ (C a q \ U)).card
+      let edits := fun a q => max (lost a q)
         ((C a q \ U) \ Cinitial a q).card
       let resize := fun a q => |((Cinitial a q).card:ℝ)-(C a q).card|
       (∀ a b, required a b ↔ required b a) → (∀ a, ¬required a a) →
@@ -423,15 +425,19 @@ theorem exists_oriented_reserve_pair_geometry {K : Type*} {J T : Type u}
     hRequiredBudget η ζ εClean εProduct hζ hε₀Pos hε₀One hAdjustmentBudget hCenterBudget
     εFinal δReserve d₀ hFinalOne hFinalOrder hδReserve hFinalError
   refine ⟨N,?_⟩
-  intro V _ hn G U Pinitial P B Cinitial m F owner required visit ρ d A S parent C edits resize
+  intro V _ hn G U Pinitial P B Cinitial m F owner required visit ρ d A S parent C lost edits resize
     hSym hIrrefl hOwner hm hSymρ hρ hd hdOne hdFloor hdρ hDistinct hAdded hLoss hScale
     hInitialCoarse hInitialWalk hρOne hAddedBudget hOriginalBudget hOldCapacity
     hOldOriginal hCleanBudgetOld hCleanOld order
   obtain ⟨M,w,hSub,hDis,hHost,hOrientation,hCoarse,hWalk,_,_⟩ :=
     hN hn G U Pinitial P B Cinitial m F owner required visit ρ d hSym hIrrefl hOwner hm
       hSymρ hρ hd hdOne hdFloor hdρ hDistinct hAdded hLoss hScale hInitialCoarse
-      hInitialWalk hρOne hAddedBudget hOriginalBudget hOldCapacity hOldOriginal
-      hCleanBudgetOld hCleanOld order
+      hInitialWalk hρOne hAddedBudget hOriginalBudget
+      (fun x hx b q hr =>
+        have hLost : (lost b q:ℝ) ≤ edits b q := by
+          exact_mod_cast (le_max_left (lost b q) _ : lost b q ≤ edits b q)
+        (add_le_add_right hLost _).trans (hOldCapacity x hx b q hr))
+      hOldOriginal hCleanBudgetOld hCleanOld order
   exact ⟨M,w,hSub,hDis,hHost,hOrientation,hCoarse,hWalk⟩
 
 end OverfullWork.ChenShan

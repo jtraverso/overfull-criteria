@@ -101,6 +101,26 @@ theorem cleaned_profile_after_walk_adjustment {V : Type*}
         (profileCount B Q-ρ*B.card)
       linarith only [h,hDist,hClean,hCenter]
 
+/-- Only deletions from the old cell reduce its guaranteed original
+neighborhood. Arrivals do not need to be charged to this quota. -/
+theorem walk_added_profile_capacity_of_losses {V : Type*}
+    (B A U Q : Finset V) {d s : ℝ}
+    (hChange : ((B \ (A \ U)).card:ℝ) ≤ s)
+    (hGood : d*A.card+s ≤ profileCount B Q) :
+    d*A.card ≤ profileCount (A \ U) Q := by
+  let W := A \ U
+  have hCover : (B ∩ Q) \ (W ∩ Q) ⊆ B \ W := by
+    intro x hx
+    obtain ⟨hB,hW⟩ := mem_sdiff.mp hx
+    exact mem_sdiff.mpr ⟨(mem_inter.mp hB).1,fun h => hW (mem_inter.mpr ⟨h,(mem_inter.mp hB).2⟩)⟩
+  have hCount : profileCount B Q ≤ ((B \ W).card:ℝ)+profileCount W Q := by
+    unfold profileCount
+    exact_mod_cast (card_le_card_sdiff_add_card (s := B ∩ Q) (t := W ∩ Q)).trans
+      (Nat.add_le_add_right (card_le_card hCover) _)
+  change ((B \ W).card:ℝ) ≤ s at hChange
+  change d*A.card ≤ profileCount W Q
+  linarith only [hCount,hChange,hGood]
+
 /-- The margins on the neighborhoods of an inserted or transferred
 vertex survive changes to the target cell. This supplies the capacity
 for the exact quotas of original neighbors. -/
@@ -109,8 +129,8 @@ theorem walk_added_profile_capacity {V : Type*}
     (hChange : (max (B \ (A \ U)).card ((A \ U) \ B).card : ℕ) ≤ s)
     (hGood : d*A.card+s ≤ profileCount B Q) :
     d*A.card ≤ profileCount (A \ U) Q := by
-  have h := (profile_count_dist_le B (A \ U) Q).trans hChange
-  change |profileCount B Q-profileCount (A \ U) Q| ≤ s at h
-  linarith only [(abs_le.mp h).2,hGood]
+  apply walk_added_profile_capacity_of_losses B A U Q _ hGood
+  exact (by exact_mod_cast (le_max_left (B \ (A \ U)).card ((A \ U) \ B).card) :
+    ((B \ (A \ U)).card:ℝ) ≤ (max (B \ (A \ U)).card ((A \ U) \ B).card:ℕ)).trans hChange
 
 end OverfullWork.ChenShan

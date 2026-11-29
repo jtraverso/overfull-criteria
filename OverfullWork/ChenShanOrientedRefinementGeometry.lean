@@ -64,7 +64,8 @@ theorem exists_oriented_reserve_setup_geometry_from_initial_profiles {K : Type*}
       (∀ a q, (edits a q:ℝ)+resize a q ≤ γ*(C a q).card) →
       (∀ a q, εProduct*(Cinitial a q).card+edits a q+resize a q ≤ α*(C a q).card) →
       (∀ x ∈ U, ∀ b q, required (owner x) b →
-        d*(C b q).card+edits b q ≤ (((Cinitial b q).filter (G.Adj x)).card:ℝ)) →
+        ⌈d*(C b q).card+((Cinitial b q \ (C b q \ U)).card:ℝ)⌉₊ ≤
+          ((Cinitial b q).filter (G.Adj x)).card) →
       (∀ x ∉ U, ∀ b q, required (owner x) b →
         |(((Cinitial b q).filter (G.Adj x)).card:ℝ) -
           ρ (owner x) b*(Cinitial b q).card| ≤ εProduct*(Cinitial b q).card) →
@@ -128,7 +129,8 @@ theorem exists_oriented_reserve_setup_geometry_from_initial_profiles {K : Type*}
   obtain ⟨M,w,hSub,hDis,hHost,hOrientation,hCoarse,hWalk,hReduced,hProfiles⟩ :=
     hN hn G U Pinitial P B Cinitial m F owner required visit ρ d hSym hIrrefl hOwner hm
       hSymρ hρ hd hdOne hdFloor hdρ hDistinct hAdded hLoss hScale hInitialCoarse
-      hInitialWalk hρOne hAddedBudget hOriginalBudget hOldCapacity hOldOriginal
+      hInitialWalk hρOne hAddedBudget hOriginalBudget
+      (fun x hx b q hr => Nat.ceil_le.mp (hOldCapacity x hx b q hr)) hOldOriginal
       hCleanBudgetOld hCleanOld order
   refine ⟨M,w,hSub,hDis,hHost,hOrientation,hCoarse,hWalk,hReduced,?_⟩
   intro εProfile hdPos hCentred hProfileOrder hProfileFinal hOrdError
