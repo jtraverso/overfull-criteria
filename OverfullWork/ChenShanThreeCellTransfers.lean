@@ -54,10 +54,10 @@ theorem exists_equalized_three_cells_of_transfer_paths {I V : Type*} [Fintype I]
     omega
 
 
-private def threeCellTail {I : Type*} (dst : I × Fin 3) (l : List I) : List (I × Fin 3) :=
+def threeCellTail {I : Type*} (dst : I × Fin 3) (l : List I) : List (I × Fin 3) :=
   l.map (fun i => (i,0)) ++ if dst.2 = 0 then [] else [dst]
 
-private theorem threeCellTail_wellformed {I : Type*} {src : I} {dst : I × Fin 3} {l : List I}
+theorem threeCellTail_wellformed {I : Type*} {src : I} {dst : I × Fin 3} {l : List I}
     (hLast : (src :: l).getLast? = some dst.1) (hSimple : (src :: l).Nodup) :
     ((src,0) :: threeCellTail dst l).getLast? = some dst ∧
       ((src,0) :: threeCellTail dst l).Nodup := by
@@ -76,29 +76,18 @@ private theorem threeCellTail_wellformed {I : Type*} {src : I} {dst : I × Fin 3
     have he : z i = dst := List.mem_singleton.mp hpd
     exact hk (congrArg Prod.snd he).symm
 
-/-- Realize the weighted schedule on the actual three-subcluster paths.
-Each move has the source from which the schedule selected its vertex.
-The optional terminal move uses an original vertex from subcluster zero. -/
-theorem exists_equalized_three_cells_of_weighted_schedule {I V : Type*} [Fintype I]
-    (D : Digraph I) {q : ℕ}
-    (B : I × Fin 3 → Finset V)
-    (hDis : Pairwise (fun p p' => Disjoint (B p) (B p')))
-    (added : I → ℕ) (m u : ℕ)
-    (hInitial : ∀ i k, (B (i,k)).card = m+(if k = 0 then added i else 0))
-    (src : Fin q → I) (dst : Fin q → I × Fin 3)
-    (hSrc : ∀ i, (univ.filter (fun j => src j = i)).card = added i-u)
-    (hDst : ∀ i k, (univ.filter (fun j => dst j = (i,k))).card =
-      if k = 0 then u-added i else u)
-    (tails : Fin q → List I)
+/-- Every physical arc has its corresponding departure, and these
+indices are distinct because the lifted paths are simple. -/
+theorem three_cell_arc_departure_embedding {I : Type*} (D : Digraph I) {q : ℕ}
+    (src : Fin q → I) (dst : Fin q → I × Fin 3) (tails : Fin q → List I)
     (hPath : ∀ j, Route D (src j) (dst j).1 (tails j) ∧ (src j :: tails j).Nodup)
     (L : I → Finset (Fin q))
     (hL : ∀ j i, j ∈ L i ↔ transferDeparts src (fun j => (dst j).1) tails
-      (fun j => decide ((dst j).2 ≠ 0)) j i)
-    (f : (Σ i, (L i : Type)) → V) (hf : Function.Injective f)
-    (hFSource : ∀ i j, f ⟨i,j⟩ ∈ B (i,0)) :
-    ∃ C : I × Fin 3 → Finset V,
-      Pairwise (fun i j => Disjoint (C i) (C j)) ∧ univ.biUnion C = univ.biUnion B ∧
-      ∀ p, (C p).card = m+u := by
+      (fun j => decide ((dst j).2 ≠ 0)) j i) :
+    let E j := cellTransferArcs (src j,0) (threeCellTail (dst j) (tails j))
+    ∃ index : (Σ j, (E j : Type _)) → (Σ i, (L i : Type)),
+      Function.Injective index ∧ ∀ e,
+        (index e).1 = e.2.val.1.1 ∧ (index e).2.val = e.1 ∧ e.2.val.1.2 = 0 := by
   let T j := threeCellTail (dst j) (tails j)
   have hW (j : Fin q) : ((src j,0) :: T j).getLast? = some (dst j) ∧
       ((src j,0) :: T j).Nodup :=
@@ -140,10 +129,40 @@ theorem exists_equalized_three_cells_of_weighted_schedule {I V : Type*} [Fintype
     have hPR : p = r := Subtype.ext he
     subst r
     rfl
+  exact ⟨index,hIndex,fun e => ⟨rfl,rfl,(hNode e.1 e.2.val e.2.property).1⟩⟩
+
+/-- Realize the weighted schedule on the actual three-subcluster paths.
+Each move has the source from which the schedule selected its vertex.
+The optional terminal move uses an original vertex from subcluster zero. -/
+theorem exists_equalized_three_cells_of_weighted_schedule {I V : Type*} [Fintype I]
+    (D : Digraph I) {q : ℕ}
+    (B : I × Fin 3 → Finset V)
+    (hDis : Pairwise (fun p p' => Disjoint (B p) (B p')))
+    (added : I → ℕ) (m u : ℕ)
+    (hInitial : ∀ i k, (B (i,k)).card = m+(if k = 0 then added i else 0))
+    (src : Fin q → I) (dst : Fin q → I × Fin 3)
+    (hSrc : ∀ i, (univ.filter (fun j => src j = i)).card = added i-u)
+    (hDst : ∀ i k, (univ.filter (fun j => dst j = (i,k))).card =
+      if k = 0 then u-added i else u)
+    (tails : Fin q → List I)
+    (hPath : ∀ j, Route D (src j) (dst j).1 (tails j) ∧ (src j :: tails j).Nodup)
+    (L : I → Finset (Fin q))
+    (hL : ∀ j i, j ∈ L i ↔ transferDeparts src (fun j => (dst j).1) tails
+      (fun j => decide ((dst j).2 ≠ 0)) j i)
+    (f : (Σ i, (L i : Type)) → V) (hf : Function.Injective f)
+    (hFSource : ∀ i j, f ⟨i,j⟩ ∈ B (i,0)) :
+    ∃ C : I × Fin 3 → Finset V,
+      Pairwise (fun i j => Disjoint (C i) (C j)) ∧ univ.biUnion C = univ.biUnion B ∧
+      ∀ p, (C p).card = m+u := by
+  let T j := threeCellTail (dst j) (tails j)
+  obtain ⟨index,hIndex,hCoords⟩ :=
+    three_cell_arc_departure_embedding D src dst tails hPath L hL
+  have hW (j : Fin q) := threeCellTail_wellformed (hPath j).1.2 (hPath j).2
+  let E j := cellTransferArcs (src j,0) (T j)
   let v := f ∘ index
   have hV (e : Σ j, (E j : Type _)) : v e ∈ B e.2.val.1 := by
-    have hZero := (hNode e.1 e.2.val e.2.property).1
-    have he : (e.2.val.1.1,0) = e.2.val.1 := Prod.ext rfl hZero.symm
+    obtain ⟨hi,_,hZero⟩ := hCoords e
+    have he : ((index e).1,0) = e.2.val.1 := Prod.ext hi hZero.symm
     rw [← he]
     exact hFSource (index e).1 (index e).2
   obtain ⟨C,hCD,hCover,_,hSize⟩ := exists_equalized_three_cells_of_transfer_paths
