@@ -16,19 +16,26 @@ open scoped Classical
 variable {I : Type*} [Fintype I]
 
 omit [Fintype I] in
-theorem elementary_count_balance (s : Equiv.Perm I) (j i : I) (l : List I)
-    (hEnd : (j :: l).getLast? = some (s j)) :
-    (chordSources s j l).count i + (if j = i then 1 else 0) =
+theorem chord_count_balance (s : Equiv.Perm I) (j z i : I) (l : List I)
+    (hEnd : (j :: l).getLast? = some z) :
+    (chordSources s j l).count i + (if z = s i then 1 else 0) =
       l.count (s i) + (if j = s i then 1 else 0) := by
-  have hSplit : (j :: l).dropLast ++ [s j] = j :: l :=
-    List.dropLast_append_getLast? (s j) (by simp [hEnd])
+  have hSplit : (j :: l).dropLast ++ [z] = j :: l :=
+    List.dropLast_append_getLast? z (by simp [hEnd])
   have hRel := congrArg (List.count (s i)) hSplit
   have hMap : (chordSources s j l).count i = (j :: l).dropLast.count (s i) := by
     unfold chordSources
     simpa only [Equiv.symm_apply_apply] using
       List.count_map_of_injective (j :: l).dropLast s.symm s.symm.injective (s i)
-  simp only [List.count_append,List.count_cons,List.count_nil,zero_add,beq_iff_eq,s.injective.eq_iff] at hRel
+  simp only [List.count_append,List.count_cons,List.count_nil,zero_add,beq_iff_eq] at hRel
   omega
+
+omit [Fintype I] in
+theorem elementary_count_balance (s : Equiv.Perm I) (j i : I) (l : List I)
+    (hEnd : (j :: l).getLast? = some (s j)) :
+    (chordSources s j l).count i + (if j = i then 1 else 0) =
+      l.count (s i) + (if j = s i then 1 else 0) := by
+  simpa only [s.injective.eq_iff] using chord_count_balance s j (s j) i l hEnd
 
 /-- Count labeled occurrences in the elementary chord sequences. -/
 noncomputable def elementaryChordMultiplicity (s : Equiv.Perm I) (l : I → List I)
