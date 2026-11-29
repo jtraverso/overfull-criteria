@@ -122,7 +122,9 @@ theorem exists_equalization_with_destination_eligibility_and_changes {I V : Type
       Pairwise (fun i j => Disjoint (C i) (C j)) ∧ univ.biUnion C = univ.biUnion B ∧
       (∀ p, (C p).card = m+u) ∧ Function.Injective f ∧
       (∀ e, f e ∈ eligible e.2.val.1.1 e.2.val.2 ∧ f e ∈ C e.2.val.2) ∧
-      (∑ e, ω (f e)) ≤ (4*(c:ℝ)/m)*(∑ v ∈ univ.biUnion A, ω v) ∧ ThreeCellAdjustmentBounds B C c u := by
+      (∑ e, ω (f e)) ≤ (4*(c:ℝ)/m)*(∑ v ∈ univ.biUnion A, ω v) ∧
+      ThreeCellAdjustmentBounds B C c u ∧
+      (∀ p x, x ∈ C p \ B p ↔ ∃ e, e.2.val.2 = p ∧ f e = x) := by
   intro E
   let L (i : I) := (univ : Finset (Fin q)).filter (fun j => transferDeparts src
     (fun j => (dst j).1) tails (fun j => decide ((dst j).2 ≠ 0)) j i)
@@ -172,7 +174,11 @@ theorem exists_equalization_with_destination_eligibility_and_changes {I V : Type
   have hOut := physical_transfer_departures_le E L c hCap index hIndex hCoords
   have hChanges := three_cell_adjustment_bounds_of_accounting B C _ _ hAccounting
     m u c added hInitial hSize hOut
-  refine ⟨C,f,hCD,hCover,hSize,hInj.comp hIndex,fun e => ⟨hSel e,hMoved e⟩,?_,hChanges⟩
+  have hArrivals (p : I × Fin 3) (x : V) :
+      x ∈ C p \ B p ↔ ∃ e : (Σ j, (E j : Type _)), e.2.val.2 = p ∧ f e = x :=
+    cell_transfer_arrivals_iff B C hDis _ _ f (hInj.comp hIndex) hSource hMoved
+      (fun e => cellTransferArcs_distinct_endpoints (hW e.1).2 e.2.property) hAccounting p x
+  refine ⟨C,f,hCD,hCover,hSize,hInj.comp hIndex,fun e => ⟨hSel e,hMoved e⟩,?_,hChanges,hArrivals⟩
   let emb := (⟨index,hIndex⟩ : (Σ j, (E j : Type _)) ↪ (Σ i, (L i : Type)))
   calc
     _ = ∑ e ∈ (univ : Finset (Σ j, (E j : Type _))).map emb, ω (g e) := by
@@ -209,7 +215,7 @@ theorem exists_equalization_with_destination_eligibility {I V : Type*} [Fintype 
       (∀ p, (C p).card = m+u) ∧ Function.Injective f ∧
       (∀ e, f e ∈ eligible e.2.val.1.1 e.2.val.2 ∧ f e ∈ C e.2.val.2) ∧
       (∑ e, ω (f e)) ≤ (4*(c:ℝ)/m)*(∑ v ∈ univ.biUnion A, ω v) := by
-  obtain ⟨C,f,hDisC,hCover,hSize,hInj,hMoves,hWeight,_⟩ :=
+  obtain ⟨C,f,hDisC,hCover,hSize,hInj,hMoves,hWeight,_,_⟩ :=
     exists_equalization_with_destination_eligibility_and_changes D B hDis A hA added m u c
       hm hc hInitial src dst hSrc hDst tails hPath hCap eligible hEligible ω hω
   exact ⟨C,f,hDisC,hCover,hSize,hInj,hMoves,hWeight⟩
@@ -277,12 +283,14 @@ theorem exists_equalization_on_reduced_graph_with_changes {I : Type*} [Fintype I
         (∀ e, f e ∈ C e.2.val.2 ∧
           let T := tests e.2.val.1.1 e.2.val.2
           ∀ j ∈ T.indices, T.threshold j ≤ PrunedCore.neighboursIn G (T.target j) (f e)) ∧
-        (∑ e, ω (f e)) ≤ (4*(c:ℝ)/m)*(∑ v ∈ univ.biUnion A, ω v) ∧ ThreeCellAdjustmentBounds B C c u := by
+        (∑ e, ω (f e)) ≤ (4*(c:ℝ)/m)*(∑ v ∈ univ.biUnion A, ω v) ∧
+      ThreeCellAdjustmentBounds B C c u ∧
+      (∀ p x, x ∈ C p \ B p ↔ ∃ e, e.2.val.2 = p ∧ f e = x) := by
   intro q c hc
   obtain ⟨src,dst,tails,hSrc,hDst,hPaths,hCap⟩ :=
     exists_chenShan_three_cell_reduced_schedule G a b r r' t z u K startCap hGrow hr'
       hBudget hA hB hScale added hTotal hStart
-  obtain ⟨C,f,hCD,hCover,hSizeC,hInj,hMove,hWeight,hChanges⟩ :=
+  obtain ⟨C,f,hCD,hCover,hSizeC,hInj,hMove,hWeight,hChanges,hArrivals⟩ :=
     exists_equalization_with_destination_eligibility_and_changes (chenShanTransferGraph G a b)
       B hDis A hOriginal added m u c hm hc hInitial src dst hSrc hDst tails
       (fun j => ⟨(hPaths j).1,(hPaths j).2.1⟩) hCap
@@ -290,7 +298,7 @@ theorem exists_equalization_on_reduced_graph_with_changes {I : Type*} [Fintype I
         obtain ⟨hSub,hCount⟩ := (tests i p).eligible_spec (card_pos.mp (hm.trans_le (hSize i)))
         exact ⟨hSub,(hSize i).trans hCount⟩) ω hω
   exact ⟨src,dst,tails,hPaths,C,f,hCD,hCover,hSizeC,hInj,
-    fun e => ⟨(hMove e).2,(mem_filter.mp (hMove e).1).2⟩,hWeight,hChanges⟩
+    fun e => ⟨(hMove e).2,(mem_filter.mp (hMove e).1).2⟩,hWeight,hChanges,hArrivals⟩
 
 /-- Equalize a label class on its loopless transfer graph. -/
 theorem exists_equalization_on_reduced_graph {I : Type*} [Fintype I]
@@ -322,7 +330,7 @@ theorem exists_equalization_on_reduced_graph {I : Type*} [Fintype I]
           ∀ j ∈ T.indices, T.threshold j ≤ PrunedCore.neighboursIn G (T.target j) (f e)) ∧
         (∑ e, ω (f e)) ≤ (4*(c:ℝ)/m)*(∑ v ∈ univ.biUnion A, ω v) := by
   intro q c hc
-  obtain ⟨src,dst,tails,hPaths,C,f,hDisC,hCover,hSizeC,hInj,hMove,hWeight,_⟩ :=
+  obtain ⟨src,dst,tails,hPaths,C,f,hDisC,hCover,hSizeC,hInj,hMove,hWeight,_,_⟩ :=
     exists_equalization_on_reduced_graph_with_changes a b r r' t z u K startCap m
       hGrow hr' hBudget hA hB hScale added hTotal hStart B hDis hInitial A hOriginal hSize
       tests hm ω hω hc

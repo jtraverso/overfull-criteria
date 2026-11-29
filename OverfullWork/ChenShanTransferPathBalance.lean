@@ -28,6 +28,19 @@ theorem cellTransferArcs_source_mem {K : Type*} {x : K} {l : List K} {p : K × K
     · exact List.mem_cons_self
     · exact List.mem_cons_of_mem _ (ih hp)
 
+theorem cellTransferArcs_distinct_endpoints {K : Type*} {x : K} {l : List K} {p : K × K}
+    (hSimple : (x :: l).Nodup) (hp : p ∈ cellTransferArcs x l) : p.1 ≠ p.2 := by
+  induction l generalizing x with
+  | nil => simp [cellTransferArcs] at hp
+  | cons y l ih =>
+    obtain ⟨hNo,hTail⟩ := List.nodup_cons.mp hSimple
+    rw [cellTransferArcs,mem_insert] at hp
+    rcases hp with rfl | hp
+    · intro h
+      change x = y at h
+      exact hNo (by rw [h]; exact List.mem_cons_self)
+    · exact ih hTail hp
+
 theorem cellTransferArcs_source_ne_last {K : Type*} {x y : K} {l : List K} {p : K × K}
     (hLast : (x :: l).getLast? = some y) (hSimple : (x :: l).Nodup)
     (hp : p ∈ cellTransferArcs x l) : p.1 ≠ y := by

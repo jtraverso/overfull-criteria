@@ -107,6 +107,29 @@ theorem exists_apply_cell_transfers_with_accounting {K M V : Type*} [Fintype K] 
         exact (mem_union.mp hC).resolve_left (fun h => hB (mem_sdiff.mp h).1)
       exact (card_le_card hSub).trans_eq (card_image_of_injective _ hInj)
 
+/-- Every new member of a cell comes from an incoming move. Since the
+selected vertices are distinct and no move has the same source and
+destination, the arrival bound is attained. -/
+theorem cell_transfer_arrivals_iff {K M V : Type*} [Fintype M]
+    (B C : K → Finset V) (hDis : Pairwise (fun i j => Disjoint (B i) (B j)))
+    (src dst : M → K) (v : M → V) (hInj : Function.Injective v)
+    (hSource : ∀ e, v e ∈ B (src e)) (hDest : ∀ e, v e ∈ C (dst e))
+    (hDifferent : ∀ e, src e ≠ dst e) (hCounts : CellTransferAccounting B C src dst)
+    (k : K) (x : V) :
+    x ∈ C k \ B k ↔ ∃ e, dst e = k ∧ v e = x := by
+  let gain := (univ.filter (fun e => dst e = k)).image v
+  have hSub : gain ⊆ C k \ B k := by
+    intro y hy
+    obtain ⟨e,he,rfl⟩ := mem_image.mp hy
+    have hk := (mem_filter.mp he).2
+    exact mem_sdiff.mpr ⟨hk ▸ hDest e,fun hy =>
+      disjoint_left.mp (hDis (fun h => hDifferent e (h.trans hk.symm))) (hSource e) hy⟩
+  have hGain : gain.card = cellTransferCount dst k := card_image_of_injective _ hInj
+  have hEq : gain = C k \ B k :=
+    eq_of_subset_of_card_le hSub ((hCounts.inserted k).trans_eq hGain.symm)
+  rw [← hEq]
+  simp only [gain,mem_image,mem_filter,mem_univ,true_and]
+
 /-- Apply distinct moves and obtain the exact size identity. -/
 theorem exists_apply_cell_transfers {K M V : Type*} [Fintype K] [Fintype M]
     (B : K → Finset V) (hDis : Pairwise (fun i j => Disjoint (B i) (B j)))
