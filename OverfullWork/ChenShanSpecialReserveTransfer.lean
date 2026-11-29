@@ -61,18 +61,17 @@ theorem uniform_and_density_of_scaled_discrepancies (D R : Digraph V) (A B : Fin
   · have hScaled := mul_le_mul_of_nonneg_left hDensity hp.le
     linarith only [hScaled,hFloor,(abs_le.mp hFull).1]
 
-/-- The two neighborhood tests of Definition 5.5 (one for each direction)
-transfer separately. Both cell and parent discrepancies are measured
-against their own sizes. -/
-theorem uniformProfileCell_of_scaled_discrepancies
-    (profiles sampled : J → Finset V) (P A : Finset V) {ℓ : ℕ}
+/-- Transport a relative profile test through changes to both the profiles
+and the partition cells. Errors are measured against the new cell sizes. -/
+theorem uniformProfileCell_of_adjusted_scaled_discrepancies
+    (profiles sampled : J → Finset V) (Pold Aold P A : Finset V) {ℓ : ℕ}
     {p δ ε₀ ε : ℝ} (hℓ : 0 < ℓ) (hSize : P.card = ℓ*A.card)
     (hp : 0 < p) (hε₀ : 0 ≤ ε₀) (hε : ε₀ ≤ ε)
-    (hThreshold : p*ε₀+δ ≤ ε) (hError : (2+ε₀)*δ ≤ (ε-ε₀)*ε)
-    (hBase : UniformProfileCell profiles P A ℓ ε₀)
-    (hParent : ∀ j, |profileCount P (sampled j)-p*profileCount P (profiles j)| ≤
+    (hThreshold : p*(ε₀*(Pold.card:ℝ))+δ*P.card ≤ ε*P.card) (hError : (2+ε₀)*δ ≤ (ε-ε₀)*ε)
+    (hBase : UniformProfileCell profiles Pold Aold ℓ ε₀)
+    (hParent : ∀ j, |profileCount P (sampled j)-p*profileCount Pold (profiles j)| ≤
       δ*(P.card : ℝ))
-    (hCell : ∀ j, |profileCount A (sampled j)-p*profileCount A (profiles j)| ≤
+    (hCell : ∀ j, |profileCount A (sampled j)-p*profileCount Aold (profiles j)| ≤
       δ*(A.card : ℝ)) :
     UniformProfileCell sampled P A ℓ ε := by
   have hℓR : (0:ℝ) < ℓ := by exact_mod_cast hℓ
@@ -80,16 +79,15 @@ theorem uniformProfileCell_of_scaled_discrepancies
   let m : ℝ := (P.card : ℝ)
   let l : ℝ := ℓ
   intro j hj
-  let q := profileCount P (profiles j)
+  let q := profileCount Pold (profiles j)
   let qr := profileCount P (sampled j)
-  let a := profileCount A (profiles j)
+  let a := profileCount Aold (profiles j)
   let ar := profileCount A (sampled j)
   change ε*m ≤ qr at hj
   have hP : |qr-p*q| ≤ δ*m := hParent j
-  have hpq : p*(ε₀*m) ≤ p*q := by
-    have h := mul_le_mul_of_nonneg_right hThreshold (Nat.cast_nonneg P.card)
-    change (p*ε₀+δ)*m ≤ ε*m at h
-    linarith only [h,hj,(abs_le.mp hP).2]
+  have hpq : p*(ε₀*(Pold.card:ℝ)) ≤ p*q := by
+    change p*(ε₀*(Pold.card:ℝ))+δ*m ≤ ε*m at hThreshold
+    linarith only [hThreshold,hj,(abs_le.mp hP).2]
   have hA : |ar-p*a| ≤ δ*(m/l) := by
     have hm : m/l = A.card := by
       change (P.card : ℝ)/(ℓ : ℝ) = _
@@ -119,5 +117,25 @@ theorem uniformProfileCell_of_scaled_discrepancies
       change (2+ε₀)*δ*m ≤ (ε-ε₀)*ε*m at h2
       nlinarith only [h1,h2,h3]
     _ = ε*(qr/l) := by ring
+
+
+/-- The two neighborhood tests of Definition 5.5 (one for each direction)
+transfer separately. Both cell and parent discrepancies are measured
+against their own sizes. -/
+theorem uniformProfileCell_of_scaled_discrepancies
+    (profiles sampled : J → Finset V) (P A : Finset V) {ℓ : ℕ}
+    {p δ ε₀ ε : ℝ} (hℓ : 0 < ℓ) (hSize : P.card = ℓ*A.card)
+    (hp : 0 < p) (hε₀ : 0 ≤ ε₀) (hε : ε₀ ≤ ε)
+    (hThreshold : p*ε₀+δ ≤ ε) (hError : (2+ε₀)*δ ≤ (ε-ε₀)*ε)
+    (hBase : UniformProfileCell profiles P A ℓ ε₀)
+    (hParent : ∀ j, |profileCount P (sampled j)-p*profileCount P (profiles j)| ≤
+      δ*(P.card : ℝ))
+    (hCell : ∀ j, |profileCount A (sampled j)-p*profileCount A (profiles j)| ≤
+      δ*(A.card : ℝ)) :
+    UniformProfileCell sampled P A ℓ ε := by
+  apply uniformProfileCell_of_adjusted_scaled_discrepancies profiles sampled P A P A
+    hℓ hSize hp hε₀ hε _ hError hBase hParent hCell
+  have h := mul_le_mul_of_nonneg_right hThreshold (Nat.cast_nonneg (α := ℝ) P.card)
+  nlinarith only [h]
 
 end OverfullWork.ChenShan

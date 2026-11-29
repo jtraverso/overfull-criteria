@@ -2,6 +2,7 @@ module
 
 public import OverfullWork.ChenShanCompletedPairGeometry
 public import OverfullWork.ChenShanAdjustedPairRegularity
+public import OverfullWork.ChenShanAdjustedRefinementUniformity
 public import OverfullWork.ChenShanSpecialReserveGeometry
 public import OverfullWork.ChenShanWalkCleaningBounds
 import Mathlib.Tactic
@@ -154,20 +155,8 @@ theorem exists_oriented_reserve_setup_geometry {K : Type*} {J T : Type u}
     change y ∈ C ∩ (univ.filter (H.Adj x)) ↔ y ∈ C.filter (H.Adj x)
     simp
   have hAddedSize (a : K) (q : J × T) :
-      (((C a q) ∩ U).card:ℝ) ≤ γ*(C a q).card := by
-    have hParts : (((C a q) \ U).card:ℝ)+(((C a q) ∩ U).card:ℝ) = (C a q).card := by
-      exact_mod_cast card_sdiff_add_card_inter (C a q) U
-    have hOldSize : ((Cinitial a q).card:ℝ) ≤
-        ((Cinitial a q \ (C a q \ U)).card:ℝ)+((C a q \ U).card:ℝ) := by
-      exact_mod_cast (card_le_card_sdiff_add_card : (Cinitial a q).card ≤ _)
-    have hEdits : ((Cinitial a q \ (C a q \ U)).card:ℝ) ≤ edits a q := by
-      exact_mod_cast (le_max_left _ _ :
-        (Cinitial a q \ (C a q \ U)).card ≤ edits a q)
-    have hResize : ((C a q).card:ℝ)-(Cinitial a q).card ≤ resize a q := by
-      dsimp [resize]
-      rw [abs_sub_comm]
-      exact le_abs_self _
-    linarith only [hParts,hOldSize,hEdits,hResize,hAddedBudget a q]
+      (((C a q) ∩ U).card:ℝ) ≤ γ*(C a q).card :=
+    (added_card_le_product_cell_changes (Cinitial a q) (C a q) U).trans (hAddedBudget a q)
   have hCapacity (x : V) (hx : x ∈ U) (b : K) (q : J × T) (hr : required (owner x) b) :
       d*(C b q).card ≤ (((C b q \ U).filter (G.Adj x)).card:ℝ) := by
     rw [← hProfile]
