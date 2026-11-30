@@ -28,7 +28,7 @@ def IsSuperregularPair (D : Digraph V) (ε d : ℝ) (A B : Finset V) : Prop :=
   ∀ y ∈ B, |profileCount A (inProfile D y)-d*(A.card : ℝ)| ≤ ε*(A.card : ℝ)
 
 omit [Fintype V] in
-private theorem refined_degree_bound {J : Type*} {profiles : J → Finset V}
+theorem refined_degree_bound {J : Type*} {profiles : J → Finset V}
     {P A : Finset V} {k : ℕ} {ε θ d : ℝ} (j : J)
     (hP : |profileCount P (profiles j)-d*(P.card : ℝ)| ≤ ε*(P.card : ℝ))
     (hRef : UniformProfileCell profiles P A k θ) (hSize : P.card = k*A.card)
