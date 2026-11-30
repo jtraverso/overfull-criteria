@@ -7,6 +7,34 @@ import Mathlib.Tactic
 
 namespace OverfullWork.ChenShan.ExpandedCycleVisit
 
+/-- Bounds for one batch after computing its integer departure cap. -/
+def RoutedTransferBounds (K visits nsteps m u startCap : ℕ)
+    (μ γ weightError : ℝ) : Prop :=
+  let c := 3*K*nsteps*(visits*u)+1+startCap+2*(visits*u)
+  0 < m ∧ 4*c ≤ visits*m ∧
+  4*(c:ℝ)/(visits*m) ≤ weightError ∧
+  ((visits+2:ℕ):ℝ)*u+2*c ≤ γ*((m:ℝ)+u) ∧
+  1 ≤ (μ/4)*m ∧
+  visits*u+c ≤ m+u ∧ m+u ≤ 2*m ∧
+  (((visits*u+2*c:ℕ):ℝ)+1 ≤ (μ/2)*m)
+
+/-- Numerical conditions on a common choice of scales for the routed
+transfers, uniform over all sufficiently large label batches. -/
+def RoutedTransferScales
+    (labels intervals cells K path visits cleaningFactor : ℕ)
+    (β μ σ ηMax γMax weightError η ε γ tol : ℝ) (N : ℕ) : Prop :=
+      0 < η ∧ η ≤ ηMax ∧ 0 < ε ∧ ε ≤ σ ∧ ε ≤ 1 ∧
+      2*η ≤ ε ∧ η ≤ ε*σ ∧ η+ε ≤ μ ∧
+      (labels:ℝ)*(2+3*intervals)*cells*ε ≤ 1/2 ∧
+      0 < γ ∧ γ ≤ γMax ∧ γ ≤ 1 ∧ γ ≤ μ/8 ∧ 0 < tol ∧ (cleaningFactor:ℝ)*η ≤ tol ∧
+      ∀ (n m u h r startCap k extra : ℕ) (εexc εclean : ℝ),
+        N ≤ n → visits*m ≤ n → 0 < h → εexc ≤ tol → εclean ≤ tol →
+        (((n-visits*m:ℕ):ℝ) ≤ εclean*n+visits+1) →
+        0 < k → k*(visits*(m+u)) = k*n+extra → (extra:ℝ) ≤ εexc*k*n →
+        h/r+3 ≤ path →
+        startCap ≤ ⌈4*((3*h*(visits*u) : ℕ):ℝ)/(β*h)⌉₊+1 →
+        RoutedTransferBounds K visits (h/r+3) m u startCap μ γ weightError
+
 /-- Choose a common regularity tolerance, destination-test error and
 transfer budget before the cluster sizes and the routes are known.
 The integer departure cap then pays for light moves, marked placement
@@ -17,23 +45,8 @@ theorem exists_common_routed_transfer_scales {W L Q : Type*}
     (hv : 4 ≤ visits) (hβ : 0 < β) (hμ : 0 < μ) (hσ : 0 < σ) (hσOne : σ ≤ 1)
     (hηMax : 0 < ηMax) (hγMax : 0 < γMax) (hWeight : 0 < weightError) :
     ∃ η ε γ tol : ℝ, ∃ N : ℕ,
-      0 < η ∧ η ≤ ηMax ∧ 0 < ε ∧ ε ≤ σ ∧ ε ≤ 1 ∧
-      2*η ≤ ε ∧ η ≤ ε*σ ∧ η+ε ≤ μ ∧
-      (Fintype.card L:ℝ)*(2+3*Fintype.card W)*Fintype.card Q*ε ≤ 1/2 ∧
-      0 < γ ∧ γ ≤ γMax ∧ γ ≤ 1 ∧ γ ≤ μ/8 ∧ 0 < tol ∧ (cleaningFactor:ℝ)*η ≤ tol ∧
-      ∀ (n m u h r startCap k extra : ℕ) (εexc εclean : ℝ),
-        N ≤ n → visits*m ≤ n → 0 < h → εexc ≤ tol → εclean ≤ tol →
-        (((n-visits*m:ℕ):ℝ) ≤ εclean*n+visits+1) →
-        0 < k → k*(visits*(m+u)) = k*n+extra → (extra:ℝ) ≤ εexc*k*n →
-        h/r+3 ≤ path →
-        startCap ≤ ⌈4*((3*h*(visits*u) : ℕ):ℝ)/(β*h)⌉₊+1 →
-        let c := 3*K*(h/r+3)*(visits*u)+1+startCap+2*(visits*u)
-        0 < m ∧ 4*c ≤ visits*m ∧
-        4*(c:ℝ)/(visits*m) ≤ weightError ∧
-        ((visits+2:ℕ):ℝ)*u+2*c ≤ γ*((m:ℝ)+u) ∧
-        1 ≤ (μ/4)*m ∧
-        visits*u+c ≤ m+u ∧ m+u ≤ 2*m ∧
-        (((visits*u+2*c:ℕ):ℝ)+1 ≤ (μ/2)*m) := by
+      RoutedTransferScales (Fintype.card L) (Fintype.card W) (Fintype.card Q)
+        K path visits cleaningFactor β μ σ ηMax γMax weightError η ε γ tol N := by
   let budget := Fintype.card L*(2+3*Fintype.card W)*Fintype.card Q
   obtain ⟨η₁,ε,_,_,hη₁,hε,hεσ,hεOne,hErr,hSlice,hMargin,hBudget,_,_⟩ :=
     exists_test_tolerances budget hμ hσ hσOne
@@ -60,11 +73,15 @@ theorem exists_common_routed_transfer_scales {W L Q : Type*}
   have hShrink : η ≤ η₁ := (min_le_left _ _).trans (min_le_left _ _)
   have hBudget' : (Fintype.card L:ℝ)*(2+3*Fintype.card W)*Fintype.card Q*ε ≤ 1/2 := by
     simpa only [budget,Nat.cast_mul,Nat.cast_add,Nat.cast_ofNat] using hBudget
-  refine ⟨η,ε,γ,tol,N,hη,(min_le_left _ _).trans (min_le_right _ _),hε,hεσ,hεOne,
+  refine ⟨η,ε,γ,tol,N,?_⟩
+  unfold RoutedTransferScales
+  refine ⟨hη,(min_le_left _ _).trans (min_le_right _ _),hε,hεσ,hεOne,
     by linarith only [hShrink,hErr],hShrink.trans hSlice,by linarith only [hShrink,hMargin],
     hBudget',hγ,min_le_left _ _,hγOne,hγSmall,htol,hCleaning,?_⟩
   intro n m u h r startCap k extra εexc εclean hn hOld hh he hc hLoss
-    hk hTotal hExtra hPath hStart c
+    hk hTotal hExtra hPath hStart
+  unfold RoutedTransferBounds
+  intro c
   obtain ⟨_,_,hDeficit⟩ := walk_cell_deficit_bound n (visits*m) (visits*(m+u)) k
     extra (n-visits*m) 0 εexc hk hOld hTotal (by simp) hExtra
   have hDef : (visits:ℝ)*u ≤ (εexc+εclean)*n+visits+1 := by
