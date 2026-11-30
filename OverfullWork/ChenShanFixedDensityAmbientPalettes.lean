@@ -296,4 +296,56 @@ theorem recut_labelling_of_ambient_labelling
     rw [← card_map (f := emb),hLabels₀]
     exact hLabelCard b l
 
+/-- The cleaned walk runs from the sampled boundary. Its input
+sets are exactly the preimages of the sampled ordinary cells,
+exceptional cells and shore labels. -/
+theorem FixedDensityRecut.clean_sampled_palette_labelling
+    {W V I X Labels T : Type*} [Fintype W] [Fintype V] [Fintype I] [Fintype X]
+    [Fintype Labels] [Fintype T]
+    {D : Digraph W} {side : W → Bool} {ν τ α d ε θMax : ℝ}
+    {kMin K f L cellMin bOther m₀ k z : ℕ}
+    (κ tol profileError : ℝ)
+    (emb : W ↪ V) (profile : X → Finset V)
+    (M : MultiGraph V) (special low : Finset V) (θ β : ℝ) :
+    let q := Fintype.card (Labels × Fin f × T)
+    let J := ExpandedCycleVisit × Fin (2*(L+1))
+    let profiles (j : X) := (univ : Finset W).filter (fun v => emb v ∈ profile j)
+    ∀ (R : FixedDensityRecut (I := I) D side ν τ α d ε θMax
+        kMin K f q L cellMin bOther m₀)
+      (palette : Fin q ⊕ Fin 7 → Finset (Fin k)) (group : Fin q → Fin 7),
+      let shore (b : Bool) := (R.shore b).map emb
+      let E (b : Bool) := (R.pool b).map emb
+      let base (i : I) := (cluster R.retained i).map emb
+      (∀ (ready : Side R.side false → (I → Fin q × J → Finset W) →
+          (Bool → Fin q → Finset W) → (Bool → Fin q → Finset W) → Prop),
+        (∃ start O El labels, ready start O El labels ∧
+          RecutLabelledCore profiles R.shore R.pool (cluster R.retained) R.side q
+            R.cell R.extra R.h profileError O El labels) →
+        ∃ (start : Side R.side false), ∃ O El labels, ready start O El labels ∧
+          AnchoredRecutWithLabels (L := L) (Label := Labels) (Block := T)
+            (quotient R.pure R.retained) R.side R.order start D R.shore (cluster R.retained)
+            profiles O El labels R.cell R.extra R.h κ tol profileError) →
+      PreparedRecutLabelling (J := J) M shore E base R.side q special low palette θ β profileError
+        profile z R.cell R.extra R.h group →
+      PreparedRecutLabellingWith (J := J) M shore E base R.side q special low palette θ β
+        profileError profile z R.cell R.extra R.h group (fun start O El labels =>
+        ∃ (O₀ : I → Fin q × J → Finset W) (El₀ labels₀ : Bool → Fin q → Finset W),
+          (∀ i t, (O₀ i t).map emb = O i t) ∧
+          (∀ b l, (El₀ b l).map emb = El b l) ∧
+          (∀ b l, (labels₀ b l).map emb = labels b l) ∧
+          AnchoredRecutWithLabels (L := L) (Label := Labels) (Block := T)
+            (quotient R.pure R.retained) R.side R.order start D R.shore (cluster R.retained)
+            profiles O₀ El₀ labels₀ R.cell R.extra R.h κ tol profileError) := by
+  intro q J profiles R palette group shore E base clean sample
+  apply sample.with_conclusion
+  intro start O El labels hLabels
+  obtain ⟨O₀,El₀,labels₀,hO,hEl,hMapLabels,hCore⟩ := recut_labelling_of_ambient_labelling
+    emb profile R.shore R.pool (cluster R.retained) R.side q R.cell R.extra R.h
+    profileError O El labels hLabels
+  obtain ⟨start',O',El',labels',hSame,hClean⟩ :=
+    clean (fun b C F S => b = start ∧ C = O₀ ∧ F = El₀ ∧ S = labels₀)
+      ⟨start,O₀,El₀,labels₀,⟨rfl,rfl,rfl,rfl⟩,hCore⟩
+  rw [hSame.1,hSame.2.1,hSame.2.2.1,hSame.2.2.2] at hClean
+  exact ⟨O₀,El₀,labels₀,hO,hEl,hMapLabels,hClean⟩
+
 end OverfullWork.ChenShan.ExpandedCycleVisit

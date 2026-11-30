@@ -11,10 +11,12 @@ open scoped Classical
 
 /-- One boundary and one labelling satisfying all the tests for the
 previously chosen palettes. -/
-def PreparedRecutLabelling {V I J X : Type*} [Fintype V] [Fintype I] [Fintype J] [Fintype X]
+def PreparedRecutLabellingWith {V I J X : Type*} [Fintype V] [Fintype I] [Fintype J] [Fintype X]
     {k : ℕ} (M : MultiGraph V) (shore E : Bool → Finset V) (base : I → Finset V)
     (p : I → Bool) (q : ℕ) (special low : Finset V) (palette : Fin q ⊕ Fin 7 → Finset (Fin k))
-    (θ β ε : ℝ) (profile : X → Finset V) (z c e h : ℕ) (group : Fin q → Fin 7) : Prop :=
+    (θ β ε : ℝ) (profile : X → Finset V) (z c e h : ℕ) (group : Fin q → Fin 7)
+    (ready : Side p false → (I → Fin q × J → Finset V) →
+      (Bool → Fin q → Finset V) → (Bool → Fin q → Finset V) → Prop) : Prop :=
   let U := shore false ∪ shore true
   let d (x : V) := M.degreeInto U x
   let pref := rextPreferredSide M shore
@@ -52,9 +54,39 @@ def PreparedRecutLabelling {V I J X : Type*} [Fintype V] [Fintype I] [Fintype J]
         (active.filter (fun x => pref x = !l.1))
       (13/8:ℝ)*fraction b*(family l.1).card ≤ A.statistic (prop b) (fraction b)
         (fun x => (d x:ℝ)) (blockPartsSelected (s b) (Y b))) ∧
-    RecutLabelledCore profile shore E base p q c e h ε
-      (fun i t => recutPermutedCell seed (extendRecutPermutations π) (t.1,some t.2) (.inl i))
-      (fun b l => recutPermutedCell seed (extendRecutPermutations π) (l,none) (.inr b)) labels
+    let O (i : I) (t : Fin q × J) :=
+      recutPermutedCell seed (extendRecutPermutations π) (t.1,some t.2) (.inl i)
+    let El (b : Bool) (l : Fin q) :=
+      recutPermutedCell seed (extendRecutPermutations π) (l,none) (.inr b)
+    RecutLabelledCore profile shore E base p q c e h ε O El labels ∧ ready start O El labels
+
+/-- The jointly sampled palette bounds and labelled cells. -/
+abbrev PreparedRecutLabelling {V I J X : Type*} [Fintype V] [Fintype I] [Fintype J] [Fintype X]
+    {k : ℕ} (M : MultiGraph V) (shore E : Bool → Finset V) (base : I → Finset V)
+    (p : I → Bool) (q : ℕ) (special low : Finset V) (palette : Fin q ⊕ Fin 7 → Finset (Fin k))
+    (θ β ε : ℝ) (profile : X → Finset V) (z c e h : ℕ) (group : Fin q → Fin 7) : Prop :=
+  PreparedRecutLabellingWith (J := J) M shore E base p q special low palette θ β ε
+    profile z c e h group (fun _ _ _ _ => True)
+
+/-- Attach a conclusion to the original sampled witness, preserving
+the boundary, both palette levels and all incidence inequalities. -/
+theorem PreparedRecutLabelling.with_conclusion
+    {V I J X : Type*} [Fintype V] [Fintype I] [Fintype J] [Fintype X]
+    {k q z c e h : ℕ} {M : MultiGraph V} {shore E : Bool → Finset V} {base : I → Finset V}
+    {p : I → Bool} {special low : Finset V} {palette : Fin q ⊕ Fin 7 → Finset (Fin k)}
+    {θ β ε : ℝ} {profile : X → Finset V} {group : Fin q → Fin 7}
+    {ready : Side p false → (I → Fin q × J → Finset V) →
+      (Bool → Fin q → Finset V) → (Bool → Fin q → Finset V) → Prop}
+    (hSample : PreparedRecutLabelling (J := J) M shore E base p q special low palette θ β ε
+      profile z c e h group)
+    (hReady : ∀ start O El labels,
+      RecutLabelledCore profile shore E base p q c e h ε O El labels → ready start O El labels) :
+    PreparedRecutLabellingWith M shore E base p q special low palette θ β ε
+      profile z c e h group ready := by
+  obtain ⟨start,core,seed,π,Y,labels,hMin,hAvg,hCoreVal,hCore,hFine,hCoarse,hOrd,hSpecial,hCap,
+    hLabels,_⟩ := hSample
+  exact ⟨start,core,seed,π,Y,labels,hMin,hAvg,hCoreVal,hCore,hFine,hCoarse,hOrd,hSpecial,hCap,
+    hLabels,hReady start _ _ _ hLabels⟩
 
 set_option maxHeartbeats 700000 in
 /-- Once the exterior palettes have been fixed, the same roles define
@@ -180,7 +212,7 @@ theorem exists_boundary_and_recut_labelling_for_palettes
       (fun o : ↥ordinary => (d o:ℝ)) _ (fun x : ↥specialActive => (d x:ℝ)) _
       (fun x => (d x:ℝ)) A ho ho' hs hs' hw hl hAdm
   refine ⟨start,core,seed,π,Y,labels,hMin,hAvg,hCoreVal,hCore,hImage,?_,
-    fun b x hx => hPreferred b ⟨x,hx⟩,fun b x hx => hSpecial b ⟨x,hx⟩,?_,hLabels⟩
+    fun b x hx => hPreferred b ⟨x,hx⟩,fun b x hx => hSpecial b ⟨x,hx⟩,?_,hLabels,trivial⟩
   · intro g i
     ext x
     simpa only [mem_biUnion,mem_filter,mem_univ,true_and] using
