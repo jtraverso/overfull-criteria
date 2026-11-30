@@ -9,6 +9,53 @@ namespace OverfullWork.ChenShan
 open Finset SimpleGraph MultiGraph.GeneralCopies UniformSubsetSampling BiUniversalWalkPadding
 open scoped Classical
 
+/-- One boundary and one labelling satisfying all the tests for the
+previously chosen palettes. -/
+def PreparedRecutLabelling {V I J X : Type*} [Fintype V] [Fintype I] [Fintype J] [Fintype X]
+    {k : ℕ} (M : MultiGraph V) (shore E : Bool → Finset V) (base : I → Finset V)
+    (p : I → Bool) (q : ℕ) (special low : Finset V) (palette : Fin q ⊕ Fin 7 → Finset (Fin k))
+    (θ β ε : ℝ) (profile : X → Finset V) (z c e h : ℕ) (group : Fin q → Fin 7) : Prop :=
+  let U := shore false ∪ shore true
+  let d (x : V) := M.degreeInto U x
+  let pref := rextPreferredSide M shore
+  let role := exteriorPaletteRole (shore false) (shore true) low pref
+  let active := Uᶜ \ low
+  let ordinary := Uᶜ \ special
+  let specialActive := active ∩ special
+  let family (b : Bool) := if b then palettePlusCopies (ends M) role univ
+    else paletteMinusCopies (ends M) role univ
+  let large := {b : Bool // θ*k/2^16 ≤ ((family b).card:ℝ)}
+  let P := RecutPalettePart base E
+  let W (i : P) := ↥(recutPart base E i.1)
+  let s (b : Fin q ⊕ Fin 7) (i : P) := recutPaletteQuota (J := J) group c e b i.1
+  let prop := recutPaletteProportion group
+  let fraction (b : Fin q ⊕ Fin 7) := ((palette b).card:ℝ)/k
+  let weight := ExpandedCycleVisit.exteriorSpecialPaletteBoundaryWeight M role special ⌈θ*k/2^16⌉₊
+  ∃ (start : Side p false) (core : (Σ i : P, W i) ↪ V)
+    (seed : (Fin q × Option J) → ∀ i : I ⊕ Bool, Finset (recutPart base E i))
+    (π : ∀ i : P, Equiv.Perm (W i))
+    (Y : (b : Fin q ⊕ Fin 7) → BlockParts (V := W) (s b))
+    (labels : Bool → Fin q → Finset V),
+    (∀ j : Side p false, (∑ v ∈ base start, weight v) ≤ ∑ v ∈ base j, weight v) ∧
+    (∑ v ∈ base start, weight v) ≤ (4+(z:ℝ))/Fintype.card (Side p false) ∧
+    (∀ w, core w = w.2.val) ∧ univ.map core = U ∧
+    (∀ l i, (Y (.inl l) i).val =
+      permutationImage (univ.biUnion (fun j : Option J => seed (l,j) i.1)) (π i)) ∧
+    (∀ g i, (Y (.inr g) i).val =
+      (univ.filter (fun l => group l = g)).biUnion (fun l => (Y (.inl l) i).val)) ∧
+    (∀ b x, x ∈ ordinary → β*prop b*d x/8 ≤ ordinaryBlockPreferred (s b)
+      (rextPreferredEnds core (M.neighboursInto (shore (pref x)) x)) (Y b)) ∧
+    (∀ b x, x ∈ specialActive → prop b*d x/3 ≤ specialBlockPreferred (s b)
+      (rextPreferredWeight M core (rextSamplerShore core shore (pref x)) x) (Y b)) ∧
+    (∀ b (l : large),
+      let A := rextPaletteCapacityInput M core (rextSamplerShore core shore l.1)
+        (active.filter (fun x => pref x = !l.1))
+      (13/8:ℝ)*fraction b*(family l.1).card ≤ A.statistic (prop b) (fraction b)
+        (fun x => (d x:ℝ)) (blockPartsSelected (s b) (Y b))) ∧
+    RecutLabelledCore profile shore E base p q c e h ε
+      (fun i t => recutPermutedCell seed (extendRecutPermutations π) (t.1,some t.2) (.inl i))
+      (fun b l => recutPermutedCell seed (extendRecutPermutations π) (l,none) (.inr b)) labels
+
 set_option maxHeartbeats 700000 in
 /-- Once the exterior palettes have been fixed, the same roles define
 the minimum-weight boundary and the inputs to the joint recut labelling. -/
@@ -37,14 +84,8 @@ theorem exists_boundary_and_recut_labelling_for_palettes
       (∀ b, lambdaMin ≤ ((palette b).card:ℝ)/k) →
       let U := shore false ∪ shore true
       let d (x : V) := M.degreeInto U x
-      let pref := rextPreferredSide M shore
-      let role := exteriorPaletteRole (shore false) (shore true) low pref
       let active := Uᶜ \ low
       let ordinary := Uᶜ \ special
-      let specialActive := active ∩ special
-      let family (b : Bool) := if b then palettePlusCopies (ends M) role univ
-        else paletteMinusCopies (ends M) role univ
-      let large := {b : Bool // θ*k/2^16 ≤ ((family b).card:ℝ)}
       (U.card:ℝ) ≤ Ccore*k → (Uᶜ.card:ℝ) ≤ Cout*k →
       (∀ v ∈ U, M.degree v ≤ a) → (∀ v ∈ ordinary, M.degree v ≤ k) →
       (∀ x ∈ ordinary, β*k ≤ (d x:ℝ)) →
@@ -52,36 +93,7 @@ theorem exists_boundary_and_recut_labelling_for_palettes
         β*k ≤ min ((M.neighboursInto (shore false) x).card:ℝ)
           ((M.neighboursInto (shore true) x).card:ℝ)) →
       (∀ x ∈ active, θ*k ≤ (d x:ℝ)) →
-      let P := RecutPalettePart base E
-      let W (i : P) := ↥(recutPart base E i.1)
-      let s (b : Fin q ⊕ Fin 7) (i : P) := recutPaletteQuota (J := J) group c e b i.1
-      let prop := recutPaletteProportion group
-      let fraction (b : Fin q ⊕ Fin 7) := ((palette b).card:ℝ)/k
-      let weight := ExpandedCycleVisit.exteriorSpecialPaletteBoundaryWeight M role special ⌈θ*k/2^16⌉₊
-      ∃ (start : Side p false) (core : (Σ i : P, W i) ↪ V)
-        (seed : (Fin q × Option J) → ∀ i : I ⊕ Bool, Finset (recutPart base E i))
-        (π : ∀ i : P, Equiv.Perm (W i))
-        (Y : (b : Fin q ⊕ Fin 7) → BlockParts (V := W) (s b))
-        (labels : Bool → Fin q → Finset V),
-        (∀ j : Side p false, (∑ v ∈ base start, weight v) ≤ ∑ v ∈ base j, weight v) ∧
-        (∑ v ∈ base start, weight v) ≤ (4+(z:ℝ))/Fintype.card (Side p false) ∧
-        (∀ w, core w = w.2.val) ∧ univ.map core = U ∧
-        (∀ l i, (Y (.inl l) i).val =
-          permutationImage (univ.biUnion (fun j : Option J => seed (l,j) i.1)) (π i)) ∧
-        (∀ g i, (Y (.inr g) i).val =
-          (univ.filter (fun l => group l = g)).biUnion (fun l => (Y (.inl l) i).val)) ∧
-        (∀ b x, x ∈ ordinary → β*prop b*d x/8 ≤ ordinaryBlockPreferred (s b)
-          (rextPreferredEnds core (M.neighboursInto (shore (pref x)) x)) (Y b)) ∧
-        (∀ b x, x ∈ specialActive → prop b*d x/3 ≤ specialBlockPreferred (s b)
-          (rextPreferredWeight M core (rextSamplerShore core shore (pref x)) x) (Y b)) ∧
-        (∀ b (l : large),
-          let A := rextPaletteCapacityInput M core (rextSamplerShore core shore l.1)
-            (active.filter (fun x => pref x = !l.1))
-          (13/8:ℝ)*fraction b*(family l.1).card ≤ A.statistic (prop b) (fraction b)
-            (fun x => (d x:ℝ)) (blockPartsSelected (s b) (Y b))) ∧
-        RecutLabelledCore profile shore E base p q c e h ε
-          (fun i t => recutPermutedCell seed (extendRecutPermutations π) (t.1,some t.2) (.inl i))
-          (fun b l => recutPermutedCell seed (extendRecutPermutations π) (l,none) (.inr b)) labels := by
+      PreparedRecutLabelling (J := J) M shore E base p q special low palette θ β ε profile z c e h group := by
   let δ : ℝ := 1/(q:ℝ)
   have hδ : 0 < δ := by dsimp [δ]; positivity
   obtain ⟨η,hη,N,hSample⟩ := exists_joint_palette_labelling_of_recut
@@ -93,8 +105,17 @@ theorem exists_boundary_and_recut_labelling_for_palettes
   refine ⟨small,lt_min hη (lt_min (by positivity) (by positivity)),max N Nround,?_⟩
   intro V I J X _ _ _ _ k M shore E base p _ special low palette θ profile c e h a group
     hN hk ha hShore hDis hPart hBase hc hDiv hESize hGroup hCount hCellRate hTheta hz hf
-    U d pref role active ordinary specialActive family large hCoreSize hOutsideSize hDegree hOrdDegree
-    hcOrd hOrd hActive P W s prop fraction weight
+    U d active ordinary hCoreSize hOutsideSize hDegree hOrdDegree hcOrd hOrd hActive
+  let pref := rextPreferredSide M shore
+  let role := exteriorPaletteRole (shore false) (shore true) low pref
+  let specialActive := active ∩ special
+  let family (b : Bool) := if b then palettePlusCopies (ends M) role univ
+    else paletteMinusCopies (ends M) role univ
+  let large := {b : Bool // θ*k/2^16 ≤ ((family b).card:ℝ)}
+  let P := RecutPalettePart base E
+  let W (i : P) := ↥(recutPart base E i.1)
+  let prop := recutPaletteProportion group
+  let fraction (b : Fin q ⊕ Fin 7) := ((palette b).card:ℝ)/k
   obtain ⟨start,hMin,hAvg⟩ := ExpandedCycleVisit.exists_boundary_for_prepared_palette_roles
     M base p false role special z hz θ k hDis
   obtain ⟨core,hCoreVal,hCore⟩ := exists_recut_palette_core_embedding shore E base p hShore hDis
@@ -165,6 +186,9 @@ theorem exists_boundary_and_recut_labelling_for_palettes
     simpa only [mem_biUnion,mem_filter,mem_univ,true_and] using
       (Finset.ext_iff.mp (hUnion g i) x)
   · intro b l
+    change (13/8:ℝ)*fraction b*(family l.1).card ≤
+      (A l).statistic (prop b) (fraction b) (fun x => (d x:ℝ))
+        (blockPartsSelected (fun i => recutPaletteQuota (J := J) group c e b i.1) (Y b))
     simpa only [←hMass l] using hCapacity b l
 
 end OverfullWork.ChenShan

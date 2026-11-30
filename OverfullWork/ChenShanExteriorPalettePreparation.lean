@@ -110,6 +110,42 @@ theorem exterior_palette_coverage_budget (m a mass k : ℕ) (C ζ : ℝ)
   rw [mul_div_assoc]
   nlinarith only [hDivide,hSmall,hOrder]
 
+/-- The coloring, blocks of colors and incidence estimates chosen
+before the physical recut is labelled. -/
+def ExteriorPaletteCertificate {V : Type*} [Fintype V] [DecidableEq V]
+    (q z k : ℕ) (β θmin θ₀ δ : ℝ) (M : MultiGraph V) (A B : Finset V)
+    (θ : ℝ) (low : Finset V) (balanced : M.EdgeColoring k)
+    (colour : Copies M → Fin k) (k₁ k₂ : ℕ) (P : Fin q ⊕ Fin 7 → Finset (Fin k)) : Prop :=
+  let c (x : V) := M.degreeInto (A ∪ B) x
+  θmin ≤ θ ∧ θ ≤ θ₀ ∧ low ⊆ (A ∪ B)ᶜ ∧ low.card ≤ z ∧
+  (∀ x ∈ low, (c x:ℝ) < θ*k/(2^16*((z:ℝ)+1))) ∧
+  (∀ x ∈ (A ∪ B)ᶜ \ low, θ*k ≤ (c x:ℝ)) ∧
+  (∀ i, sideCount balanced A i = sideCount balanced B i) ∧
+  (∀ d, balanced.col d.1 (colour d) = 1) ∧
+  (∀ v j d e, v ∈ d.1 → v ∈ e.1 → colour d = j → colour e = j → d = e) ∧
+  0 < k₁ ∧ 0 < k₂ ∧ Even k₁ ∧ Even k₂ ∧
+  let s : Fin q ⊕ Fin 7 → ℕ := Sum.elim (fun _ => k₁) (fun _ => k₂)
+  let role := exteriorPaletteRole A B low (rextPreferredSide M (fun b => if b then B else A))
+  let row (x : V) := paletteCoreRow (ends M) role univ x
+  let E (b : Bool) := if b then palettePlusCopies (ends M) role univ
+    else paletteMinusCopies (ends M) role univ
+  (∀ i, δ ≤ (s i:ℝ)/k ∧ (P i).card = s i) ∧
+  (k₁:ℝ)/k ≤ β*(1/(q:ℝ))^2*θmin/2^18 ∧
+  (k₂:ℝ)/k ≤ β*(1/7)^2*θmin/2^18 ∧
+  (q:ℝ)*k₁+7*k₂ ≤ β*θmin*k/400 ∧
+  (q:ℝ)*k₁ ≤ β*(1/7)*θmin*k/400 ∧
+  (5/4)*(q:ℝ)*((k₁:ℝ)/k) ≤ (1/7)^2/1024 ∧
+  Pairwise (fun i j => Disjoint (P i) (P j)) ∧
+  (∀ i, paletteCopyCoreGap (ends M) role (univ.filter (fun d => colour d ∈ P i)) = 0) ∧
+  (∀ i x, x ∈ (A ∪ B)ᶜ \ low →
+    let r := ((row x).filter (fun d => colour d ∈ P i)).card
+    (15/16:ℝ)*((s i:ℝ)/k)*c x ≤ r ∧ (r:ℝ) ≤ 2*((s i:ℝ)/k)*c x) ∧
+  (∀ i x, x ∈ low → (row x).filter (fun d => colour d ∈ P i) = ∅) ∧
+  (∀ i b, θ*k/2^16 ≤ ((E b).card:ℝ) →
+    (((E b).filter (fun d => colour d ∈ P i)).card:ℝ) ≤
+      (5/4:ℝ)*((s i:ℝ)/k)*(E b).card) ∧
+  ∀ i b, ((E b).card:ℝ) < θ*k/2^16 → (E b).filter (fun d => colour d ∈ P i) = ∅
+
 /-- Choose the low set, a balanced exterior coloring, and both palette
 families, with the incidence and large-family bounds holding together. -/
 theorem exists_two_exterior_palette_families
@@ -130,34 +166,7 @@ theorem exists_two_exterior_palette_families
       (∀ x ∈ (A ∪ B)ᶜ, x ∉ special → β*k ≤ (c x:ℝ)) →
       ∃ (θ : ℝ) (low : Finset V) (balanced : M.EdgeColoring k)
         (colour : Copies M → Fin k) (k₁ k₂ : ℕ) (P : Fin q ⊕ Fin 7 → Finset (Fin k)),
-        θmin ≤ θ ∧ θ ≤ θ₀ ∧ low ⊆ (A ∪ B)ᶜ ∧ low.card ≤ z ∧
-        (∀ x ∈ low, (c x:ℝ) < θ*k/(2^16*((z:ℝ)+1))) ∧
-        (∀ x ∈ (A ∪ B)ᶜ \ low, θ*k ≤ (c x:ℝ)) ∧
-        (∀ i, sideCount balanced A i = sideCount balanced B i) ∧
-        (∀ d, balanced.col d.1 (colour d) = 1) ∧
-        (∀ v j d e, v ∈ d.1 → v ∈ e.1 → colour d = j → colour e = j → d = e) ∧
-        0 < k₁ ∧ 0 < k₂ ∧ Even k₁ ∧ Even k₂ ∧
-        let s : Fin q ⊕ Fin 7 → ℕ := Sum.elim (fun _ => k₁) (fun _ => k₂)
-        let role := exteriorPaletteRole A B low (rextPreferredSide M (fun b => if b then B else A))
-        let row (x : V) := paletteCoreRow (ends M) role univ x
-        let E (b : Bool) := if b then palettePlusCopies (ends M) role univ
-          else paletteMinusCopies (ends M) role univ
-        (∀ i, δ ≤ (s i:ℝ)/k ∧ (P i).card = s i) ∧
-        (k₁:ℝ)/k ≤ β*(1/(q:ℝ))^2*θmin/2^18 ∧
-        (k₂:ℝ)/k ≤ β*(1/7)^2*θmin/2^18 ∧
-        (q:ℝ)*k₁+7*k₂ ≤ β*θmin*k/400 ∧
-        (q:ℝ)*k₁ ≤ β*(1/7)*θmin*k/400 ∧
-        (5/4)*(q:ℝ)*((k₁:ℝ)/k) ≤ (1/7)^2/1024 ∧
-        Pairwise (fun i j => Disjoint (P i) (P j)) ∧
-        (∀ i, paletteCopyCoreGap (ends M) role (univ.filter (fun d => colour d ∈ P i)) = 0) ∧
-        (∀ i x, x ∈ (A ∪ B)ᶜ \ low →
-          let r := ((row x).filter (fun d => colour d ∈ P i)).card
-          (15/16:ℝ)*((s i:ℝ)/k)*c x ≤ r ∧ (r:ℝ) ≤ 2*((s i:ℝ)/k)*c x) ∧
-        (∀ i x, x ∈ low → (row x).filter (fun d => colour d ∈ P i) = ∅) ∧
-        (∀ i b, θ*k/2^16 ≤ ((E b).card:ℝ) →
-          (((E b).filter (fun d => colour d ∈ P i)).card:ℝ) ≤
-            (5/4:ℝ)*((s i:ℝ)/k)*(E b).card) ∧
-        ∀ i b, ((E b).card:ℝ) < θ*k/2^16 → (E b).filter (fun d => colour d ∈ P i) = ∅ := by
+        ExteriorPaletteCertificate q z k β θmin θ₀ δ M A B θ low balanced colour k₁ k₂ P := by
   intro θmin
   have hMin : 0 < θmin := by dsimp [θmin]; positivity
   have hLower : θmin ≤ θ₀ := by

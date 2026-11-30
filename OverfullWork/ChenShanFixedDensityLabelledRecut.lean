@@ -300,12 +300,6 @@ theorem FixedDensityRecut.colourable_exterior
       (∀ v ∉ R.shore false ∪ R.shore true, N.degree v = k) ∧
       (∑ v ∈ R.shore false, N.degree v) = ∑ v ∈ R.shore true, N.degree v := by
   intro A b removed N hCross hRegular hCap hColour hSlack
-  have hSupport (x y : V) (_ : H.Adj x y) : x ∈ A false ∪ A true ∧ y ∈ A false ∪ A true := by
-    have hall (v : V) : v ∈ A false ∪ A true := by
-      cases hv : a v
-      · exact mem_union_left _ (mem_filter.mpr ⟨mem_univ _,hv⟩)
-      · exact mem_union_right _ (mem_filter.mpr ⟨mem_univ _,hv⟩)
-    exact ⟨hall x,hall y⟩
   have hDis : Disjoint (A false) (A true) := by
     apply Finset.disjoint_left.mpr
     intro v hf ht
@@ -316,80 +310,36 @@ theorem FixedDensityRecut.colourable_exterior
     have h₁ : (R.del true).card < b := (R.deleted true).2
     dsimp only [removed]
     omega
-  obtain ⟨hExt,hDeg⟩ := colourable_exterior_after_balanced_recut M H (A false) (A true)
-    (R.del false) (R.del true) hDis (R.deleted false).1 (R.deleted true).1 hSupport k exteriorCap b
-    hRemoved hRegular hCap hColour hSlack
-  refine ⟨hExt,hDeg,?_,?_⟩
-  · intro v hv
-    have hAdj (w : V) : (restoredCoreEdges H removed).Adj v w ↔ H.Adj v w := by
-      refine ⟨And.left,fun he => ⟨he,Or.inl ?_⟩⟩
-      rcases mem_union.mp (hSupport v w he).1 with ha | ha
-      · exact mem_union_left _ (by
-          by_contra hn
-          exact hv (mem_union_left _ (mem_sdiff.mpr ⟨ha,hn⟩)))
-      · exact mem_union_right _ (by
-          by_contra hn
-          exact hv (mem_union_right _ (mem_sdiff.mpr ⟨ha,hn⟩)))
-    have hEq : (SimpleGraph.MultiGraph.ofSimpleGraph (restoredCoreEdges H removed)).degree v =
-        (SimpleGraph.MultiGraph.ofSimpleGraph H).degree v := by
-      simp only [SimpleGraph.MultiGraph.degree_eq_sum_mult,SimpleGraph.MultiGraph.ofSimpleGraph,
-        SimpleGraph.mem_edgeSet,hAdj]
-    change (M.addCopies (SimpleGraph.MultiGraph.ofSimpleGraph (restoredCoreEdges H removed))).degree v = k
-    rw [SimpleGraph.MultiGraph.degree_addCopies,hEq,←SimpleGraph.MultiGraph.degree_addCopies]
-    exact hRegular v
-
-  · let live (v w : V) := if H.Adj v w ∧ v ∉ removed ∧ w ∉ removed then (1:ℕ) else 0
-    let deficit (v : V) := ∑ w, live v w
-    have hPoint (v : V) : N.degree v+deficit v = k := by
-      rw [←hRegular v]
-      simp only [N,SimpleGraph.MultiGraph.degree_addCopies]
-      rw [Nat.add_assoc]
-      congr 1
-      simp only [SimpleGraph.MultiGraph.degree_eq_sum_mult,deficit,←sum_add_distrib,
-        SimpleGraph.MultiGraph.ofSimpleGraph,SimpleGraph.mem_edgeSet]
-      apply sum_congr rfl
-      intro w _
-      dsimp only [live,restoredCoreEdges]
-      by_cases h : H.Adj v w <;> by_cases hv : v ∈ removed <;> by_cases hw : w ∈ removed <;>
-        simp [h,hv,hw]
-    have hAcross (bit : Bool) (v : V) (hv : v ∈ R.shore bit) :
-        deficit v = ∑ w ∈ R.shore (!bit), live v w := by
-      symm
-      apply sum_subset (subset_univ _)
-      intro w _ hw
-      apply ite_eq_right
-      intro he
-      apply hw
-      have hside := hCross v w he.1
-      have hvbit : a v = bit := (mem_filter.mp (mem_sdiff.mp hv).1).2
-      have hwbit : a w = !bit := hvbit ▸ hside
-      apply mem_sdiff.mpr
-      refine ⟨mem_filter.mpr ⟨mem_univ _,hwbit⟩,?_⟩
-      intro hwDel
-      apply he.2.2
+  have hSub : removed ⊆ A false ∪ A true :=
+    union_subset ((R.deleted false).1.trans subset_union_left)
+      ((R.deleted true).1.trans subset_union_right)
+  have hBip (v w : V) (hadj : H.Adj v w) :
+      (v ∈ A false ∧ w ∈ A true) ∨ (v ∈ A true ∧ w ∈ A false) := by
+    have hOpp := hCross v w hadj
+    cases hv : a v
+    · exact Or.inl ⟨mem_filter.mpr ⟨mem_univ _,hv⟩,
+        mem_filter.mpr ⟨mem_univ _,by simpa only [hv,Bool.not_false] using hOpp⟩⟩
+    · exact Or.inr ⟨mem_filter.mpr ⟨mem_univ _,hv⟩,
+        mem_filter.mpr ⟨mem_univ _,by simpa only [hv,Bool.not_true] using hOpp⟩⟩
+  have hShore (bit : Bool) : A bit \ removed = R.shore bit := by
+    ext v
+    simp only [removed,FixedDensityRecut.shore,mem_sdiff,mem_union,not_or]
+    change (v ∈ A bit ∧ v ∉ R.del false ∧ v ∉ R.del true) ↔
+      (v ∈ A bit ∧ v ∉ R.del bit)
+    constructor
+    · cases bit <;> tauto
+    · rintro ⟨hv,hvDel⟩
       cases bit
-      · exact mem_union_right _ hwDel
-      · exact mem_union_left _ hwDel
-    have hLiveSym (v w : V) : live v w = live w v := by
-      simp [live,H.adj_comm,and_comm]
-    have hDeficit : (∑ v ∈ R.shore false, deficit v) = ∑ v ∈ R.shore true, deficit v := by
-      calc
-        _ = ∑ v ∈ R.shore false, ∑ w ∈ R.shore true, live v w :=
-          sum_congr rfl (fun v hv => hAcross false v hv)
-        _ = ∑ w ∈ R.shore true, ∑ v ∈ R.shore false, live w v := by
-          rw [sum_comm]
-          apply sum_congr rfl
-          intro w _
-          exact sum_congr rfl (fun v _ => hLiveSym v w)
-        _ = _ := sum_congr rfl (fun w hw => (hAcross true w hw).symm)
-    have hSum (bit : Bool) :
-        (∑ v ∈ R.shore bit, N.degree v)+(∑ v ∈ R.shore bit, deficit v) = R.m*k := by
-      rw [←sum_add_distrib]
-      simp only [hPoint,sum_const,Nat.nsmul_eq_mul]
-      exact congrArg (· * k) (R.shore_card bit)
-    have hf := hSum false
-    have ht := hSum true
-    omega
+      · exact ⟨hv,hvDel,fun h => Finset.disjoint_left.mp hDis hv ((R.deleted true).1 h)⟩
+      · exact ⟨hv,(fun h => Finset.disjoint_left.mp hDis ((R.deleted false).1 h) hv),hvDel⟩
+  have hEq : (A false \ removed).card = (A true \ removed).card := by
+    rw [hShore false,hShore true]
+    exact (R.shore_card false).trans (R.shore_card true).symm
+  obtain ⟨hC,_,hSat,hBalance,hCap⟩ :=
+    exterior_palette_data_after_core_deletion M H (A false) (A true) removed hDis hSub
+      hBip k exteriorCap hEq hRegular hCap hColour (by omega)
+  rw [hShore false,hShore true] at hSat hBalance hCap
+  exact ⟨hC,hCap,fun v hv => hSat v (mem_compl.mpr hv),hBalance⟩
 
 /-- The lower cell scale for joint sampling is uniform in the actual
 number of clusters. It uses the bound selected by regularity. -/
