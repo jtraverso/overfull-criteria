@@ -133,7 +133,7 @@ abbrev HamiltonianRecutWalkOutput
         (w : RefinedBiUniversalWalk R g (L+1) (chordSource g tail) (chordTarget tail)
           (fun j => p (proj j.1))),
         (∀ bit, Del bit ⊆ A bit ∧ (Del bit).card < b ∧ (A bit \ Del bit).card = m) ∧
-        (Del false).card = (Del true).card ∧ b ∣ m ∧ m = h*n+e ∧ q ∣ e ∧
+        (Del false).card = (Del true).card ∧ b ∣ m ∧ m = h*n+e ∧ q ∣ e ∧ (e = 0 ∨ 2*q ≤ e) ∧
         n = q*(3*visits)*cell ∧ M-n < cap ∧
         m = 3*h*q*(m/(3*h*q)) ∧ visits ∣ m/(3*h*q) ∧
         (∀ bit, e+(Del bit).card =
@@ -217,7 +217,7 @@ theorem exists_cleaned_recut_walk_on_hamiltonian_quotient
   have hLarge : 2*(b+2*(3*q*visits)) ≤ M := by
     rw [hCap]
     exact (le_max_left _ _).trans hRoom
-  obtain ⟨Del,E,owner',m,n,e,hDel,hDelEq,hB,_,hnDiv,hLoss,hNew,hMass,hE,_,hPools,hException,hQuot,hReg,hSizes⟩ :=
+  obtain ⟨Del,E,owner',m,n,e,hDel,hDelEq,hB,_,hnDiv,hLoss,hNew,hMass,hE,hESize,hPools,hException,hQuot,hReg,hSizes⟩ :=
     exists_divisible_prelabel_quotient D H owner a p M h q visits f refinement b m₀ εbase dbase
       hh hv hf hRef hq hb hDiv hLarge hA hI hSize hSide hεbase hεHalf hd hPairs
   have hLoss' : M-n < cap := hLoss
@@ -258,7 +258,7 @@ theorem exists_cleaned_recut_walk_on_hamiltonian_quotient
     (fun i => (hNew i).2 ▸ hCount.trans
       (mul_le_mul_of_nonneg_left (by exact_mod_cast hSmall') hProfileScale.le))
     (Nat.le_of_mul_le_mul_left (hSizeCleaner ▸ hNc) (by positivity : 0 < 3*f))
-  exact ⟨Del,E,owner',m,n,e,cell,start,g,tail,w,hDel,hDelEq,hB,hMass,hE,hCell',hLoss',hSizes.1,
+  exact ⟨Del,E,owner',m,n,e,cell,start,g,tail,w,hDel,hDelEq,hB,hMass,hE,hESize,hCell',hLoss',hSizes.1,
     (dvd_mul_left visits 4).trans hSizes.2.2.2.1,hException,hPools,hNew,hQuot,
     hStart'.symm ▸ hChosen,hs,hg,hReq,hRoute,hOutput⟩
 

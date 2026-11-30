@@ -29,19 +29,25 @@ private theorem uniformPermutationMass_event {W : Type*} [Fintype W]
     _ = _ := by
       rw [permutation_probability, mul_left_comm, inv_mul_cancel₀ h, mul_one]
 
+/-- Failure of an absolute neighborhood-deviation test under part permutations. -/
+noncomputable def jointProfileFailure {I J : Type*} {V : I → Type*}
+    [∀ i, Fintype (V i)] (part : J → I) (seed profile : ∀ j, Finset (V (part j)))
+    (η : ℝ) (π : ∀ i, Equiv.Perm (V i)) : Prop :=
+  ∃ j, η*(seed j).card ≤ |((profile j ∩ permutationImage (seed j) (π (part j))).card:ℝ)-
+    (((seed j).card:ℝ)/Fintype.card (V (part j)))*(profile j).card|
+
 /-- A union of profile tests on seeds inside the fine blocks has the sum
 of its hypergeometric failure bounds under the very same part permutations. -/
 theorem joint_profile_tests_risk {I J : Type*} [Fintype I] [Fintype J]
     {V : I → Type*} [∀ i, Fintype (V i)]
     (part : J → I) (seed profile : ∀ j, Finset (V (part j)))
     (η : ℝ) (hη : 0 ≤ η) (hηTwo : η ≤ 2) :
-    let bad (j : J) (T : Finset (V (part j))) :=
-      η*(seed j).card ≤ |((profile j ∩ T).card:ℝ)-
-        (((seed j).card:ℝ)/Fintype.card (V (part j)))*(profile j).card|
     blockMean (partProductMass (fun _ => uniformPermutationMass))
-      (fun π => eventIndicator (∃ j, bad j (permutationImage (seed j) (π (part j))))) ≤
+      (fun π => eventIndicator (jointProfileFailure part seed profile η π)) ≤
         ∑ j, 2*Real.exp (-(η^2*(seed j).card)/4) := by
-  intro bad
+  let bad (j : J) (T : Finset (V (part j))) :=
+    η*(seed j).card ≤ |((profile j ∩ T).card:ℝ)-
+      (((seed j).card:ℝ)/Fintype.card (V (part j)))*(profile j).card|
   let p (i : I) : Equiv.Perm (V i) → ℝ := uniformPermutationMass
   let fails (j : J) (π : ∀ i, Equiv.Perm (V i)) :=
     bad j (permutationImage (seed j) (π (part j)))

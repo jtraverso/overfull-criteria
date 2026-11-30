@@ -14,62 +14,48 @@ open Finset DirectedRobustExpansion
 open scoped Classical
 universe u v
 
-/-- The ordinary cells and the exceptional labels live on the same
-recut shores. A single profile refinement of each ordinary cluster
-tests every prescribed profile in every label and visit cell. -/
-theorem exists_recut_labelled_core
-    (C ε : ℝ) (hC : 0 < C) (hε : 0 < ε) (q : ℕ) (hq : 0 < q)
-    (J : Type*) [Fintype J] [Nonempty J] :
-    ∃ N : ℕ, ∀ {V : Type u} {X : Type v} {I : Type*} [Fintype V] [Fintype X] [Fintype I]
-      (profile : X → Finset V) (shore E : Bool → Finset V)
-      (base : I → Finset V) (p : I → Bool) (c e h : ℕ),
-      Disjoint (shore false) (shore true) →
-      Pairwise (fun i j => Disjoint (base i) (base j)) →
-      (∀ b, let B := (univ : Finset I).filter (fun i => p i = b)
-        B.card = h ∧ Disjoint (E b) (B.biUnion base) ∧
-          E b ∪ B.biUnion base = shore b ∧ (E b).card = e) →
-      q ∣ e →
-      (∀ i, (base i).card = q*Fintype.card J*c) →
-      (∀ i, N ≤ (base i).card) →
-      (∀ i, (Fintype.card X:ℝ) ≤ C*(base i).card) →
-      ∃ (O : I → Fin q × J → Finset V) (Elabel labels : Bool → Fin q → Finset V),
-        (∀ i, univ.biUnion (O i) = base i) ∧
-        (∀ i l j, (O i (l,j)).card = c ∧ O i (l,j) ⊆ base i ∧
-          UniformProfileCell profile (base i) (O i (l,j)) (q*Fintype.card J) ε) ∧
-        Pairwise (fun x y : I × (Fin q × J) => Disjoint (O x.1 x.2) (O y.1 y.2)) ∧
-        (∀ b, Pairwise (fun l l' => Disjoint (Elabel b l) (Elabel b l')) ∧
-          univ.biUnion (Elabel b) = E b ∧
-          ∀ l, Elabel b l ⊆ E b ∧ (Elabel b l).card = e/q) ∧
-        (∀ b l, labels b l = Elabel b l ∪
-          ((univ : Finset I).filter (fun i => p i = b)).biUnion
-            (fun i => univ.biUnion (fun j : J => O i (l,j)))) ∧
-        (∀ b, univ.biUnion (labels b) = shore b) ∧
-        Pairwise (fun x y : Bool × Fin q => Disjoint (labels x.1 x.2) (labels y.1 y.2)) ∧
-        ∀ b l, (labels b l).card = h*Fintype.card J*c+e/q := by
-  let k := q*Fintype.card J
-  have hk : 0 < k := Nat.mul_pos hq Fintype.card_pos
-  obtain ⟨N,hRefine⟩ := exists_ambient_uniform_refinement.{u,v} C ε hC hε k hk
-  refine ⟨N,?_⟩
-  intro V X I _ _ _ profile shore E base p c e h hShore hBase hPart hDvd hSize hN hCount
+/-- The labelled cells and shores of a recut, with their exact counts. -/
+abbrev RecutLabelledCore {V X I J : Type*} [Fintype I] [Fintype J]
+    (profile : X → Finset V) (shore E : Bool → Finset V) (base : I → Finset V)
+    (p : I → Bool) (q c e h : ℕ) (ε : ℝ)
+    (O : I → Fin q × J → Finset V) (Elabel labels : Bool → Fin q → Finset V) : Prop :=
+  (∀ i, univ.biUnion (O i) = base i) ∧
+  (∀ i l j, (O i (l,j)).card = c ∧ O i (l,j) ⊆ base i ∧
+    UniformProfileCell profile (base i) (O i (l,j)) (q*Fintype.card J) ε) ∧
+  Pairwise (fun x y : I × (Fin q × J) => Disjoint (O x.1 x.2) (O y.1 y.2)) ∧
+  (∀ b, Pairwise (fun l l' => Disjoint (Elabel b l) (Elabel b l')) ∧
+    univ.biUnion (Elabel b) = E b ∧
+    ∀ l, Elabel b l ⊆ E b ∧ (Elabel b l).card = e/q) ∧
+  (∀ b l, labels b l = Elabel b l ∪
+    ((univ : Finset I).filter (fun i => p i = b)).biUnion
+      (fun i => univ.biUnion (fun j : J => O i (l,j)))) ∧
+  (∀ b, univ.biUnion (labels b) = shore b) ∧
+  Pairwise (fun x y : Bool × Fin q => Disjoint (labels x.1 x.2) (labels y.1 y.2)) ∧
+  ∀ b l, (labels b l).card = h*Fintype.card J*c+e/q
+
+/-- Read the shore labels from supplied ordinary and exceptional cells. -/
+theorem recut_labels_of_cells {V X I J : Type*} [Fintype I] [Fintype J]
+    (profile : X → Finset V) (shore E : Bool → Finset V) (base : I → Finset V)
+    (p : I → Bool) (q c e h : ℕ) (ε : ℝ)
+    (O : I → Fin q × J → Finset V) (Elabel : Bool → Fin q → Finset V)
+    (hShore : Disjoint (shore false) (shore true))
+    (hBase : Pairwise (fun i j => Disjoint (base i) (base j)))
+    (hPart : ∀ b, let B := (univ : Finset I).filter (fun i => p i = b)
+      B.card = h ∧ Disjoint (E b) (B.biUnion base) ∧
+        E b ∪ B.biUnion base = shore b ∧ (E b).card = e)
+    (hCover : ∀ i, univ.biUnion (O i) = base i)
+    (hO : ∀ i l j, (O i (l,j)).card = c ∧ O i (l,j) ⊆ base i ∧
+      UniformProfileCell profile (base i) (O i (l,j)) (q*Fintype.card J) ε)
+    (hSep : Pairwise (fun x y : I × (Fin q × J) => Disjoint (O x.1 x.2) (O y.1 y.2)))
+    (hE : ∀ b, Pairwise (fun l l' => Disjoint (Elabel b l) (Elabel b l')) ∧
+      univ.biUnion (Elabel b) = E b ∧ ∀ l, Elabel b l ⊆ E b ∧ (Elabel b l).card = e/q) :
+    ∃ labels, RecutLabelledCore profile shore E base p q c e h ε O Elabel labels := by
   let B (b : Bool) := (univ : Finset I).filter (fun i => p i = b)
-  let slot : Fin q × J ≃ Fin k := Fintype.equivOfCardEq (by simp [k])
-  let S (i : I) := Classical.choice (hRefine profile (base i) c (hN i) (hSize i) (hCount i))
-  let O (i : I) (j : Fin q × J) := (S i).cells (slot j)
-  have hOsub i j : O i j ⊆ base i := (S i).subset _
-  have hOsize i j : (O i j).card = c := (S i).size _
-  have hCover i : univ.biUnion (O i) = base i := by
-    ext x
-    rw [←(S i).cover]
-    simp only [mem_biUnion,mem_univ,true_and]
-    exact ⟨fun ⟨j,hj⟩ => ⟨slot j,hj⟩,fun ⟨j,hj⟩ => ⟨slot.symm j,by simpa [O] using hj⟩⟩
-  have hSep : Pairwise (fun x y : I × (Fin q × J) => Disjoint (O x.1 x.2) (O y.1 y.2)) := by
-    rintro ⟨i,z⟩ ⟨i',z'⟩ hh
-    by_cases hi : i = i'
-    · subst i'
-      exact (S i).disjoint _ _ (fun hz => hh (congrArg (Prod.mk i) (slot.injective hz)))
-    · exact (hBase hi).mono (hOsub i z) (hOsub i' z')
-  have hE (b : Bool) := exists_equal_exceptional_labels (E b) q hq (by rw [(hPart b).2.2.2]; exact hDvd)
-  choose Elabel hEsize hEsep hEcover using hE
+  have hOsub i (j : Fin q × J) := (hO i j.1 j.2).2.1
+  have hOsize i l j := (hO i l j).1
+  have hEsize b l := (hE b).2.2 l
+  have hEsep b := (hE b).1
+  have hEcover b := (hE b).2.1
   let visits (i : I) (l : Fin q) := univ.biUnion (fun j : J => O i (l,j))
   let ordinary (b : Bool) (l : Fin q) := (B b).biUnion (fun i => visits i l)
   let labels (b : Bool) (l : Fin q) := Elabel b l ∪ ordinary b l
@@ -96,9 +82,7 @@ theorem exists_recut_labelled_core
     rw [←(hPart b).2.2.1,←hEcover b,←hOrdCover b]
     ext x
     simp only [labels,mem_biUnion,mem_union,mem_univ,true_and,exists_or]
-  refine ⟨O,Elabel,labels,hCover,fun i l j => ⟨hOsize i (l,j),hOsub i (l,j),by simpa only [Fintype.card_fin] using (S i).uniform (slot (l,j))⟩,
-    hSep,fun b => ⟨hEsep b,hEcover b,fun l => ⟨(hEsize b l).1,
-      (hEsize b l).2.trans (congrArg (· / q) (hPart b).2.2.2)⟩⟩,fun _ _ => rfl,hLabelCover,?_,?_⟩
+  refine ⟨labels,hCover,hO,hSep,hE,fun _ _ => rfl,hLabelCover,?_,?_⟩
   · rintro ⟨b,l⟩ ⟨b',l'⟩ h
     by_cases hb : b = b'
     · subst b'
@@ -131,7 +115,57 @@ theorem exists_recut_labelled_core
       ring
     rw [show labels b l = Elabel b l ∪ ordinary b l from rfl,
       card_union_of_disjoint ((hPart b).2.1.mono (hEsize b l).1 (hOrdSub b l)),
-      hOrd,(hEsize b l).2,(hPart b).2.2.2,Nat.add_comm]
+      hOrd,(hEsize b l).2,Nat.add_comm]
+
+/-- The ordinary cells and the exceptional labels live on the same
+recut shores. A single profile refinement of each ordinary cluster
+tests every prescribed profile in every label and visit cell. -/
+theorem exists_recut_labelled_core
+    (C ε : ℝ) (hC : 0 < C) (hε : 0 < ε) (q : ℕ) (hq : 0 < q)
+    (J : Type*) [Fintype J] [Nonempty J] :
+    ∃ N : ℕ, ∀ {V : Type u} {X : Type v} {I : Type*} [Fintype V] [Fintype X] [Fintype I]
+      (profile : X → Finset V) (shore E : Bool → Finset V)
+      (base : I → Finset V) (p : I → Bool) (c e h : ℕ),
+      Disjoint (shore false) (shore true) →
+      Pairwise (fun i j => Disjoint (base i) (base j)) →
+      (∀ b, let B := (univ : Finset I).filter (fun i => p i = b)
+        B.card = h ∧ Disjoint (E b) (B.biUnion base) ∧
+          E b ∪ B.biUnion base = shore b ∧ (E b).card = e) →
+      q ∣ e →
+      (∀ i, (base i).card = q*Fintype.card J*c) →
+      (∀ i, N ≤ (base i).card) →
+      (∀ i, (Fintype.card X:ℝ) ≤ C*(base i).card) →
+      ∃ (O : I → Fin q × J → Finset V) (Elabel labels : Bool → Fin q → Finset V),
+        RecutLabelledCore profile shore E base p q c e h ε O Elabel labels := by
+  let k := q*Fintype.card J
+  have hk : 0 < k := Nat.mul_pos hq Fintype.card_pos
+  obtain ⟨N,hRefine⟩ := exists_ambient_uniform_refinement.{u,v} C ε hC hε k hk
+  refine ⟨N,?_⟩
+  intro V X I _ _ _ profile shore E base p c e h hShore hBase hPart hDvd hSize hN hCount
+  let slot : Fin q × J ≃ Fin k := Fintype.equivOfCardEq (by simp [k])
+  let S (i : I) := Classical.choice (hRefine profile (base i) c (hN i) (hSize i) (hCount i))
+  let O (i : I) (j : Fin q × J) := (S i).cells (slot j)
+  have hOsub i j : O i j ⊆ base i := (S i).subset _
+  have hOsize i j : (O i j).card = c := (S i).size _
+  have hCover i : univ.biUnion (O i) = base i := by
+    ext x
+    rw [←(S i).cover]
+    simp only [mem_biUnion,mem_univ,true_and]
+    exact ⟨fun ⟨j,hj⟩ => ⟨slot j,hj⟩,fun ⟨j,hj⟩ => ⟨slot.symm j,by simpa [O] using hj⟩⟩
+  have hSep : Pairwise (fun x y : I × (Fin q × J) => Disjoint (O x.1 x.2) (O y.1 y.2)) := by
+    rintro ⟨i,z⟩ ⟨i',z'⟩ hh
+    by_cases hi : i = i'
+    · subst i'
+      exact (S i).disjoint _ _ (fun hz => hh (congrArg (Prod.mk i) (slot.injective hz)))
+    · exact (hBase hi).mono (hOsub i z) (hOsub i' z')
+  have hE (b : Bool) := exists_equal_exceptional_labels (E b) q hq (by rw [(hPart b).2.2.2]; exact hDvd)
+  choose Elabel hEsize hEsep hEcover using hE
+  obtain ⟨labels,hLabels⟩ := recut_labels_of_cells profile shore E base p q c e h ε O Elabel
+    hShore hBase hPart hCover (fun i l j => ⟨hOsize i (l,j),hOsub i (l,j),
+      by simpa only [Fintype.card_fin] using (S i).uniform (slot (l,j))⟩) hSep
+    (fun b => ⟨hEsep b,hEcover b, fun l => ⟨(hEsize b l).1,
+      (hEsize b l).2.trans (congrArg (· / q) (hPart b).2.2.2)⟩⟩)
+  exact ⟨O,Elabel,labels,hLabels⟩
 
 /-- The same recut gives the two ratios needed for sampling and transfer.
 The bound on profiles is uniform over the number of clusters, and the
