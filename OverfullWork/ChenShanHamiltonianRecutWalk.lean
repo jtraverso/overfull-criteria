@@ -67,6 +67,7 @@ theorem exists_marked_walk_from_hamiltonian_quotient {I : Type*} [Fintype I]
       (tail : Copy (Fin f) I → List (Copy (Fin f) I)),
       (∀ i, i.val = 0 → start = base i) ∧
       (∀ x, R₀.Adj x (s x)) ∧
+      (∀ x y, g.SameCycle x y) ∧
       (∀ x, g x = next s (finRotate f) start x) ∧
       (∀ x y, required s (finRotate f) start x y → R.Adj x y) ∧
       (∀ j, DirectedListRoutes.Route (reindexSources R g.symm) j (g (g j)) (tail j) ∧
@@ -89,7 +90,7 @@ theorem exists_marked_walk_from_hamiltonian_quotient {I : Type*} [Fintype I]
   obtain ⟨tail,hRoute,hWalk⟩ := exists_refined_expanded_bi_universal_walk
     hPos hf base s R₀ p hCross hSym hBase hs h r t L hSide
     hr hrt hWidth hSmall hScale hExp hOut hIn
-  refine ⟨start,g,tail,?_,hs,?_,?_,hRoute,hWalk⟩
+  refine ⟨start,g,tail,?_,hs,spanning_conjugate_finRotate order,?_,?_,hRoute,hWalk⟩
   · intro i hi
     exact congrArg base (Fin.ext hi.symm)
   · intro x
@@ -99,6 +100,40 @@ theorem exists_marked_walk_from_hamiltonian_quotient {I : Type*} [Fintype I]
     exact cycleOrder_succ hPos hf base s hBase i
   · intro x y h
     exact required_over_base_cycle s (finRotate f) start R₀.Adj hSym hs h
+
+/-- Start at the chosen boundary without changing the base successor
+used by the transfer graph. -/
+theorem exists_marked_walk_at_hamiltonian_boundary {I : Type*} [Fintype I]
+    (R₀ : Digraph I) (p : I → Bool) (base : Fin (Fintype.card I) ≃ I)
+    (start : I) (f h r t L : ℕ) (hf : 0 < f)
+    (hSide : ∀ bit, Fintype.card (Side p bit) = h)
+    (hCross : ∀ x y, R₀.Adj x y → p y = !p x)
+    (hSym : ∀ x y, R₀.Adj x y → R₀.Adj y x)
+    (hCycle : ∀ i, R₀.Adj (base i) (base (finRotate (Fintype.card I) i)))
+    (hr : 0 < r) (hrt : r ≤ t) (hWidth : 2*t ≤ h) (hSmall : 6*r ≤ h)
+    (hScale : 144*h^4 ≤ (2*L)*r^4) (hExp : BipartiteExpandsAt R₀ p r t)
+    (hOut : ∀ x, 2*t+r ≤ outDegree R₀ x) (hIn : ∀ x, 2*t ≤ inDegree R₀ x) :
+    let proj (x : Copy (Fin f) I) := x.2.1
+    let R := fibrePullback R₀ proj proj
+    let s := base.permCongr (finRotate (Fintype.card I))
+    ∃ (g : Equiv.Perm (Copy (Fin f) I))
+      (tail : Copy (Fin f) I → List (Copy (Fin f) I)),
+      (∀ x, R₀.Adj x (s x)) ∧
+      (∀ x y, g.SameCycle x y) ∧
+      (∀ x, g x = next s (finRotate f) start x) ∧
+      (∀ x y, required s (finRotate f) start x y → R.Adj x y) ∧
+      (∀ j, DirectedListRoutes.Route (reindexSources R g.symm) j (g (g j)) (tail j) ∧
+        (j :: tail j).Nodup ∧ 4*(tail j).length*(tail j).length ≤ 2*(L+1)) ∧
+      Nonempty (RefinedBiUniversalWalk R g (L+1) (chordSource g tail) (chordTarget tail)
+        (fun j => p (proj j.1))) := by
+  intro proj R s
+  obtain ⟨order,hOrderStart,hCycle',hSucc⟩ := reroot_hamiltonian_order R₀ base start hCycle
+  obtain ⟨first,g,tail,hFirst,hs,hOrbit,hg,hReq,hRoute,hw⟩ := exists_marked_walk_from_hamiltonian_quotient
+    R₀ p order f h r t L hf hSide hCross hSym hCycle' hr hrt hWidth hSmall hScale hExp hOut hIn
+  rw [hSucc] at hs hg hReq
+  have hPos : 0 < Fintype.card I := Fintype.card_pos_iff.mpr ⟨start⟩
+  have he : first = start := (hFirst ⟨0,hPos⟩ rfl).trans (hOrderStart ⟨0,hPos⟩ rfl)
+  exact ⟨g,tail,hs,hOrbit,fun x => he ▸ hg x,fun x y h => hReq x y (he.symm ▸ h),hRoute,hw⟩
 
 universe u v
 
@@ -234,12 +269,8 @@ theorem exists_cleaned_recut_walk_on_hamiltonian_quotient
     ring
   obtain ⟨chosen,hChosen⟩ := hBoundary Del owner'
     (fun bit => ⟨(hDel bit).1,(hDel bit).2.1⟩) (fun i => (hNew i).1)
-  obtain ⟨order,hOrderStart,hCycle',hSucc⟩ := reroot_hamiltonian_order R₀ base chosen hCycle
-  obtain ⟨start,g,tail,hStart,hs,hg,hReq,hRoute,⟨w⟩⟩ := exists_marked_walk_from_hamiltonian_quotient
-    R₀ p order f h r t L hf hI hBip hSym hCycle' hr hrt hWidth hSmall hScale hExp hOut hIn
-  rw [hSucc] at hs hg hReq
-  have hPos : 0 < Fintype.card I := Fintype.card_pos_iff.mpr ⟨chosen⟩
-  have hStart' : start = chosen := (hStart ⟨0,hPos⟩ rfl).trans (hOrderStart ⟨0,hPos⟩ rfl)
+  obtain ⟨g,tail,hs,_,hg,hReq,hRoute,⟨w⟩⟩ := exists_marked_walk_at_hamiltonian_boundary
+    R₀ p base chosen f h r t L hf hI hBip hSym hCycle hr hrt hWidth hSmall hScale hExp hOut hIn
   have hAB : Disjoint (A false \ Del false) (A true \ Del true) := by
     apply (show Disjoint (A false) (A true) from disjoint_left.mpr ?_).mono sdiff_subset sdiff_subset
     intro x hx hy
@@ -248,7 +279,7 @@ theorem exists_cleaned_recut_walk_on_hamiltonian_quotient
     let B := (univ : Finset I).filter (fun i => p i = bit)
     let e : ↥B ≃ Side p bit := Equiv.subtypeEquivRight (by intro i; simp [B])
     exact ((Fintype.card_coe B).symm.trans (Fintype.card_congr e)).trans (hI bit)
-  have hOutput := hClean w s start D R₀ p (fun bit => A bit \ Del bit) E (cluster owner') profiles
+  have hOutput := hClean w s chosen D R₀ p (fun bit => A bit \ Del bit) E (cluster owner') profiles
     cell e h (2*εbase) (dbase-εbase) d (fun _ _ he => he) hReq hScale' (by linarith only [hDouble])
     (by linarith only [hDensity])
     (fun i j hij => hReg i j (hQuot.symm ▸ hij)) hAB
@@ -258,9 +289,9 @@ theorem exists_cleaned_recut_walk_on_hamiltonian_quotient
     (fun i => (hNew i).2 ▸ hCount.trans
       (mul_le_mul_of_nonneg_left (by exact_mod_cast hSmall') hProfileScale.le))
     (Nat.le_of_mul_le_mul_left (hSizeCleaner ▸ hNc) (by positivity : 0 < 3*f))
-  exact ⟨Del,E,owner',m,n,e,cell,start,g,tail,w,hDel,hDelEq,hB,hMass,hE,hESize,hCell',hLoss',hSizes.1,
+  exact ⟨Del,E,owner',m,n,e,cell,chosen,g,tail,w,hDel,hDelEq,hB,hMass,hE,hESize,hCell',hLoss',hSizes.1,
     (dvd_mul_left visits 4).trans hSizes.2.2.2.1,hException,hPools,hNew,hQuot,
-    hStart'.symm ▸ hChosen,hs,hg,hReq,hRoute,hOutput⟩
+    hChosen,hs,hg,hReq,hRoute,hOutput⟩
 
 /-- A bound on the number of reduced clusters gives a single
 sufficient shore order for the recut and both sampling thresholds.
