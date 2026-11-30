@@ -170,7 +170,7 @@ theorem rext_weight_sum_in_block [DecidableEq W] (M : MultiGraph U) (core : W �
   congr 1
 
 
-private theorem copies_in_subset_count (N : MultiGraph W) (X : Finset W) :
+theorem copies_in_subset_count [DecidableEq W] (N : MultiGraph W) (X : Finset W) :
     (∑ e : Copies N, eventIndicator ((ends N e).1 ∈ X ∧ (ends N e).2 ∈ X)) =
       (N.edgesWithin X:ℝ) := by
   unfold MultiGraph.edgesWithin MultiGraph.edgeCount
