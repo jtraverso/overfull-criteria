@@ -102,6 +102,54 @@ theorem exists_marked_walk_from_hamiltonian_quotient {I : Type*} [Fintype I]
 
 universe u v
 
+/-- The boundary choice may use the actual shore deletions and retained clusters. -/
+abbrev RecutBoundaryChoice {V I : Type*} [Fintype V]
+    (owner : V → Option I) (a : V → Bool) (p : I → Bool) (b : ℕ)
+    (ready : (Bool → Finset V) → (V → Option I) → I → Prop) : Prop :=
+  let A (bit : Bool) := (univ : Finset V).filter (fun x => a x = bit)
+  ∀ (Del : Bool → Finset V) (owner' : V → Option I),
+    (∀ bit, Del bit ⊆ A bit ∧ (Del bit).card < b) →
+    (∀ i, cluster owner' i ⊆ cluster owner i \ Del (p i)) →
+    ∃ start, ready Del owner' start
+
+/-- The physical recut, marked walk and cleaned profile witnesses on one quotient. -/
+abbrev HamiltonianRecutWalkOutput
+    {V X I Labels T : Type*} [Fintype V] [Fintype X] [Fintype I]
+    [Fintype Labels] [Fintype T]
+    (D H : Digraph V) (owner : V → Option I) (a : V → Bool) (p : I → Bool)
+    (base : Fin (Fintype.card I) ≃ I) (profiles : X → Finset V)
+    (f L M h b : ℕ) (κ tol profileError : ℝ)
+    (ready : (Bool → Finset V) → (V → Option I) → I → Prop) : Prop :=
+      let q := Fintype.card (Labels × Fin f × T)
+      let visits := 2*(L+1)
+      let R₀ := quotient H owner
+      let proj (x : Copy (Fin f) I) := x.2.1
+      let R := fibrePullback R₀ proj proj
+      let s := base.permCongr (finRotate (Fintype.card I))
+      let cap := b+6*q*visits
+      let A (bit : Bool) := (univ : Finset V).filter (fun x => a x = bit)
+      ∃ (Del E : Bool → Finset V) (owner' : V → Option I) (m n e cell : ℕ)
+        (start : I) (g : Equiv.Perm (Copy (Fin f) I)) (tail : Copy (Fin f) I → List (Copy (Fin f) I))
+        (w : RefinedBiUniversalWalk R g (L+1) (chordSource g tail) (chordTarget tail)
+          (fun j => p (proj j.1))),
+        (∀ bit, Del bit ⊆ A bit ∧ (Del bit).card < b ∧ (A bit \ Del bit).card = m) ∧
+        (Del false).card = (Del true).card ∧ b ∣ m ∧ m = h*n+e ∧ q ∣ e ∧
+        n = q*(3*visits)*cell ∧ M-n < cap ∧
+        m = 3*h*q*(m/(3*h*q)) ∧ visits ∣ m/(3*h*q) ∧
+        (∀ bit, e+(Del bit).card =
+          ((exceptional owner).filter (fun x => a x = bit)).card+h*(M-n)) ∧
+        (∀ bit, let B := ((univ : Finset I).filter (fun i => p i = bit)).biUnion (cluster owner')
+          Disjoint (E bit) B ∧ E bit ∪ B = A bit \ Del bit ∧ (E bit).card = e) ∧
+        (∀ i, cluster owner' i ⊆ cluster owner i \ Del (p i) ∧ (cluster owner' i).card = n) ∧
+        quotient H owner' = R₀ ∧
+        ready Del owner' start ∧
+        (∀ x, R₀.Adj x (s x)) ∧ (∀ x, g x = next s (finRotate f) start x) ∧
+        (∀ x y, required s (finRotate f) start x y → R.Adj x y) ∧
+        (∀ j, DirectedListRoutes.Route (reindexSources R g.symm) j (g (g j)) (tail j) ∧
+          (j :: tail j).Nodup ∧ 4*(tail j).length*(tail j).length ≤ visits) ∧
+        CleanedRecutWalk (L := Labels) (T := T) w s start D p (fun bit => A bit \ Del bit)
+          (cluster owner') profiles cell e h κ tol profileError
+
 /-- On a Hamiltonian quotient, the divisible recut and the cleaned
 marked walk can be constructed together. The recut leaves the
 quotient intact, and the cleaning uses only cells of that recut. -/
@@ -119,11 +167,9 @@ theorem exists_cleaned_recut_walk_on_hamiltonian_quotient
     ∀ {V : Type u} {X : Type v} {I : Type*} [Fintype V] [Fintype X] [Fintype I]
       (D H : Digraph V) (owner : V → Option I) (a : V → Bool) (p : I → Bool)
       (base : Fin (Fintype.card I) ≃ I) (profiles : X → Finset V)
-      (M h m₀ b r t : ℕ) (εbase dbase d : ℝ),
+      (M h m₀ b r t : ℕ) (εbase dbase d : ℝ)
+      (ready : (Bool → Finset V) → (V → Option I) → I → Prop),
       let R₀ := quotient H owner
-      let proj (x : Copy (Fin f) I) := x.2.1
-      let R := fibrePullback R₀ proj proj
-      let s := base.permCongr (finRotate (Fintype.card I))
       let cap := b+6*q*visits
       (∀ bit, Fintype.card (Side a bit) = m₀) →
       (∀ bit, Fintype.card (Side p bit) = h) →
@@ -143,28 +189,9 @@ theorem exists_cleaned_recut_walk_on_hamiltonian_quotient
       (∀ i j, R₀.Adj i j → IsUniform D εbase (cluster owner i) (cluster owner j) ∧
         dbase ≤ density D (cluster owner i) (cluster owner j) ∧
         ∀ x ∈ cluster owner i, ∀ y ∈ cluster owner j, H.Adj x y ↔ D.Adj x y) →
-      let A (bit : Bool) := (univ : Finset V).filter (fun x => a x = bit)
-      ∃ (Del E : Bool → Finset V) (owner' : V → Option I) (m n e cell : ℕ)
-        (start : I) (g : Equiv.Perm (Copy (Fin f) I)) (tail : Copy (Fin f) I → List (Copy (Fin f) I))
-        (w : RefinedBiUniversalWalk R g (L+1) (chordSource g tail) (chordTarget tail)
-          (fun j => p (proj j.1))),
-        (∀ bit, Del bit ⊆ A bit ∧ (Del bit).card < b ∧ (A bit \ Del bit).card = m) ∧
-        (Del false).card = (Del true).card ∧ b ∣ m ∧ m = h*n+e ∧ q ∣ e ∧
-        n = q*(3*visits)*cell ∧ M-n < cap ∧
-        m = 3*h*q*(m/(3*h*q)) ∧ visits ∣ m/(3*h*q) ∧
-        (∀ bit, e+(Del bit).card =
-          ((exceptional owner).filter (fun x => a x = bit)).card+h*(M-n)) ∧
-        (∀ bit, let B := ((univ : Finset I).filter (fun i => p i = bit)).biUnion (cluster owner')
-          Disjoint (E bit) B ∧ E bit ∪ B = A bit \ Del bit ∧ (E bit).card = e) ∧
-        (∀ i, cluster owner' i ⊆ cluster owner i \ Del (p i) ∧ (cluster owner' i).card = n) ∧
-        quotient H owner' = R₀ ∧
-        (∀ i, i.val = 0 → start = base i) ∧
-        (∀ x, R₀.Adj x (s x)) ∧ (∀ x, g x = next s (finRotate f) start x) ∧
-        (∀ x y, required s (finRotate f) start x y → R.Adj x y) ∧
-        (∀ j, DirectedListRoutes.Route (reindexSources R g.symm) j (g (g j)) (tail j) ∧
-          (j :: tail j).Nodup ∧ 4*(tail j).length*(tail j).length ≤ visits) ∧
-        CleanedRecutWalk (L := Labels) (T := T) w s start D p (fun bit => A bit \ Del bit)
-          (cluster owner') profiles cell e h κ tol profileError := by
+      RecutBoundaryChoice owner a p b ready →
+      HamiltonianRecutWalkOutput (Labels := Labels) (T := T) D H owner a p base profiles
+        f L M h b κ tol profileError ready := by
   intro q visits
   have hv : 0 < visits := by dsimp [visits]; omega
   obtain ⟨ε,hε,hεMax',Nclean,hClean⟩ := exists_cleaned_walk_from_recut_shores.{u,v}
@@ -174,9 +201,11 @@ theorem exists_cleaned_recut_walk_on_hamiltonian_quotient
   intro profileScale hProfileScale
   obtain ⟨Nsample,hClean⟩ := hClean profileScale hProfileScale
   refine ⟨Nsample,?_⟩
-  intro V X I _ _ _ D H owner a p base profiles M h m₀ b r t εbase dbase d R₀ proj R s cap
+  intro V X I _ _ _ D H owner a p base profiles M h m₀ b r t εbase dbase d ready R₀ cap
     hA hI hSize hSide hBip hSym hCycle hr hrt hWidth hSmall hScale hExp hOut hIn
-    hb hDiv hRoom hCount hεbase hεHalf hd hScale' hDouble hDensity hPairs A
+    hb hDiv hRoom hCount hεbase hεHalf hd hScale' hDouble hDensity hPairs hBoundary
+  let s := base.permCongr (finRotate (Fintype.card I))
+  let A (bit : Bool) := (univ : Finset V).filter (fun x => a x = bit)
   have hh : 0 < h := by omega
   let refinement := Fintype.card Labels*Fintype.card T
   have hRef : 0 < refinement := Nat.mul_pos Fintype.card_pos Fintype.card_pos
@@ -203,8 +232,14 @@ theorem exists_cleaned_recut_walk_on_hamiltonian_quotient
     dsimp only [q,visits]
     simp only [Fintype.card_prod,Fintype.card_fin]
     ring
+  obtain ⟨chosen,hChosen⟩ := hBoundary Del owner'
+    (fun bit => ⟨(hDel bit).1,(hDel bit).2.1⟩) (fun i => (hNew i).1)
+  obtain ⟨order,hOrderStart,hCycle',hSucc⟩ := reroot_hamiltonian_order R₀ base chosen hCycle
   obtain ⟨start,g,tail,hStart,hs,hg,hReq,hRoute,⟨w⟩⟩ := exists_marked_walk_from_hamiltonian_quotient
-    R₀ p base f h r t L hf hI hBip hSym hCycle hr hrt hWidth hSmall hScale hExp hOut hIn
+    R₀ p order f h r t L hf hI hBip hSym hCycle' hr hrt hWidth hSmall hScale hExp hOut hIn
+  rw [hSucc] at hs hg hReq
+  have hPos : 0 < Fintype.card I := Fintype.card_pos_iff.mpr ⟨chosen⟩
+  have hStart' : start = chosen := (hStart ⟨0,hPos⟩ rfl).trans (hOrderStart ⟨0,hPos⟩ rfl)
   have hAB : Disjoint (A false \ Del false) (A true \ Del true) := by
     apply (show Disjoint (A false) (A true) from disjoint_left.mpr ?_).mono sdiff_subset sdiff_subset
     intro x hx hy
@@ -225,7 +260,7 @@ theorem exists_cleaned_recut_walk_on_hamiltonian_quotient
     (Nat.le_of_mul_le_mul_left (hSizeCleaner ▸ hNc) (by positivity : 0 < 3*f))
   exact ⟨Del,E,owner',m,n,e,cell,start,g,tail,w,hDel,hDelEq,hB,hMass,hE,hCell',hLoss',hSizes.1,
     (dvd_mul_left visits 4).trans hSizes.2.2.2.1,hException,hPools,hNew,hQuot,
-    hStart,hs,hg,hReq,hRoute,hOutput⟩
+    hStart'.symm ▸ hChosen,hs,hg,hReq,hRoute,hOutput⟩
 
 /-- A bound on the number of reduced clusters gives a single
 sufficient shore order for the recut and both sampling thresholds.
