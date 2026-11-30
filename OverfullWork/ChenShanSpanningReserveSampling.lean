@@ -216,4 +216,145 @@ theorem exists_spanning_walk_reserves
   · exact hReduced R.Adj hd (fun b c h => ⟨fun e => hNoLoop b (by simpa only [← e] using h),hInitialR b c h⟩) hReducedError
   · simpa only [Fintype.card_fin] using hRows'
 
+/-- Apply the sampler using labelled transfer witnesses. The local
+degree tests for incoming vertices pay the rounded global quota, and
+the same cell edits control the original degrees and both profiles. -/
+theorem exists_spanning_walk_reserves_of_labelled_transfers
+    {I J Q : Type*} {T : Type} [Fintype I] [Fintype Q] [Fintype T] [Nonempty T] {f L : ℕ}
+    {R : Digraph (Copy (Fin f) I)} {g : Equiv.Perm (Copy (Fin f) I)}
+    {src dst : J → Copy (Fin f) I} {part : J → Bool}
+    (walk : RefinedBiUniversalWalk R g L src dst part)
+    (s : Equiv.Perm I) (start : I) (hL : 0 < L)
+    (hg : ∀ a, g a = next s (finRotate f) start a)
+    (hNoLoop : ∀ a, ¬R.Adj a a)
+    (hReq : ∀ a b, required s (finRotate f) start a b → R.Adj a b)
+    (τ θ δ ε₀ ε β α γ η κ ηProfile εProduct εFinal δReserve d d₀ : ℝ)
+    (hτ : 0 < τ) (hθ : 0 < θ) (hδ : 0 < δ)
+    (hε₀ : 0 < ε₀) (hε : 0 < ε) (hεOne : ε ≤ 1) (hεOrder : ε₀ ≤ ε)
+    (hα : 0 ≤ α) (hγ : 0 ≤ γ) (hκ : 0 ≤ κ) (hηProfile : 0 ≤ ηProfile)
+    (hd : 0 < d) (hdOne : d ≤ 1) (hdFloor : d₀ ≤ d/10)
+    (hDegreeBudget : α+δ+γ ≤ ε) (hCleanBudget : ε₀+δ ≤ ε)
+    (hRequiredBudget : 2*(δ+2*γ/θ+2*θ/ε+ε₀+β) < ε)
+    (hAdjustmentBudget : 2*(η+2*γ/ε₀) ≤ ε₀) (hCenterBudget : η+2*γ/ε₀ ≤ β)
+    (hWalkBudget : κ+ηProfile+γ ≤ ε₀) (hWalkDensity : ηProfile+κ ≤ d)
+    (hFinalOne : εFinal ≤ 1) (hFinalOrder : ε ≤ εFinal) (hδReserve : 0 < δReserve)
+    (hFinalError : ∀ i, 2*δReserve+specialReserveRate i*ε ≤ εFinal)
+    (hReducedError : ∀ i, d₀+δReserve ≤ specialReserveRate i*(d-ε))
+    (εProfile : ℝ) (hCentered : 2*ε ≤ εProfile^2)
+    (hProfileOrder : ε₀+δ ≤ εProfile) (hProfileFinal : εProfile ≤ εFinal)
+    (hOrdError : (2+ε₀)*δ ≤ (εProfile-ε₀)*εProfile)
+    (hReserveThreshold : ∀ i, specialReserveRate i*εProfile+δReserve ≤ εFinal)
+    (hReserveError : (2+εProfile)*δReserve ≤ (εFinal-εProfile)*εFinal)
+    (hInitialOrder : ηProfile+2*γ ≤ ε₀)
+    (hEditError : (2+ηProfile)*(2*γ) ≤ (ε₀-ηProfile)*ε₀)
+    (hProduct : 0 ≤ εProduct) (hCombined : εProduct+γ ≤ α)
+    (hProductBudget : ηProfile*(1+κ)+κ ≤ εProduct) :
+    ∃ N : ℕ, ∀ {V : Type*} [Fintype V], N ≤ Fintype.card V →
+      ∀ (G : SimpleGraph V) (initial P : Copy (Fin f) I → Finset V)
+        (labels : Q → Finset V)
+        (O C : Q → Copy (Fin f) I × (Fin (2*L) × T) → Finset V)
+        (m u : Q → ℕ) (cap : Q → T → ℕ)
+        (F : ∀ k, ProductRefinement (J := Fin (2*L)) (K := T) (P k) (∑ l, (m l+u l))),
+      let requiredPair := required s (finRotate f) start
+      let A (i : Copy (Fin f) I × Fin (2*L)) := (F i.1).row i.2
+      let old k q := labelledCell O (k,q)
+      let clean k := univ.biUnion (old k)
+      let U := coarseAdded clean P
+      let ρ b c := density (retainedDigraph G) (initial b) (initial c)
+      Pairwise (fun l l' => Disjoint (labels l) (labels l')) →
+      (∀ l i, O l i ⊆ labels l) → (∀ l i, C l i ⊆ labels l) →
+      (∀ l, Pairwise (fun i j => Disjoint (O l i) (O l j))) →
+      (∀ l i, (O l i).card = m l) →
+      (∀ k q, (F k).cells q = labelledCell C (k,q)) →
+      (∀ l k j t, (O l (k,(j,t)) \ C l (k,(j,t))).card ≤
+        cap l t + if j = walk.mark k then Fintype.card (Fin (2*L))*u l+cap l t else 0) →
+      (∀ l t, ((Fintype.card (Fin (2*L))+2:ℕ):ℝ)*u l+2*cap l t ≤ γ*((m l:ℝ)+u l)) →
+      (∀ k, clean k ⊆ initial k) →
+      Pairwise (fun b c => Disjoint (P b) (P c)) → univ.biUnion P = univ →
+      (∀ k j, j ≠ walk.mark k → (F k).row j ⊆ clean k) →
+      (∀ k x y, x ∈ P k → y ∈ P k → ¬G.Adj x y) →
+      τ*Fintype.card V ≤ ((∑ l, (m l+u l) : ℕ):ℝ) →
+      (∀ k, ((initial k).card:ℝ)*η ≤ (ε₀-γ)*(∑ l, (m l+u l):ℕ)) →
+      (∀ b c, R.Adj b c → IsUniform (retainedDigraph G) η (initial b) (initial c) ∧ d ≤ ρ b c) →
+      (∀ b c, (requiredPair b c ∨ (walkPairs walk).Adj b c) →
+        IsSuperregularPair (retainedDigraph G) κ (ρ b c) (clean b) (clean c)) →
+      (∀ x ∈ U, ∀ b c j t, x ∈ P b → requiredPair b c → ∀ l,
+        ⌈d*(m l+u l)+(cap l t +
+          (if j = walk.mark c then Fintype.card (Fin (2*L))*u l+cap l t else 0) : ℕ)⌉₊ ≤
+            ((O l (c,(j,t))).filter (G.Adj x)).card) →
+      (∀ k q, UniformProfileCell (outProfile (retainedDigraph G)) (clean k)
+        (old k q) (Fintype.card (Fin (2*L) × T)) ηProfile) →
+      ∀ order : LinearOrder V,
+      ∃ (M : SimpleGraph V) (w : Sym2 V → Fin 5 × Bool), M ≤ G ∧
+        let reserve := @sampledSpecialReserves V order M w
+        Pairwise (fun i j => Disjoint (unorderedReserveEdges (reserve i))
+          (unorderedReserveEdges (reserve j))) ∧
+        (∀ i, unorderedReserveEdges (reserve i) ⊆ G.edgeSet) ∧
+        (∀ x y, M.Adj x y → (w s(x,y)).1 = 0 →
+          Xor ((reserve 0).Adj x y) ((reserve 0).Adj y x)) ∧
+        (∀ i b c, requiredPair b c → IsLowerSuperregularPair (reserve i) εFinal d₀ (P b) (P c)) ∧
+        (∀ i k, IsLowerSuperregularPair (reserve i) εFinal d₀
+          (A (walk.visits k)) (A (walk.visits (finRotate walk.length k)))) ∧
+        (∀ i b c, R.Adj b c → IsUniform (reserve i) εFinal (P b) (P c) ∧
+          d₀ ≤ density (reserve i) (P b) (P c)) ∧
+        (∀ i k j, UniformProfileCell (outProfile (reserve i)) (P k)
+            ((F k).row j) (2*L) εFinal ∧
+          UniformProfileCell (inProfile (reserve i)) (P k) ((F k).row j) (2*L) εFinal) ∧
+        (∀ i k t, UniformProfileCell (outProfile (reserve i)) (P k)
+            ((F k).column t) (Fintype.card T) εFinal ∧
+          UniformProfileCell (inProfile (reserve i)) (P k) ((F k).column t) (Fintype.card T) εFinal) := by
+  let : Nonempty (Fin (2*L)) := ⟨⟨0,by omega⟩⟩
+  obtain ⟨N,hN⟩ := exists_spanning_walk_reserves (T := T) walk s start hL hg hNoLoop hReq
+    τ θ δ ε₀ ε β α γ η κ ηProfile εProduct εFinal δReserve d d₀
+    hτ hθ hδ hε₀ hε hεOne hεOrder hα hγ hκ hηProfile hd hdOne hdFloor
+    hDegreeBudget hCleanBudget hRequiredBudget hAdjustmentBudget hCenterBudget
+    hWalkBudget hWalkDensity hFinalOne hFinalOrder hδReserve hFinalError hReducedError
+    εProfile hCentered hProfileOrder hProfileFinal hOrdError hReserveThreshold hReserveError
+    hInitialOrder hEditError
+  refine ⟨N,?_⟩
+  intro V _ hn G initial P labels O C m u cap F requiredPair A old clean U ρ
+    hLabels hO hC hOldDis hOldSize hCells hLoss hLocalEdit
+    hSub hDis hCover hMarked hWithin hm hScale hReg hClean hTests hInitial
+  let F₀ := labelledProductRefinement labels hLabels O hO hOldDis clean m hOldSize
+    (fun _ => rfl)
+  have hPart (x : V) : ∃ k, x ∈ P k := by
+    have hx : x ∈ univ.biUnion P := by rw [hCover]; exact mem_univ x
+    obtain ⟨k,_,hk⟩ := mem_biUnion.mp hx
+    exact ⟨k,hk⟩
+  let owner (x : V) := (hPart x).choose
+  have hOwn (x : V) : x ∈ P (owner x) := (hPart x).choose_spec
+  have hOwner (k) (x : V) (hx : x ∈ P k) : owner x = k := by
+    by_contra h
+    exact disjoint_left.mp (hDis h) (hOwn x) hx
+  have hMargin (b c) (h : requiredPair b c) : ηProfile+κ ≤ ρ b c :=
+    hWalkDensity.trans (hReg b c (hReq b c h)).2
+  have hBudget (b c) : ηProfile*(ρ b c+κ)+κ ≤ εProduct := by
+    refine le_trans ?_ hProductBudget
+    have hDensity : ρ b c ≤ 1 := DirectedPairEnergy.density_le_one _ _ _
+    gcongr
+  obtain ⟨hEdit,hOriginalBudget,hQuota,hOriginal⟩ :=
+    normalization_inputs_of_labelled_transfer_cells G labels hLabels O C hO hC hOldDis
+      P hDis m u hOldSize F hCells walk.mark cap
+      (fun l k j t => by
+        by_cases h : j = walk.mark k
+        · simpa only [ite_eq_left h] using hLoss l k j t
+        · simpa only [ite_eq_right h] using hLoss l k j t)
+      owner hOwn requiredPair ρ
+      d ηProfile κ εProduct γ α hηProfile hProduct hCombined hMargin
+      (fun b c _ => hBudget b c) hLocalEdit hInitial
+      (fun b c h => hClean b c (Or.inl h))
+      (fun x hx b q h l => by
+        rcases q with ⟨j,t⟩
+        by_cases he : j = walk.mark b
+        · simpa only [ite_eq_left he] using hTests x hx (owner x) b j t (hOwn x) h l
+        · simpa only [ite_eq_right he] using hTests x hx (owner x) b j t (hOwn x) h l)
+  have hGrow : (∑ l, m l) ≤ ∑ l, (m l+u l) :=
+    sum_le_sum (fun l _ => Nat.le_add_right _ _)
+  exact hN hn G initial clean P _ _ F₀ F hSub hDis hCover hMarked hWithin hGrow hm hScale
+    hReg hClean (by simpa only [Nat.cast_max,F₀,labelledProductRefinement] using hEdit)
+    (by simpa only [Nat.cast_max,F₀,labelledProductRefinement] using hOriginalBudget)
+    (fun x hx b c q hb h => hQuota x hx c q (by simpa only [hOwner b x hb] using h))
+    (fun x hx b c q hb h => by rw [← hOwner b x hb]; exact hOriginal x hx c q (by simpa only [hOwner b x hb] using h))
+    hInitial
+
 end OverfullWork.ChenShan.ExpandedCycleVisit
