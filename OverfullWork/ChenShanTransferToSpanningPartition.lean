@@ -88,6 +88,61 @@ theorem labelled_transfer_disjoint {V K L T : Type*} [Fintype K]
     exact disjoint_left.mp (hBeforeDis l (fun h => ht (congrArg Prod.snd h))) ha' hb'
 
 /-- Build the spanning coarse clusters and the equal product refinement
+from the outputs of the labelled transfers. The size budget for
+placing arrivals charges their net growth and the departure bound. -/
+theorem exists_spanning_refinement_after_transfers {V K L J T : Type*}
+    [Fintype V] [Fintype K] [Fintype L] [Fintype J] [Fintype T]
+    (labels : L → Finset V)
+    (hLabels : Pairwise (fun l l' => Disjoint (labels l) (labels l')))
+    (hLabelsSpan : univ.biUnion labels = univ)
+    (O : L → K × (J × T) → Finset V)
+    (B P : L → K × T → Finset V)
+    (mark : K → J) (m u : L → ℕ) (c : L → T → ℕ)
+    (hOldDis : ∀ l, Pairwise (fun i j => Disjoint (O l i) (O l j)))
+    (hOldSize : ∀ l i, (O l i).card = m l)
+    (hBefore : ∀ l, univ.biUnion (B l) = labels l)
+    (hSub : ∀ l a t, univ.biUnion (fun j => O l (a,(j,t))) ⊆ B l (a,t))
+    (hTransfer : ∀ l t, univ.biUnion (fun a => P l (a,t)) =
+      univ.biUnion (fun a => B l (a,t)))
+    (hBeforeDis : ∀ l, Pairwise (fun i j => Disjoint (B l i) (B l j)))
+    (hBatchDis : ∀ l t, Pairwise (fun a b => Disjoint (P l (a,t)) (P l (b,t))))
+    (hSize : ∀ l a, (P l a).card = Fintype.card J*(m l+u l))
+    (hDepart : ∀ l a t, (B l (a,t) \ P l (a,t)).card ≤ c l t)
+    (hCap : ∀ l t, Fintype.card J*u l+c l t ≤ m l+u l) :
+    let clean (a : K) := univ.biUnion (fun q : J × T => labelledCell O (a,q))
+    let final (a : K) := univ.biUnion (fun t => labelledCell P (a,t))
+    Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = univ ∧
+      ∃ C : L → K × (J × T) → Finset V,
+        (∀ l i, C l i ⊆ labels l) ∧
+        (∀ l a j t, (O l (a,(j,t)) \ C l (a,(j,t))).card ≤
+          c l t + if j = mark a then Fintype.card J*u l+c l t else 0) ∧
+        ∃ F : ∀ a, ProductRefinement (J := J) (K := T) (final a) (∑ l, (m l+u l)),
+          (∀ a q, (F a).cells q = labelledCell C (a,q)) ∧
+          ∀ a j, j ≠ mark a → (F a).row j ⊆ clean a := by
+  intro clean final
+  obtain ⟨hLabel,hSpan⟩ := labelled_transfer_spans labels B P hBefore hTransfer hLabelsSpan
+  have hLocalDis (l : L) (a : K) (t : T) :
+      Pairwise (fun j k : J => Disjoint (O l (a,(j,t))) (O l (a,(k,t)))) :=
+    fun _ _ hjk => hOldDis l (fun h => hjk (congrArg (fun p : K × (J × T) => p.2.1) h))
+  have hArr (l : L) (a : K) (t : T) :
+      (P l (a,t) \ univ.biUnion (fun j => O l (a,(j,t)))).card ≤ Fintype.card J*u l+c l t := by
+    rw [coarse_arrival_card_of_growth _ _ _ _ (hLocalDis l a t) (fun j => hOldSize l (a,(j,t))) (hSize l _)]
+    exact Nat.add_le_add_left
+      ((card_le_card (sdiff_subset_sdiff (hSub l a t) Subset.rfl)).trans (hDepart l a t)) _
+  obtain ⟨C,_,hCLabel,_,hLoss,hFinalDis,hFinalCov,F,hCells,hRows⟩ :=
+    exists_spanning_labelled_product_refinement labels hLabels O P mark m u
+      hOldDis hOldSize hLabel (labelled_transfer_disjoint B P hBeforeDis hTransfer hBatchDis) hSize hSpan (fun l a t => (hArr l a t).trans (hCap l t))
+  refine ⟨hFinalDis,hFinalCov,C,hCLabel,?_,F,hCells,hRows⟩
+  intro l a j t
+  have hSubcell : O l (a,(j,t)) ⊆ B l (a,t) :=
+    (subset_biUnion_of_mem (fun k => O l (a,(k,t))) (mem_univ j)).trans (hSub l a t)
+  refine (hLoss l a j t).trans (Nat.add_le_add
+    ((card_le_card (sdiff_subset_sdiff hSubcell Subset.rfl)).trans (hDepart l a t)) ?_)
+  split_ifs
+  · exact hArr l a t
+  · exact le_rfl
+
+/-- Build the spanning coarse clusters and the equal product refinement
 from the outputs of the three-cell transfers. The only size budget for
 placing arrivals charges their net growth and the published departure
 bound at the first slot. -/
@@ -121,29 +176,9 @@ theorem exists_spanning_refinement_after_three_cell_transfers {V I L J T : Type*
         ∃ F : ∀ a, ProductRefinement (J := J) (K := T) (final a) (∑ l, (m l+u l)),
           (∀ a q, (F a).cells q = labelledCell C (a,q)) ∧
           ∀ a j, j ≠ mark a → (F a).row j ⊆ clean a := by
-  intro clean final
-  obtain ⟨hLabel,hSpan⟩ := labelled_transfer_spans labels B P hBefore hTransfer hLabelsSpan
-  have hDepart (l : L) (a : I × Fin 3) (t : T) : (B l (a,t) \ P l (a,t)).card ≤ c l t :=
-    ((hChanges l t).removed a).trans (by split_ifs <;> omega)
-  have hLocalDis (l : L) (a : I × Fin 3) (t : T) :
-      Pairwise (fun j k : J => Disjoint (O l (a,(j,t))) (O l (a,(k,t)))) :=
-    fun _ _ hjk => hOldDis l (fun h => hjk (congrArg (fun p : (I × Fin 3) × (J × T) => p.2.1) h))
-  have hArr (l : L) (a : I × Fin 3) (t : T) :
-      (P l (a,t) \ univ.biUnion (fun j => O l (a,(j,t)))).card ≤ Fintype.card J*u l+c l t := by
-    rw [coarse_arrival_card_of_growth _ _ _ _ (hLocalDis l a t) (fun j => hOldSize l (a,(j,t))) (hSize l _)]
-    exact Nat.add_le_add_left
-      ((card_le_card (sdiff_subset_sdiff (hSub l a t) Subset.rfl)).trans (hDepart l a t)) _
-  obtain ⟨C,_,hCLabel,_,hLoss,hFinalDis,hFinalCov,F,hCells,hRows⟩ :=
-    exists_spanning_labelled_product_refinement labels hLabels O P mark m u
-      hOldDis hOldSize hLabel (labelled_transfer_disjoint B P hBeforeDis hTransfer hBatchDis) hSize hSpan (fun l a t => (hArr l a t).trans (hCap l t))
-  refine ⟨hFinalDis,hFinalCov,C,hCLabel,?_,F,hCells,hRows⟩
-  intro l a j t
-  have hSubcell : O l (a,(j,t)) ⊆ B l (a,t) :=
-    (subset_biUnion_of_mem (fun k => O l (a,(k,t))) (mem_univ j)).trans (hSub l a t)
-  refine (hLoss l a j t).trans (Nat.add_le_add
-    ((card_le_card (sdiff_subset_sdiff hSubcell Subset.rfl)).trans (hDepart l a t)) ?_)
-  split_ifs
-  · exact hArr l a t
-  · exact le_rfl
+  apply exists_spanning_refinement_after_transfers labels hLabels hLabelsSpan O B P mark m u c
+    hOldDis hOldSize hBefore hSub hTransfer hBeforeDis hBatchDis hSize _ hCap
+  intro l a t
+  exact ((hChanges l t).removed a).trans (by split_ifs <;> omega)
 
 end OverfullWork.ChenShan
