@@ -2,6 +2,7 @@ module
 
 public import OverfullWork.ChenShanSideRegularity
 public import OverfullWork.ChenShanBalancedClusterTrimming
+public import OverfullWork.SuperregularMergeReserve
 
 @[expose] public section
 
@@ -35,14 +36,25 @@ private theorem symmetric_regular_pure {V I : Type*} [Fintype V]
   · rw [hDensity (cluster f j) (cluster f i)]
     exact hij.2.2
 
-/-- Construct one balanced pure quotient from the graph, retaining
-actual regular pairs and controlling degree loss at every vertex. The explicit fourth-power budget uses the global loss
-estimate of the equitable regularity partition. -/
-theorem exists_pure_bipartite_partition
-    (ε ζ d θ : ℝ) (k : ℕ) (hk : 0 < k)
-    (hε : 0 < ε) (hεHalf : ε ≤ 1/2) (hζ : 0 < ζ) (hd : 0 ≤ d)
+private theorem exists_pure_bipartite_partition_with_budget
+    (ε ζ d θ mass : ℝ) (loss : ℕ → ℕ) (k : ℕ) (hk : 0 < k)
+    (hε : 0 < ε) (hεHalf : ε ≤ 1/2)
     (hθ : 0 < θ) (hθSmall : θ ≤ 1/16) (hζθ : ζ ≤ θ)
-    (hBudget : 2*ζ+ε+d+1/(2*(k:ℝ)) ≤ θ^4/2) :
+    (hBudget : mass+1/(2*(k:ℝ)) ≤ θ^4/2)
+    (source : ∃ N K : ℕ, ∀ {V : Type u} [Fintype V] (D : Digraph V) (a : V → Bool),
+      N ≤ Fintype.card V →
+      ∃ (M : ℕ) (P : Finpartition (univ : Finset V)),
+        let I := P.parts.filter (fun U => U.card = M)
+        ∃ (f : V → Option I) (p : I → Bool) (D₀ : Digraph V),
+          0 < M ∧ 2*k*M ≤ Fintype.card V ∧ P.parts.card ≤ K ∧
+          (∀ i, (cluster f i).card = M) ∧
+          (∀ v i, f v = some i → a v = p i) ∧
+          ((exceptional f).card:ℝ) ≤ ζ*(Fintype.card V:ℝ) ∧
+          let H := restrictPairs D f (regularReduced D f ε d)
+          H ≤ D₀ ∧ D₀ ≤ D ∧
+          (total (D₀ \ H):ℝ) ≤ mass*(Fintype.card V:ℝ)^2+(M:ℝ)*(Fintype.card V:ℝ) ∧
+          ∀ v, inDegree (D \ D₀) v ≤ loss (Fintype.card V) ∧
+            outDegree (D \ D₀) v ≤ loss (Fintype.card V)) :
     ∃ N K : ℕ, ∀ {V : Type u} [Fintype V] (D : Digraph V) (a : V → Bool),
       N ≤ Fintype.card V → 1 ≤ θ*(Fintype.card V:ℝ) →
       Fintype.card (Side a false) = Fintype.card (Side a true) →
@@ -56,17 +68,17 @@ theorem exists_pure_bipartite_partition
           (∀ b : Bool, (((exceptional g).filter (fun v => a v = b)).card:ℝ) ≤
             4*θ*(Fintype.card V:ℝ)) ∧
           H ≤ D ∧ (∀ x y, H.Adj x y → H.Adj y x) ∧
-          (∀ v, inDegree (D \ H) v ≤ ⌈θ^2*(Fintype.card V:ℝ)⌉₊ ∧
-            outDegree (D \ H) v ≤ ⌈θ^2*(Fintype.card V:ℝ)⌉₊) ∧
+          (∀ v, inDegree (D \ H) v ≤ ⌈θ^2*(Fintype.card V:ℝ)⌉₊ + loss (Fintype.card V) ∧
+            outDegree (D \ H) v ≤ ⌈θ^2*(Fintype.card V:ℝ)⌉₊ + loss (Fintype.card V)) ∧
           ∀ i j, (quotient H g).Adj i j →
             p j = !p i ∧ IsUniform D (2*ε) (cluster g i) (cluster g j) ∧
             d-ε ≤ density D (cluster g i) (cluster g j) ∧
             (∀ x ∈ cluster g i, ∀ y ∈ cluster g j, H.Adj x y ↔ D.Adj x y) := by
   have hθHalf : θ ≤ 1/2 := by linarith only [hθSmall]
-  obtain ⟨N,K,hReg⟩ := exists_side_regular_cluster_map.{u} ε ζ d hε hζ (hζθ.trans hθHalf) hd k
+  obtain ⟨N,K,hReg⟩ := source
   refine ⟨N,K,?_⟩
   intro V _ D a hN hLarge hHost hCross hSymm
-  obtain ⟨M,P,f,p,hM,hMOrder,_,hK,hCells,hSides,hExc,hTotal⟩ := hReg D a hN
+  obtain ⟨M,P,f,p,D₀,hM,hMOrder,hK,hCells,hSides,hExc,hHD₀,hD₀,hTotal,hPoint⟩ := hReg D a hN
   let I := P.parts.filter (fun U => U.card = M)
   let H := restrictPairs D f (regularReduced D f ε d)
   let n := (Fintype.card V:ℝ)
@@ -74,24 +86,24 @@ theorem exists_pure_bipartite_partition
     apply (le_div_iff₀ (by positivity)).mpr
     have hCast : 2*(k:ℝ)*(M:ℝ) ≤ n := by dsimp only [n]; exact_mod_cast hMOrder
     linarith only [hCast]
-  have hDel : (total (D \ H):ℝ) ≤ θ^4*n^2/2 := by
+  have hDel : (total (D₀ \ H):ℝ) ≤ θ^4*n^2/2 := by
     have hMul := mul_le_mul_of_nonneg_right hMN (show 0 ≤ n by positivity)
     calc
-      _ ≤ (2*ζ+ε+d)*n^2+(M:ℝ)*n := hTotal
-      _ ≤ (2*ζ+ε+d+1/(2*(k:ℝ)))*n^2 := by
+      _ ≤ mass*n^2+(M:ℝ)*n := hTotal
+      _ ≤ (mass+1/(2*(k:ℝ)))*n^2 := by
         rw [show n/(2*(k:ℝ))*n = 1/(2*(k:ℝ))*n^2 by ring] at hMul
         nlinarith only [hMul]
       _ ≤ _ := by
         have hh := mul_le_mul_of_nonneg_right hBudget (sq_nonneg n)
         linarith only [hh]
   obtain ⟨J,g,hm,hSize,hSub,hSide,hBal,hException,hLoss⟩ :=
-    exists_balanced_equalization_with_loss D H f M a p θ hM (fun i => (hCells i).2)
+    exists_balanced_equalization_with_loss D₀ H f M a p θ hM hCells
       hSides hHost hθ hθHalf hLarge
       (hExc.trans (mul_le_mul_of_nonneg_right hζθ (by positivity))) hDel
   let q := ⌊θ*(M:ℝ)⌋₊
   let m := M-q
   have hIOrder : M*Fintype.card (↥I) ≤ Fintype.card V := by
-    rw [order_eq f M (fun i => (hCells i).2)]
+    rw [order_eq f M hCells]
     exact Nat.le_add_left _ _
   have hHalf := (floor_ceil_regularization_choices _ _ _ θ hθ hθHalf hLarge hIOrder).1
   have hOld (j : J) : cluster (mapCells (fun i : J => cluster f i.val.val)) j = cluster f j.val.val :=
@@ -109,8 +121,8 @@ theorem exists_pure_bipartite_partition
   have hAgree {x y : V} (hx : g x ≠ none) (hy : g y ≠ none) :
       H'.Adj x y ↔ H.Adj x y :=
     ⟨fun h => h.elim id (fun he => (he.2.elim hx hy).elim),Or.inl⟩
-  have hDeg (v : V) : inDegree (D \ H') v ≤ ⌈θ^2*n⌉₊ ∧
-      outDegree (D \ H') v ≤ ⌈θ^2*n⌉₊ := by
+  have hDeg (v : V) : inDegree (D \ H') v ≤ ⌈θ^2*n⌉₊ + loss (Fintype.card V) ∧
+      outDegree (D \ H') v ≤ ⌈θ^2*n⌉₊ + loss (Fintype.card V) := by
     by_cases hv : g v = none
     · constructor
       · unfold inDegree inNeighbours
@@ -135,7 +147,13 @@ theorem exists_pure_bipartite_partition
         intro y hy
         simp only [mem_filter,mem_univ,true_and] at hy ⊢
         exact hIncl v y hy
-      exact ⟨hIn.trans (hLoss v hv).1,hOut.trans (hLoss v hv).2⟩
+      obtain ⟨hi₀,ho₀⟩ := residual_semidegrees D D₀ hD₀ v
+      obtain ⟨hi₁,ho₁⟩ := residual_semidegrees D₀ H hHD₀ v
+      obtain ⟨hi₂,ho₂⟩ := residual_semidegrees D H (hHD₀.trans hD₀) v
+      have hB := hPoint v
+      have hL := hLoss v hv
+      change inDegree (D₀ \ H) v ≤ ⌈θ^2*n⌉₊ ∧ outDegree (D₀ \ H) v ≤ ⌈θ^2*n⌉₊ at hL
+      exact ⟨by omega,by omega⟩
   have hOrdinary {x : V} {i : J} (hx : x ∈ cluster g i) : g x ≠ none := by
     rw [(mem_cluster g i x).mp hx]
     exact Option.some_ne_none _
@@ -180,12 +198,100 @@ theorem exists_pure_bipartite_partition
     have hParent : (regularReduced D f ε d).Adj i.val.val j.val.val :=
       (Option.some.inj (ha'.symm.trans ha)) ▸ (Option.some.inj (hb'.symm.trans hb)) ▸ hPair
     have hRegular := regular_equal_fibres D (mapCells (fun i : J => cluster f i.val.val)) g m M
-      (fun i => by rw [hOld,(hCells i.val.val).2]) hSize
+      (fun i => by rw [hOld,hCells i.val.val]) hSize
       (fun i => by rw [hOld]; exact hSub i) (by dsimp [m,q]; omega) i j ε d hε.le hεHalf
       (by simpa only [hOld] using hParent.2.1) (by simpa only [hOld] using hParent.2.2)
     refine ⟨hCross',hRegular.1,hRegular.2,?_⟩
     intro u hu v hv
     exact ⟨fun e => hLe e,fun e => Or.inl ⟨e,i.val.val,j.val.val,
       (mem_cluster f i.val.val u).mp (hSub i hu),(mem_cluster f j.val.val v).mp (hSub j hv),hParent⟩⟩
+
+/-- The pure partition with the full deletion charged to the cleaning budget. -/
+theorem exists_pure_bipartite_partition
+    (ε ζ d θ : ℝ) (k : ℕ) (hk : 0 < k)
+    (hε : 0 < ε) (hεHalf : ε ≤ 1/2) (hζ : 0 < ζ) (hd : 0 ≤ d)
+    (hθ : 0 < θ) (hθSmall : θ ≤ 1/16) (hζθ : ζ ≤ θ)
+    (hBudget : 2*ζ+ε+d+1/(2*(k:ℝ)) ≤ θ^4/2) :
+    ∃ N K : ℕ, ∀ {V : Type u} [Fintype V] (D : Digraph V) (a : V → Bool),
+      N ≤ Fintype.card V → 1 ≤ θ*(Fintype.card V:ℝ) →
+      Fintype.card (Side a false) = Fintype.card (Side a true) →
+      (∀ x y, D.Adj x y → a y = !a x) → (∀ x y, D.Adj x y → D.Adj y x) →
+      ∃ (I : Type u) (hI : Fintype I), letI := hI
+        ∃ (g : V → Option I) (p : I → Bool) (H : Digraph V) (m : ℕ),
+          0 < m ∧ k ≤ Fintype.card I ∧ Fintype.card I ≤ K ∧
+          (∀ i, (cluster g i).card = m) ∧
+          (∀ v i, g v = some i → a v = p i) ∧
+          Fintype.card (Side p false) = Fintype.card (Side p true) ∧
+          (∀ b : Bool, (((exceptional g).filter (fun v => a v = b)).card:ℝ) ≤
+            4*θ*(Fintype.card V:ℝ)) ∧
+          H ≤ D ∧ (∀ x y, H.Adj x y → H.Adj y x) ∧
+          (∀ v, inDegree (D \ H) v ≤ ⌈θ^2*(Fintype.card V:ℝ)⌉₊ ∧
+            outDegree (D \ H) v ≤ ⌈θ^2*(Fintype.card V:ℝ)⌉₊) ∧
+          ∀ i j, (quotient H g).Adj i j →
+            p j = !p i ∧ IsUniform D (2*ε) (cluster g i) (cluster g j) ∧
+            d-ε ≤ density D (cluster g i) (cluster g j) ∧
+            (∀ x ∈ cluster g i, ∀ y ∈ cluster g j, H.Adj x y ↔ D.Adj x y) := by
+  have hζHalf : ζ ≤ 1/2 := by linarith only [hζθ,hθSmall]
+  obtain ⟨N,K,hReg⟩ := exists_side_regular_cluster_map.{u} ε ζ d hε hζ hζHalf hd k
+  have hPart := exists_pure_bipartite_partition_with_budget.{u} ε ζ d θ (2*ζ+ε+d)
+    (fun _ => 0) k hk hε hεHalf hθ hθSmall hζθ hBudget (by
+      refine ⟨N,K,?_⟩
+      intro V _ D a hN
+      obtain ⟨M,P,f,p,hm,hOrder,_,hK,hCells,hSide,hE,hTot⟩ := hReg D a hN
+      refine ⟨M,P,f,p,D,hm,hOrder,hK,fun i => (hCells i).2,hSide,hE,
+        restrictPairs_le D f _,le_rfl,hTot,?_⟩
+      intro v
+      obtain ⟨hi,ho⟩ := residual_semidegrees D D le_rfl v
+      exact ⟨by omega,by omega⟩)
+  simpa only [Nat.add_zero] using hPart
+
+/-- A balanced pure partition with the density threshold independent
+of the exceptional-set budget. Typical low-density arcs contribute
+to the pointwise degree loss. Only the other arcs enter equalization. -/
+theorem exists_pure_bipartite_partition_separated
+    (ε ζ d θ : ℝ) (k : ℕ) (hk : 0 < k)
+    (hε : 0 < ε) (hεHalf : ε ≤ 1/2) (hζ : 0 < ζ) (hd : 0 ≤ d)
+    (hθ : 0 < θ) (hθSmall : θ ≤ 1/16) (hζθ : ζ ≤ θ)
+    (hBudget : 2*ζ+3*ε+1/(2*(k:ℝ)) ≤ θ^4/2) :
+    ∃ N K : ℕ, ∀ {V : Type u} [Fintype V] (D : Digraph V) (a : V → Bool),
+      N ≤ Fintype.card V → 1 ≤ θ*(Fintype.card V:ℝ) →
+      Fintype.card (Side a false) = Fintype.card (Side a true) →
+      (∀ x y, D.Adj x y → a y = !a x) → (∀ x y, D.Adj x y → D.Adj y x) →
+      ∃ (I : Type u) (hI : Fintype I), letI := hI
+        ∃ (g : V → Option I) (p : I → Bool) (H : Digraph V) (m : ℕ),
+          0 < m ∧ k ≤ Fintype.card I ∧ Fintype.card I ≤ K ∧
+          (∀ i, (cluster g i).card = m) ∧
+          (∀ v i, g v = some i → a v = p i) ∧
+          Fintype.card (Side p false) = Fintype.card (Side p true) ∧
+          (∀ b : Bool, (((exceptional g).filter (fun v => a v = b)).card:ℝ) ≤
+            4*θ*(Fintype.card V:ℝ)) ∧
+          H ≤ D ∧ (∀ x y, H.Adj x y → H.Adj y x) ∧
+          (∀ v, inDegree (D \ H) v ≤ ⌈θ^2*(Fintype.card V:ℝ)⌉₊ + ⌈(d+ε)*(Fintype.card V:ℝ)⌉₊ ∧
+            outDegree (D \ H) v ≤ ⌈θ^2*(Fintype.card V:ℝ)⌉₊ + ⌈(d+ε)*(Fintype.card V:ℝ)⌉₊) ∧
+          ∀ i j, (quotient H g).Adj i j →
+            p j = !p i ∧ IsUniform D (2*ε) (cluster g i) (cluster g j) ∧
+            d-ε ≤ density D (cluster g i) (cluster g j) ∧
+            (∀ x ∈ cluster g i, ∀ y ∈ cluster g j, H.Adj x y ↔ D.Adj x y) := by
+  have hζHalf : ζ ≤ 1/2 := by linarith only [hζθ,hθSmall]
+  obtain ⟨N,K,hReg⟩ := exists_separated_side_regular_cluster_map.{u}
+    ε ζ d hε (by linarith only [hεHalf]) hζ hζHalf hd k
+  apply exists_pure_bipartite_partition_with_budget.{u} ε ζ d θ (2*ζ+3*ε)
+    (fun n => ⌈(d+ε)*(n:ℝ)⌉₊) k hk hε hεHalf hθ hθSmall hζθ hBudget
+  refine ⟨N,K,?_⟩
+  intro V _ D a hN
+  obtain ⟨M,P,f,p,hm,hOrder,_,hK,hCells,hSide,hE,hLe,hTot,hLoss⟩ := hReg D a hN
+  let B := typicalLowArcs D f ε d
+  let D₀ := D \ B
+  refine ⟨M,P,f,p,D₀,hm,hOrder,hK,fun i => (hCells i).2,hSide,hE,hLe,
+    fun _ _ h => h.1,hTot,?_⟩
+  have hEq : D \ D₀ = B := by
+    ext x y
+    change D.Adj x y ∧ ¬ (D.Adj x y ∧ ¬ B.Adj x y) ↔ B.Adj x y
+    exact ⟨fun h => by by_contra hb; exact h.2 ⟨h.1,hb⟩,
+      fun h => ⟨typicalLowArcs_le D f ε d h,fun hd => hd.2 h⟩⟩
+  intro v
+  rw [hEq]
+  exact ⟨(Nat.cast_le (α := ℝ)).mp ((hLoss v).1.trans (Nat.le_ceil _)),
+    (Nat.cast_le (α := ℝ)).mp ((hLoss v).2.trans (Nat.le_ceil _))⟩
 
 end OverfullWork.ChenShan

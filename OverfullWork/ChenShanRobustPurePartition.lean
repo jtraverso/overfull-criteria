@@ -68,6 +68,41 @@ theorem normalized_quotient_rounding (m n h E L : ℕ) (ν τ α : ℝ)
     push_cast
     linarith only [hMα,hVα,hDelta,hDegree]
 
+/-- The separated low-density loss fits the same normalized quotient
+bounds. This keeps the density threshold independent of the size of
+the exceptional pool. -/
+theorem normalized_quotient_rounding_of_separated_loss
+    (m n h E : ℕ) (ν τ α θ d ε : ℝ)
+    (hν : 0 < ν) (hτ : 0 ≤ τ) (hα : 0 < α)
+    (hθ : 0 < θ) (hθOne : θ ≤ 1) (hLarge : 1 ≤ 2*θ*(n:ℝ)) (hdε : 0 ≤ d+ε)
+    (hνLoss : 6*θ+2*(d+ε) ≤ ν/2) (hνExc : 32*θ ≤ ν)
+    (hαLoss : 22*θ+2*(d+ε) ≤ α/4)
+    (hVol : m*h ≤ n) (hHalf : n ≤ 2*(m*h))
+    (hνh : 4 ≤ ν*(h:ℝ)) (hαh : 4 ≤ α*(h:ℝ))
+    (hE : (E:ℝ) ≤ 16*θ*(n:ℝ)) :
+    let L := ⌈θ^2*(2*(n:ℝ))⌉₊ + ⌈(d+ε)*(2*(n:ℝ))⌉₊
+    ⌈τ*(n:ℝ)⌉₊ ≤ m*⌈(2*τ)*(h:ℝ)⌉₊ ∧
+    L+m*⌈(ν/4)*(h:ℝ)⌉₊ ≤ ⌈ν*(n:ℝ)⌉₊ ∧
+    E+m*⌈(ν/4)*(h:ℝ)⌉₊ ≤ ⌈ν*(n:ℝ)⌉₊ ∧
+    m*⌈(α/2)*(h:ℝ)⌉₊ + L + E ≤ ⌈α*(n:ℝ)⌉₊ := by
+  intro L
+  have hn : (0:ℝ) ≤ n := Nat.cast_nonneg n
+  have hθSq := mul_le_mul_of_nonneg_right hθOne hθ.le
+  have hSquare := mul_le_mul_of_nonneg_right hθSq (show 0 ≤ 2*(n:ℝ) by positivity)
+  have hCeil₁ := Nat.ceil_lt_add_one (show 0 ≤ θ^2*(2*(n:ℝ)) by positivity)
+  have hCeil₂ := Nat.ceil_lt_add_one (mul_nonneg hdε (show 0 ≤ 2*(n:ℝ) by positivity))
+  have hL : (L:ℝ) ≤ (6*θ+2*(d+ε))*(n:ℝ) := by
+    dsimp only [L]
+    push_cast
+    linarith only [hSquare,hCeil₁,hCeil₂,hLarge]
+  refine normalized_quotient_rounding m n h E L ν τ α hν hτ hα hVol hHalf hνh hαh
+    (hL.trans ?_) (hE.trans ?_) ?_
+  · linarith only [mul_le_mul_of_nonneg_right hνLoss hn]
+  · have h := mul_le_mul_of_nonneg_right hνExc hn
+    linarith only [h]
+  · have h := mul_le_mul_of_nonneg_right hαLoss hn
+    linarith only [h,hL,hE]
+
 /-- One choice of the purification scale and minimum cluster count
 makes the paper's radius, window, and semidegree hold simultaneously.
 The printed real thresholds are represented by their exact ceilings. -/
