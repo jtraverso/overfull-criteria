@@ -29,6 +29,12 @@ private theorem uniformPermutationMass_event {W : Type*} [Fintype W]
     _ = _ := by
       rw [permutation_probability, mul_left_comm, inv_mul_cancel₀ h, mul_one]
 
+/-- The uniform finite sum is independent of the enumeration instance. -/
+theorem blockMean_le_of_fintype {Ω : Type*} {F G : Fintype Ω}
+    {mass test : Ω → ℝ} {r : ℝ} (h : @blockMean Ω F mass test ≤ r) :
+    @blockMean Ω G mass test ≤ r := by
+  rwa [Subsingleton.elim G F]
+
 /-- Failure of an absolute neighborhood-deviation test under part permutations. -/
 noncomputable def jointProfileFailure {I J : Type*} {V : I → Type*}
     [∀ i, Fintype (V i)] (part : J → I) (seed profile : ∀ j, Finset (V (part j)))

@@ -120,6 +120,25 @@ noncomputable def recutProfileFailure {V I J X : Type*} [Fintype I] [Fintype J] 
     (fun t => seed (t.2.1.1,some t.2.1.2) (.inl t.1))
     (fun t => univ.filter (fun v => v.val ∈ profile t.2.2)) (ε^2) π
 
+/-- The ambient profile failure probability on the physical pieces. -/
+theorem recut_profile_failure_risk {V I J X : Type*} [Fintype I] [Fintype J] [Fintype X]
+    {base : I → Finset V} {E : Bool → Finset V} {q : ℕ}
+    (seed : (Fin q × Option J) → ∀ i : I ⊕ Bool, Finset (recutPart base E i))
+    (profile : X → Finset V) (ε : ℝ) (hε : 0 ≤ ε) (hεOne : ε ≤ 1) :
+    blockMean (partProductMass (fun i => @uniformPermutationMass ↥(recutPart base E i) _))
+      (fun (π : ∀ i : I ⊕ Bool, Equiv.Perm (recutPart base E i)) =>
+        eventIndicator (recutProfileFailure seed profile ε π)) ≤
+      ∑ t : I × (Fin q × J) × X,
+        2*Real.exp (-((ε^2)^2*(seed (t.2.1.1,some t.2.1.2) (.inl t.1)).card)/4) := by
+  unfold recutProfileFailure
+  have hh := joint_profile_tests_risk (V := fun i => ↥(recutPart base E i))
+    (fun t : I × (Fin q × J) × X => Sum.inl t.1)
+    (fun t => seed (t.2.1.1,some t.2.1.2) (.inl t.1))
+    (fun t => univ.filter (fun v => v.val ∈ profile t.2.2)) (ε^2) (sq_nonneg ε)
+    (by nlinarith only [hεOne,mul_nonneg hε (sub_nonneg.mpr hεOne)])
+
+  exact blockMean_le_of_fintype hh
+
 /-- Passing the extra tests gives the ambient uniform profile estimates
 needed by the walk cleaner. -/
 theorem recut_profiles_of_no_failure {V I J X : Type*} [Fintype I] [Fintype J] [Fintype X]

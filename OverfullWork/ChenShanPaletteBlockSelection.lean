@@ -85,6 +85,8 @@ noncomputable def specialBlockPreferred (s : I → ℕ) (w : ∀ i, V i → ℝ)
 
 
 set_option maxHeartbeats 1600000 in
+universe u v
+
 /-- The block-selection step of §5.1.2. An ordinary vertex is tested
 using distinct representatives, an active special vertex using its
 preferred incidences, and each large side using the capacity statistic.
@@ -92,12 +94,13 @@ All tests use one partition, with the coarse blocks obtained by grouping
 its fine blocks. A quarter of the failure budget is available for additional
 tests on the same part permutations. -/
 theorem exists_palette_blocks_with_preferred_edges_capacity_and_tests
-    {F C O Q L Z : Type*} [Fintype F] [Fintype C] [Fintype O] [Fintype Q] [Fintype L]
-    {E : L → Type*} [∀ l, Fintype (E l)]
     (β θ δ ζ Corder Ctests Dtests Etests : ℝ)
     (hβ : 0 < β) (hθ : 0 < θ) (hδ : 0 < δ) (hζ : 0 < ζ) (hOrder : 0 < Corder)
     (hCtests : 0 ≤ Ctests) (hDtests : 0 ≤ Dtests) (hEtests : 0 ≤ Etests) :
     ∃ ε : ℝ, 0 < ε ∧ ∃ N : ℕ,
+    ∀ {I : Type u} [Fintype I] {V : I → Type v} [∀ i, Fintype (V i)]
+    {F C O Q L Z : Type*} [Fintype F] [Fintype C] [Fintype O] [Fintype Q] [Fintype L]
+    {E : L → Type*} [∀ l, Fintype (E l)],
     ∀ (k : ℕ), 0 < k → N ≤ k →
     ∀ (a : ℝ), 0 ≤ a → a ≤ ε*k →
     ∀ (group : F → C) (s : F ⊕ C → I → ℕ) (p fraction : F ⊕ C → ℝ),
@@ -145,7 +148,7 @@ theorem exists_palette_blocks_with_preferred_edges_capacity_and_tests
   obtain ⟨ε,hε,N,hRiskSum⟩ := exists_joint_block_risk_threshold_three_quarters Ctests γ Dtests Etests u v
     hCtests (by positivity) hDtests hEtests (by positivity) (by positivity)
   refine ⟨ε,hε,N,?_⟩
-  intro k hk hkN a ha haε group s p fraction hCoarse hTwo hFrac hp hpOne hf hSize
+  intro I _ V _ F C O Q L Z _ _ _ _ _ E _ k hk hkN a ha haε group s p fraction hCoarse hTwo hFrac hp hpOne hf hSize
     hCountO hCountQ hCountL cO AO cQ wQ c A hcO hAO hcQ hwQ hWeights hLarge hA
     seed hDisj hCover hSeed extra hExtra
   have hkR : (0:ℝ) < k := by exact_mod_cast hk
@@ -284,15 +287,14 @@ theorem exists_palette_blocks_with_preferred_edges_and_capacity
       ∀ g i, (X (.inr g) i).val =
         (univ.filter (fun f => group f = g)).biUnion (fun f => (X (.inl f) i).val) := by
   obtain ⟨ε,hε,N,hSample⟩ :=
-    exists_palette_blocks_with_preferred_edges_capacity_and_tests (V := V)
-      (F := F) (C := C) (O := O) (Q := Q) (L := L) (Z := Z) (E := E)
+    exists_palette_blocks_with_preferred_edges_capacity_and_tests
       β θ δ ζ Corder Ctests Dtests Etests hβ hθ hδ hζ hOrder hCtests hDtests hEtests
   refine ⟨ε,hε,N,?_⟩
   intro k hk hNk a ha haε group s p fraction hFine hCoarse hTwo hFrac hp hpOne hf
     hSize hCountO hCountQ hCountL cO AO cQ wQ c A hcO hAO hcQ hwQ hWeights hLarge hA
   obtain ⟨seed,hDisj,hCover,hSeed,_⟩ :=
     exists_fine_coarse_seeds (V := V) group s hFine hCoarse
-  obtain ⟨_,X,_,_,hGood⟩ := hSample k hk hNk a ha haε group s p fraction
+  obtain ⟨_,X,_,_,hGood⟩ := hSample (V := V) k hk hNk a ha haε group s p fraction
     hCoarse hTwo hFrac hp hpOne hf hSize hCountO hCountQ hCountL
     cO AO cQ wQ c A hcO hAO hcQ hwQ hWeights hLarge hA
     seed hDisj hCover hSeed (fun _ => False) (by simp [blockMean,eventIndicator])
