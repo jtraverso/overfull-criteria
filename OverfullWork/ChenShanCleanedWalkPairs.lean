@@ -12,6 +12,35 @@ namespace OverfullWork.ChenShan
 open Finset DirectedRobustExpansion DirectedRegularPairs DirectedClusterQuotient
 open scoped Classical
 
+/-- The sampler needs a positive symmetric center on every coarse
+pair. Flooring the initial density at the sampling target leaves the
+center unchanged on every pair whose initial density meets the target. -/
+theorem exists_sampling_density_centers {V K : Type*} [Fintype V]
+    (G : SimpleGraph V) (initial : K → Finset V) (d : ℝ)
+    (hd : 0 < d) (hdOne : d ≤ 1) :
+    ∃ ρ : K → K → ℝ, (∀ a b, ρ a b = ρ b a) ∧
+      (∀ a b, 0 < ρ a b ∧ d ≤ ρ a b ∧ ρ a b ≤ 1) ∧
+      (∀ a b, d ≤ density (retainedDigraph G) (initial a) (initial b) →
+        ρ a b = density (retainedDigraph G) (initial a) (initial b)) := by
+  have hReverse : reverseArcs (retainedDigraph G) = retainedDigraph G := by
+    ext x y
+    exact G.adj_comm y x
+  have hSym (A B : Finset V) : density (retainedDigraph G) A B =
+      density (retainedDigraph G) B A := by
+    calc
+      _ = density (reverseArcs (retainedDigraph G)) B A := by
+        unfold density
+        rw [incidences_reverseArcs,mul_comm (B.card:ℝ)]
+      _ = _ := by rw [hReverse]
+  refine ⟨fun a b => max d (density (retainedDigraph G) (initial a) (initial b)),?_,?_,?_⟩
+  · intro a b
+    exact congrArg (max d) (hSym (initial a) (initial b))
+  · intro a b
+    exact ⟨hd.trans_le (le_max_left _ _),le_max_left _ _,
+      max_le hdOne (DirectedPairEnergy.density_le_one _ _ _)⟩
+  · intro a b h
+    exact max_eq_right h
+
 /-- Clean each ordered pair used by the walk once, even if several
 visits use the same pair. -/
 def walkPairs {K J : Type*} {R : Digraph K} {s : Equiv.Perm K} {L : ℕ}

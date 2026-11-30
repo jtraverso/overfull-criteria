@@ -205,4 +205,58 @@ theorem ordinary_walk_step_inputs_after_transfers {V K J T : Type*}
     linarith only [h,hPay,hTotal]
   exact ⟨⟨fun v hv => hDA v (hA hv),fun v hv => hDB v (hB hv)⟩,hRow x hA,hRow y hB⟩
 
+/-- The ordinary-step degree bounds on the final rows, with each row edit
+paid for by the same product-cell budget used for normalization. -/
+theorem ordinary_walk_step_final_degrees {V K J T : Type*}
+    [Fintype V] [Fintype K] [Fintype T]
+    {R : Digraph K} {s : Equiv.Perm K} {L : ℕ}
+    {src dst : J → K} {colour : J → Bool}
+    (w : RefinedBiUniversalWalk R s L src dst colour)
+    (G : SimpleGraph V) (clean final : K → Finset V) (a m : ℕ)
+    (F₀ : ∀ k, ProductRefinement (J := Fin (2*L)) (K := T) (clean k) a)
+    (F : ∀ k, ProductRefinement (J := Fin (2*L)) (K := T) (final k) m)
+    (hDis : Pairwise (fun b c => Disjoint (final b) (final c)))
+    (hMarked : ∀ k j, j ≠ w.mark k → (F k).row j ⊆ clean k)
+    (hGrow : a ≤ m) (η κ ρ γ ε₀ : ℝ) (hη : 0 ≤ η)
+    (hFloor : η ≤ ρ-κ) (hClean : 0 ≤ κ+η) (hError : κ+η+γ ≤ ε₀)
+    (hOut : ∀ k j, UniformProfileCell (outProfile (retainedDigraph G)) (clean k)
+      ((F₀ k).row j) (2*L) η)
+    (hIn : ∀ k j, UniformProfileCell (inProfile (retainedDigraph G)) (clean k)
+      ((F₀ k).row j) (2*L) η)
+    (hEdit : ∀ k q, ((max ((F₀ k).cells q \ ((F k).cells q \ coarseAdded clean final)).card
+      (((F k).cells q \ coarseAdded clean final) \ (F₀ k).cells q).card : ℕ):ℝ) +
+      |(((F₀ k).cells q).card:ℝ)-((F k).cells q).card| ≤ γ*((F k).cells q).card)
+    (hρ : 0 ≤ ρ) (hρOne : ρ ≤ 1) (i : Fin w.length) :
+    let x := w.visits i
+    let y := w.visits (finRotate w.length i)
+    let A := (F x.1).row x.2
+    let B := (F y.1).row y.2
+    y.1 ≠ s x.1 →
+    IsSuperregularPair (retainedDigraph G) κ ρ (clean x.1) (clean y.1) →
+
+    (∀ v ∈ A, |((B.filter (G.Adj v)).card:ℝ)-ρ*B.card| ≤ ε₀*B.card) ∧
+    (∀ v ∈ B, |((A.filter (G.Adj v)).card:ℝ)-ρ*A.card| ≤ ε₀*A.card) := by
+  intro x y A B hi hPair
+  obtain ⟨⟨hA,hB⟩,hEditA,hEditB⟩ := ordinary_walk_step_inputs_after_transfers
+    w G clean final a m F₀ F hDis hMarked hGrow η κ ρ γ ε₀ hη hFloor hClean hError
+    hOut hIn hEdit i hi hPair
+  have hTransfer (P Q : Finset V) (v : V)
+      (hOld : |((P.filter (G.Adj v)).card:ℝ)-ρ*P.card| ≤ (κ+η)*P.card)
+      (hBudget : (κ+η)*P.card+((max (P \ Q).card (Q \ P).card : ℕ):ℝ)+
+        |(P.card:ℝ)-Q.card| ≤ ε₀*Q.card) :
+      |((Q.filter (G.Adj v)).card:ℝ)-ρ*Q.card| ≤ ε₀*Q.card := by
+    let S := univ.filter (G.Adj v)
+    have hCount (D : Finset V) : profileCount D S = (D.filter (G.Adj v)).card := by
+      unfold profileCount
+      congr 2
+      ext u
+      simp [S]
+    have h := cleaned_profile_after_walk_adjustment P Q ∅ S hρ hρOne
+      (by rwa [hCount]) (le_refl (↑(max (P \ (Q \ ∅)).card ((Q \ ∅) \ P).card) : ℝ))
+      (le_refl |(P.card:ℝ)-Q.card|)
+    simp only [sdiff_empty,hCount] at h
+    exact h.trans hBudget
+  exact ⟨fun v hv => hTransfer _ _ v (hA v hv) hEditB,
+    fun v hv => hTransfer _ _ v (hB v hv) hEditA⟩
+
 end OverfullWork.ChenShan
