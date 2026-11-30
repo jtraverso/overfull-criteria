@@ -2,6 +2,7 @@ module
 
 public import OverfullWork.AvailableNeighbours
 public import OverfullWork.ChenShanBalancedCoreDeletion
+public import OverfullWork.ChenShanCriticalCore
 import Mathlib.Tactic
 
 @[expose] public section
@@ -179,6 +180,75 @@ theorem exceptional_neighborhood_after_core_deletion
         linarith only [hOldB,hLostNeighbors,hR]
 
 
+omit [Fintype V] [DecidableEq V] in
+private theorem neighboursInto_card_le_degreeInto
+    (M : MultiGraph V) (x : V) {S U : Finset V} (hSU : S ⊆ U) :
+    (M.neighboursInto S x).card ≤ M.degreeInto U x := by
+  rw [MultiGraph.neighboursInto,card_eq_sum_ones,sum_filter,MultiGraph.degreeInto]
+  exact (sum_le_sum (fun y _ => by split_ifs <;> omega)).trans
+    (sum_le_sum_of_subset_of_nonneg hSU (fun _ _ _ => Nat.zero_le _))
+
+omit [Fintype V] in
+/-- Each deleted neighbor costs one incidence, plus the repetitions
+already counted in the old core. -/
+theorem degreeInto_after_deletion_of_repetition
+    (M : MultiGraph V) (x : V) (U Y : Finset V) (a : ℕ)
+    (hRep : M.degreeInto U x - (M.neighboursInto U x).card ≤ a) :
+    M.degreeInto U x ≤ M.degreeInto (U \ Y) x + a + Y.card := by
+  have hSep : Disjoint (U \ Y) (U ∩ Y) := by
+    exact Finset.disjoint_left.mpr (fun _ hv hw => (mem_sdiff.mp hv).2 (mem_inter.mp hw).2)
+  have hPartition : (U \ Y) ∪ (U ∩ Y) = U := by
+    ext v
+    simp only [mem_union,mem_sdiff,mem_inter]
+    tauto
+  have hSum : M.degreeInto U x = M.degreeInto (U \ Y) x + M.degreeInto (U ∩ Y) x := by
+    unfold MultiGraph.degreeInto
+    nth_rw 1 [← hPartition]
+    exact sum_union hSep
+  have hLoss := (repeated_incidence_le_of_subset M x (S := U ∩ Y) inter_subset_left).trans hRep
+  have hCard : (M.neighboursInto (U ∩ Y) x).card ≤ Y.card :=
+    card_le_card (filter_subset _ _ |>.trans inter_subset_right)
+  omega
+
+omit [Fintype V] in
+/-- The ordinary neighborhood condition in (5.1) survives trimming
+under an additive loss budget. -/
+theorem ordinary_neighborhood_after_core_deletion
+    (M : MultiGraph V) (A B Y : Finset V) (x : V)
+    (k a : ℕ) (β : ℝ)
+    (hLost : (a:ℝ) + Y.card ≤ β*k/2)
+    (hDensity : β*(k:ℝ) ≤ M.degreeInto (A ∪ B) x)
+    (hOld : M.degreeInto (A ∪ B) x - (M.neighboursInto (A ∪ B) x).card ≤ a ∨
+      β*(k:ℝ) ≤ min ((M.neighboursInto A x).card : ℝ) ((M.neighboursInto B x).card : ℝ)) :
+    (β/2)*(k:ℝ) ≤ M.degreeInto ((A \ Y) ∪ (B \ Y)) x ∧
+    (M.degreeInto ((A \ Y) ∪ (B \ Y)) x -
+        (M.neighboursInto ((A \ Y) ∪ (B \ Y)) x).card ≤ a ∨
+      (β/2)*(k:ℝ) ≤
+        min ((M.neighboursInto (A \ Y) x).card : ℝ) ((M.neighboursInto (B \ Y) x).card : ℝ)) := by
+  rcases hOld with hRep | hBoth
+  · have hUnion : (A \ Y) ∪ (B \ Y) = (A ∪ B) \ Y := by
+      ext v
+      simp only [mem_union,mem_sdiff]
+      tauto
+    rw [hUnion]
+    have hLoss : (M.degreeInto (A ∪ B) x:ℝ) ≤
+        (M.degreeInto ((A ∪ B) \ Y) x:ℝ) + a + Y.card := by
+      exact_mod_cast degreeInto_after_deletion_of_repetition M x (A ∪ B) Y a hRep
+    exact ⟨by linarith only [hDensity,hLost,hLoss],
+      Or.inl ((repeated_incidence_le_of_subset M x sdiff_subset).trans hRep)⟩
+  · have hSide (S : Finset V) (hS : β*(k:ℝ) ≤ (M.neighboursInto S x).card) :
+        (β/2)*(k:ℝ) ≤ (M.neighboursInto (S \ Y) x).card := by
+      have hLoss : ((M.neighboursInto S x).card : ℝ) ≤
+          ((M.neighboursInto (S \ Y) x).card : ℝ) + Y.card := by
+        exact_mod_cast neighboursInto_after_deletion M x S Y
+      linarith only [hS,hLoss,hLost,Nat.cast_nonneg (α := ℝ) a]
+    have hA := hSide A (hBoth.trans (min_le_left _ _))
+    have hB := hSide B (hBoth.trans (min_le_right _ _))
+    have hDeg : ((M.neighboursInto (A \ Y) x).card:ℝ) ≤
+        M.degreeInto ((A \ Y) ∪ (B \ Y)) x := by
+      exact_mod_cast neighboursInto_card_le_degreeInto M x subset_union_left
+    exact ⟨hA.trans hDeg,Or.inr (le_min hA hB)⟩
+
 /-- A vertex moved out of a simple core has many distinct neighbors
 in the retained core. Every repeated incidence can be charged to the
 original exterior multigraph. -/
@@ -219,5 +289,88 @@ theorem moved_vertex_has_low_repetition
   · linarith only [hDeg,hBudget]
   · change R.degreeInto S x - (R.neighboursInto S x).card ≤ a
     omega
+
+/-- The ordinary rows of (5.1) on the actual exterior after restoring
+the core edges incident to the deleted vertices. The ambient graph
+may already have vertices outside the original shores. -/
+theorem ordinary_neighborhoods_after_recut
+    (M : MultiGraph V) (H : SimpleGraph V) [DecidableRel H.Adj]
+    (A B Y special : Finset V)
+    (hSupport : ∀ x y, H.Adj x y → x ∈ A ∪ B ∧ y ∈ A ∪ B)
+    (k a : ℕ) (β : ℝ) (hβ : β ≤ 1)
+    (hRegular : ∀ v, (M.addCopies (MultiGraph.ofSimpleGraph H)).degree v = k)
+    (hSmall : ∀ v ∈ A ∪ B, M.degree v ≤ a)
+    (hLost : (a:ℝ) + Y.card ≤ β*k/2)
+    (hOld : ∀ x ∉ A ∪ B, x ∉ special →
+      β*(k:ℝ) ≤ M.degreeInto (A ∪ B) x ∧
+      (M.degreeInto (A ∪ B) x - (M.neighboursInto (A ∪ B) x).card ≤ a ∨
+        β*(k:ℝ) ≤ min ((M.neighboursInto A x).card : ℝ) ((M.neighboursInto B x).card : ℝ))) :
+    let N := M.addCopies (MultiGraph.ofSimpleGraph (restoredCoreEdges H Y))
+    let U := (A \ Y) ∪ (B \ Y)
+    ∀ x ∉ U, x ∉ special →
+      (β/2)*(k:ℝ) ≤ N.degreeInto U x ∧
+      (N.degreeInto U x - (N.neighboursInto U x).card ≤ a ∨
+        (β/2)*(k:ℝ) ≤
+          min ((N.neighboursInto (A \ Y) x).card : ℝ) ((N.neighboursInto (B \ Y) x).card : ℝ)) := by
+  intro N U x hx hs
+  have hUnion : U = (A ∪ B) \ Y := by
+    ext v
+    simp only [U,mem_union,mem_sdiff]
+    tauto
+  by_cases hxCore : x ∈ A ∪ B
+  · have hxY : x ∈ Y := by
+      by_contra hxY
+      exact hx (hUnion ▸ mem_sdiff.mpr ⟨hxCore,hxY⟩)
+    let R := M.addCopies (MultiGraph.ofSimpleGraph H)
+    have hMult (y : V) : N.mult s(x,y) = R.mult s(x,y) := by
+      simp [N,R,MultiGraph.addCopies,MultiGraph.ofSimpleGraph,SimpleGraph.mem_edgeSet,
+        restoredCoreEdges,hxY]
+    have hDegree : (MultiGraph.ofSimpleGraph H).degree x = PrunedCore.neighboursIn H (A ∪ B) x := by
+      rw [MultiGraph.degree_eq_sum_mult,RobustExpansion.neighboursIn_eq_filter_card,
+        card_eq_sum_ones,sum_filter]
+      rw [← sum_subset (subset_univ (A ∪ B)) (f := fun y => (MultiGraph.ofSimpleGraph H).mult s(x,y))
+        (fun y _ hy => by
+          have hNo : ¬H.Adj x y := fun h => hy (hSupport x y h).2
+          simp [MultiGraph.ofSimpleGraph,SimpleGraph.mem_edgeSet,hNo])]
+      simp [MultiGraph.ofSimpleGraph,SimpleGraph.mem_edgeSet]
+    have hBound : k-a ≤ PrunedCore.neighboursIn H (A ∪ B) x := by
+      have hReg := hRegular x
+      rw [MultiGraph.degree_addCopies,hDegree] at hReg
+      have hExterior := hSmall x hxCore
+      omega
+    have hβk := mul_le_mul_of_nonneg_right hβ (Nat.cast_nonneg (α := ℝ) k)
+    have hBudget : β*(k:ℝ)/2 ≤ (k:ℝ) - a - Y.card := by
+      simp only [one_mul] at hβk
+      linarith only [hβk,hLost]
+    obtain ⟨hDensity,hRep⟩ := moved_vertex_has_low_repetition M H (A ∪ B) Y x k a β
+      hBound (hSmall x hxCore) hBudget
+    rw [hUnion]
+    simp only [MultiGraph.degreeInto,MultiGraph.neighboursInto,hMult]
+    exact ⟨by simpa only [R,MultiGraph.degreeInto,div_mul_eq_mul_div] using hDensity,Or.inl hRep⟩
+  · have hMult (y : V) : N.mult s(x,y) = M.mult s(x,y) := by
+      have hNo : ¬H.Adj x y := fun h => hxCore (hSupport x y h).1
+      simp [N,MultiGraph.addCopies,MultiGraph.ofSimpleGraph,SimpleGraph.mem_edgeSet,
+        restoredCoreEdges,hNo]
+    obtain ⟨hDensity,hAlt⟩ := hOld x hxCore hs
+    simpa only [U,MultiGraph.degreeInto,MultiGraph.neighboursInto,hMult] using
+      ordinary_neighborhood_after_core_deletion M A B Y x k a β hLost hDensity hAlt
+
+/-- A fixed upper bound on the number of deletions can be absorbed
+in the degree threshold, independently of the exterior cap. -/
+theorem recut_exterior_budgets
+    (a removed maxRemoved k : ℕ) (β η : ℝ)
+    (hRemoved : removed ≤ maxRemoved)
+    (hCap : (a:ℝ) ≤ min (β/20) (η/2)*k)
+    (hDegree : (maxRemoved:ℝ) ≤ min (β/4) (η/2)*k) :
+    (a:ℝ) + removed ≤ β*k/2 ∧ (a:ℝ) ≤ (β/2)*k/10 ∧
+      (a:ℝ) + removed ≤ η*k := by
+  have hk : (0:ℝ) ≤ k := Nat.cast_nonneg _
+  have hr : (removed:ℝ) ≤ maxRemoved := by exact_mod_cast hRemoved
+  have haβ := hCap.trans (mul_le_mul_of_nonneg_right (min_le_left _ _) hk)
+  have hrβ := hDegree.trans (mul_le_mul_of_nonneg_right (min_le_left _ _) hk)
+  have haη := hCap.trans (mul_le_mul_of_nonneg_right (min_le_right _ _) hk)
+  have hrη := hDegree.trans (mul_le_mul_of_nonneg_right (min_le_right _ _) hk)
+  exact ⟨by linarith only [haβ,hrβ,hr,Nat.cast_nonneg (α := ℝ) a],
+    by linarith only [haβ],by linarith only [haη,hrη,hr]⟩
 
 end OverfullWork.ChenShan

@@ -233,6 +233,41 @@ theorem rext_preferred_side_degree_bounds (M : MultiGraph U) (shore : Bool → F
   have hR : (2:ℝ)*M.degreeInto (shore (!b)) z ≤ c := by exact_mod_cast hHalf.2
   linarith only [hR]
 
+/-- The ordinary representative bound for the sampler on the physical
+recut exterior, using the same preferred side as the special rows. -/
+theorem rext_ordinary_preferred_input_after_recut
+    (M : MultiGraph U) (H : SimpleGraph U) [DecidableRel H.Adj]
+    (A B Y special : Finset U) (hAB : Disjoint A B)
+    (hSupport : ∀ x y, H.Adj x y → x ∈ A ∪ B ∧ y ∈ A ∪ B)
+    (k a : ℕ) (β : ℝ) (hβ : 0 < β) (hβOne : β ≤ 1)
+    (hRegular : ∀ v, (M.addCopies (MultiGraph.ofSimpleGraph H)).degree v = k)
+    (hSmall : ∀ v ∈ A ∪ B, M.degree v ≤ a)
+    (hLost : (a:ℝ) + Y.card ≤ β*k/2)
+    (hSlack : (a:ℝ) ≤ (β/2)*k/10)
+    (hOld : ∀ x ∉ A ∪ B, x ∉ special →
+      β*(k:ℝ) ≤ M.degreeInto (A ∪ B) x ∧
+      (M.degreeInto (A ∪ B) x - (M.neighboursInto (A ∪ B) x).card ≤ a ∨
+        β*(k:ℝ) ≤ min ((M.neighboursInto A x).card : ℝ) ((M.neighboursInto B x).card : ℝ)))
+    (core : (Σ i, V i) ↪ U) :
+    let N := M.addCopies (MultiGraph.ofSimpleGraph (restoredCoreEdges H Y))
+    let shore : Bool → Finset U := fun b => if b then B \ Y else A \ Y
+    let C := shore false ∪ shore true
+    let pref := rextPreferredSide N shore
+    univ.map core = C → Nonempty (N.EdgeColoring k) →
+    ∀ x ∉ C, x ∉ special →
+      (β/2)*(N.degreeInto C x:ℝ)/4 ≤
+        ∑ i, ((rextPreferredEnds core (N.neighboursInto (shore (pref x)) x) i).card:ℝ) := by
+  intro N shore C pref hCore hColour x hx hs
+  have hDis : Disjoint (shore false) (shore true) := by
+    change Disjoint (A \ Y) (B \ Y)
+    exact hAB.mono sdiff_subset sdiff_subset
+  have hRows := ordinary_neighborhoods_after_recut M H A B Y special hSupport
+    k a β hβOne hRegular hSmall hLost hOld x hx hs
+  obtain ⟨colour⟩ := hColour
+  exact rext_ordinary_preferred_input_of_side N core shore hCore x (pref x)
+    k a (β/2) (by linarith only [hβ]) (by linarith only [hβOne]) (colour.degree_le_palette x)
+    (rext_preferred_side_degree_bounds N shore hDis x).1 hRows.1 hSlack hRows.2
+
 /-- Build every geometric input of the joint sampler from the same
 exterior graph and majority-side assignment. The input signs list
 the large correction families that need to be tested. -/
