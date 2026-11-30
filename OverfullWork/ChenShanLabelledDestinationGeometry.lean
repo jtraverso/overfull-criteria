@@ -314,6 +314,51 @@ theorem added_vertices_pass_matched_destination_tests
     exact rounded_tests_of_selected_destination G (tests e) (parent (dst e)) required O
       size loss d (moved e) (hPassed e) (hTargets e)
 
+/-- Recover the rounded tests for a final added vertex from the label
+and block that contain it. A vertex still in its pre-transfer cell
+uses its insertion test. Every other vertex uses the test of the
+physical transfer into its final cell. -/
+theorem rounded_tests_of_labelled_arrivals
+    {V K L T Q : Type*} [Fintype V] [Fintype K] [Fintype L] [Fintype T] [Fintype Q]
+    (G : SimpleGraph V) [DecidableRel G.Adj]
+    (O : L → K × Q → Finset V) (initial B P : L → K × T → Finset V)
+    (hOriginal : ∀ l k t, initial l (k,t) ⊆ univ.biUnion (fun q => labelledCell O (k,q)))
+    (hDis : Pairwise (fun k k' => Disjoint
+      (univ.biUnion (fun t => labelledCell P (k,t)))
+      (univ.biUnion (fun t => labelledCell P (k',t)))))
+    (required : K → K → Prop) (size : L → ℕ) (loss : L → K × Q → ℕ) (d : ℝ)
+    (hInserted : ∀ l k t x, x ∈ B l (k,t) \ initial l (k,t) →
+      ∀ b q, required k b → ∀ j,
+        ⌈d*size j+loss j (b,q)⌉₊ ≤ ((O j (b,q)).filter (G.Adj x)).card)
+    {M : L → T → Type*}
+    (dest : ∀ l t, M l t → K) (moved : ∀ l t, M l t → V)
+    (hArrivals : ∀ l k t x, x ∈ P l (k,t) \ B l (k,t) →
+      ∃ e, dest l t e = k ∧ moved l t e = x)
+    (source : ∀ l t, M l t → Finset V)
+    (tests : ∀ l t e, TransferDestinationTests (J := L × (K × Q)) G (source l t e))
+    (hPassed : ∀ l t e i, i ∈ (tests l t e).indices →
+      (tests l t e).threshold i ≤
+        PrunedCore.neighboursIn G ((tests l t e).target i) (moved l t e))
+    (hTargets : ∀ l t e b q, required (dest l t e) b → ∀ j,
+      (j,(b,q)) ∈ (tests l t e).indices ∧ (tests l t e).target (j,(b,q)) = O j (b,q) ∧
+      ⌈d*size j+loss j (b,q)⌉₊ ≤ (tests l t e).threshold (j,(b,q))) :
+    let clean k := univ.biUnion (fun q => labelledCell O (k,q))
+    let final k := univ.biUnion (fun t => labelledCell P (k,t))
+    ∀ x ∈ coarseAdded clean final, ∀ k b q, x ∈ final k → required k b → ∀ j,
+      ⌈d*size j+loss j (b,q)⌉₊ ≤ ((O j (b,q)).filter (G.Adj x)).card := by
+  intro clean final x hx k b q hxFinal hb j
+  have hForeign := (mem_coarseAdded_iff clean final hDis hxFinal).mp hx
+  obtain ⟨t,_,ht⟩ := mem_biUnion.mp hxFinal
+  obtain ⟨l,_,hl⟩ := mem_biUnion.mp ht
+  by_cases hBefore : x ∈ B l (k,t)
+  · exact hInserted l k t x
+      (mem_sdiff.mpr ⟨hBefore,fun h => hForeign (hOriginal l k t h)⟩) b q hb j
+  · obtain ⟨e,he,hxMove⟩ := hArrivals l k t x (mem_sdiff.mpr ⟨hl,hBefore⟩)
+    have hRequired : required (dest l t e) b := by rwa [he]
+    have hTest := rounded_tests_of_selected_destination G (tests l t e) (dest l t e)
+      required O size loss d (moved l t e) (hPassed l t e) (hTargets l t e) b q hRequired j
+    rwa [hxMove] at hTest
+
 /-- Feed the centered output of walk cleaning into the initial
 product-cell degree estimates. The original vertices are selected
 using the final coarse-cluster owner. -/

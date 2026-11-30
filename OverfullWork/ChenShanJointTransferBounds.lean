@@ -96,6 +96,32 @@ theorem joint_transfer_fractions (m u c visits : ℕ) (η γ : ℝ)
     have h₁ := mul_le_mul_of_nonneg_right hvR (show 0 ≤ (u:ℝ) by positivity)
     nlinarith only [h₁,hE,mul_nonneg hγ (Nat.cast_nonneg u : (0:ℝ) ≤ u)]
 
+/-- The transfer edit budget also pays for fitting all arrivals into
+the marked visit and for the rounded destination test. The latter
+charges the worst loss over all visits and one unit of rounding. -/
+theorem marked_capacity_and_rounded_margin_of_edit_budget
+    (m u c visits : ℕ) (γ μ : ℝ) (hγ : 0 ≤ γ) (hγOne : γ ≤ 1)
+    (hγSmall : γ ≤ μ/8) (hRound : 1 ≤ (μ/4)*m)
+    (hBudget : ((visits+2:ℕ):ℝ)*u+2*c ≤ γ*((m:ℝ)+u)) :
+    visits*u+c ≤ m+u ∧ m+u ≤ 2*m ∧
+      (((visits*u+2*c : ℕ):ℝ)+1 ≤ (μ/2)*m) := by
+  have hUnit := hBudget.trans (mul_le_of_le_one_left (by positivity) hγOne)
+  have hCost : (visits:ℝ)*u+2*c ≤ γ*((m:ℝ)+u) := by
+    push_cast at hBudget
+    nlinarith only [hBudget, Nat.cast_nonneg (α := ℝ) u]
+  have hU : (u:ℝ) ≤ m := by
+    push_cast at hUnit
+    have hPos : 0 ≤ (visits:ℝ)*u := by positivity
+    nlinarith only [hUnit,hPos,Nat.cast_nonneg (α := ℝ) c]
+  have hFit : ((visits:ℝ)*u)+c ≤ (m:ℝ)+u := by
+    push_cast at hUnit
+    nlinarith only [hUnit,Nat.cast_nonneg (α := ℝ) u,Nat.cast_nonneg (α := ℝ) c]
+  have hScaled := mul_le_mul_of_nonneg_left (show (m:ℝ)+u ≤ 2*m by linarith) hγ
+  have hSmall := mul_le_mul_of_nonneg_right hγSmall (show 0 ≤ (2:ℝ)*m by positivity)
+  refine ⟨by exact_mod_cast hFit,by exact_mod_cast (show (m:ℝ)+u ≤ 2*m by linarith),?_⟩
+  push_cast
+  linarith only [hCost,hScaled,hSmall,hRound]
+
 /-- The actual rounded departure bound can satisfy any prescribed
 positive joint tolerance. The cluster order absorbs the additive
 cost of rounding and the insertion cap. -/
