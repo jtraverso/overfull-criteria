@@ -16,40 +16,41 @@ open Finset Finpartition DirectedClusterQuotient
 open scoped Classical
 universe u
 
-private noncomputable def equitableResolution (ζ : ℝ) (k : ℕ) : ℕ → ℕ
-  | 0 => max (2*k) (max 2 ⌈1/ζ⌉₊)
+private noncomputable def equitableResolution (ζ : ℝ) (k b : ℕ) : ℕ → ℕ
+  | 0 => max (2*k) (max 2 ⌈(b:ℝ)/ζ⌉₊)
   | i+1 =>
-    let s := equitableResolution ζ k i
+    let s := equitableResolution ζ k b i
     max s ⌈(refinementBound (3*s) 1:ℝ)/ζ⌉₊
 
 set_option maxHeartbeats 1800000 in
 /-- The directed energy iteration gives one common partition with
 uniform-size ordinary cells. Both the irregular mass and the total
 size of the short remainders can be prescribed independently. -/
-theorem exists_equitable_directed_regular_partition
-    (ε ζ : ℝ) (hε : 0 < ε) (hζ : 0 < ζ) (hζ₁ : ζ ≤ 1/2) (k : ℕ) :
-    ∃ N K : ℕ, ∀ {V : Type u} [Fintype V] (G : Digraph V), N ≤ Fintype.card V →
+theorem exists_equitable_directed_regular_refinement
+    (ε ζ : ℝ) (hε : 0 < ε) (hζ : 0 < ζ) (hζ₁ : ζ ≤ 1/2) (k b : ℕ) :
+    ∃ N K : ℕ, ∀ {V : Type u} [Fintype V] (G : Digraph V)
+      (P₀ : Finpartition (univ : Finset V)), N ≤ Fintype.card V → P₀.parts.card ≤ b →
       ∃ (m : ℕ) (P : Finpartition (univ : Finset V)),
-        0 < m ∧ 2*k*m ≤ Fintype.card V ∧ P.parts.card ≤ K ∧
+        P ≤ P₀ ∧ 0 < m ∧ 2*k*m ≤ Fintype.card V ∧ P.parts.card ≤ K ∧
         (∀ U ∈ P.parts, U.card ≤ m) ∧
         (∑ U ∈ P.parts, if U.card = m then (0:ℝ) else (U.card:ℝ)) ≤ ζ*(Fintype.card V:ℝ) ∧
         irregularMass G P ε < ε := by
   obtain ⟨t,ht⟩ := exists_nat_gt (1/ε^5)
-  let B := equitableResolution ζ k
+  let B := equitableResolution ζ k b
   have hBM : Monotone B := monotone_nat_of_le_succ (fun i => le_max_left _ _)
   have hB₂ (i : ℕ) : 2 ≤ B i :=
-    ((le_max_left 2 ⌈1/ζ⌉₊).trans (le_max_right (2*k) _)).trans (hBM (Nat.zero_le i))
+    ((le_max_left 2 ⌈(b:ℝ)/ζ⌉₊).trans (le_max_right (2*k) _)).trans (hBM (Nat.zero_le i))
   have hBk (i : ℕ) : 2*k ≤ B i :=
-    (le_max_left (2*k) (max 2 ⌈1/ζ⌉₊)).trans (hBM (Nat.zero_le i))
+    (le_max_left (2*k) (max 2 ⌈(b:ℝ)/ζ⌉₊)).trans (hBM (Nat.zero_le i))
   refine ⟨2*(B t),3*(B t),?_⟩
-  intro V _ G hV
+  intro V _ G P₀ hV hP₀
   let n := Fintype.card V
   have hSize (i : ℕ) (hi : i ≤ t) : 2*(B i) ≤ n :=
     (Nat.mul_le_mul_left 2 (hBM hi)).trans hV
   have hRechunk (P : Finpartition (univ : Finset V)) (i : ℕ) (hi : i ≤ t)
       (hP : (P.parts.card:ℝ) ≤ ζ*((B i:ℕ):ℝ)) :
       ∃ (m : ℕ) (Q : Finpartition (univ : Finset V)),
-        0 < m ∧ 2*k*m ≤ n ∧ Q.parts.card ≤ 3*(B i) ∧
+        Q ≤ P ∧ 0 < m ∧ 2*k*m ≤ n ∧ Q.parts.card ≤ 3*(B i) ∧
         (∀ U ∈ Q.parts, U.card ≤ m) ∧
         (∑ U ∈ Q.parts, if U.card = m then (0:ℝ) else (U.card:ℝ)) ≤ ζ*(n:ℝ) ∧
         partitionEnergy G P ≤ partitionEnergy G Q := by
@@ -66,7 +67,7 @@ theorem exists_equitable_directed_regular_partition
         rw [←hOrder,show 2*s*m = s*m+s*m by ring]
         exact Nat.add_le_add_right hRem _
       exact (Nat.div_le_div_right hN).trans (by rw [Nat.mul_div_cancel _ hm0])
-    obtain ⟨Q,_,hEnergy,hCount,hPart,hRest⟩ := exists_equitable_refinement_at_size G P m hm0
+    obtain ⟨Q,hRef,hEnergy,hCount,hPart,hRest⟩ := exists_equitable_refinement_at_size G P m hm0
     have hP' : P.parts.card ≤ s := by
       have hζ' : ζ ≤ 1 := by linarith only [hζ₁]
       exact_mod_cast hP.trans (mul_le_of_le_one_left (Nat.cast_nonneg s) hζ')
@@ -76,35 +77,27 @@ theorem exists_equitable_directed_regular_partition
       have h₂ := mul_le_mul_of_nonneg_left hProd hζ.le
       linarith only [h₁,h₂,Nat.cast_nonneg (α := ℝ) P.parts.card]
     have hOrd : 2*k*m ≤ n := (Nat.mul_le_mul_right _ (hBk i)).trans (by rwa [mul_comm])
-    exact ⟨m,Q,hm0,hOrd,hCount.trans ((Nat.add_le_add hBound hP').trans (by omega)),
+    exact ⟨m,Q,hRef,hm0,hOrd,hCount.trans ((Nat.add_le_add hBound hP').trans (by omega)),
       hPart,hRest.trans hMass,hEnergy⟩
-  have hPInit : (univ : Finset V) ≠ ⊥ := by
-    have hN := hSize 0 (Nat.zero_le t)
-    have hS := hB₂ 0
-    intro h
-    have h0 : n = 0 := by
-      rw [show n = (univ : Finset V).card from card_univ.symm,h]
-      rfl
-    omega
   have hIter (i : ℕ) (hi : i ≤ t) : ∃ (m : ℕ) (P : Finpartition (univ : Finset V)),
-      0 < m ∧ 2*k*m ≤ n ∧ P.parts.card ≤ 3*(B i) ∧
+      P ≤ P₀ ∧ 0 < m ∧ 2*k*m ≤ n ∧ P.parts.card ≤ 3*(B i) ∧
       (∀ U ∈ P.parts, U.card ≤ m) ∧
       (∑ U ∈ P.parts, if U.card = m then (0:ℝ) else (U.card:ℝ)) ≤ ζ*(n:ℝ) ∧
       (irregularMass G P ε < ε ∨ (i:ℝ)*ε^5 ≤ partitionEnergy G P) := by
     induction i with
     | zero =>
-      let P := Finpartition.indiscrete hPInit
-      have hOne : (1:ℝ)/ζ ≤ (B 0:ℕ) := (Nat.le_ceil _).trans (by
-        exact_mod_cast (show ⌈1/ζ⌉₊ ≤ B 0 from (le_max_right _ _).trans (le_max_right _ _)))
-      have hOld : (P.parts.card:ℝ) ≤ ζ*(B 0:ℕ) := by
-        have h := (div_le_iff₀ hζ).mp hOne
-        simpa [P,Finpartition.indiscrete,mul_comm] using h
-      obtain ⟨m,Q,hm,hOrd,hCount,hPart,hRest,_⟩ := hRechunk P 0 hi hOld
-      exact ⟨m,Q,hm,hOrd,hCount,hPart,hRest,Or.inr (by simpa using partitionEnergy_nonneg G Q)⟩
+      have hInit : (b:ℝ)/ζ ≤ (B 0:ℕ) := (Nat.le_ceil _).trans (by
+        exact_mod_cast (show ⌈(b:ℝ)/ζ⌉₊ ≤ B 0 from
+          (le_max_right _ _).trans (le_max_right _ _)))
+      have hOld : (P₀.parts.card:ℝ) ≤ ζ*(B 0:ℕ) := by
+        have h := (div_le_iff₀ hζ).mp hInit
+        exact (Nat.cast_le.mpr hP₀).trans (by simpa only [mul_comm] using h)
+      obtain ⟨m,Q,hRef,hm,hOrd,hCount,hPart,hRest,_⟩ := hRechunk P₀ 0 hi hOld
+      exact ⟨m,Q,hRef,hm,hOrd,hCount,hPart,hRest,Or.inr (by simpa using partitionEnergy_nonneg G Q)⟩
     | succ i ih =>
-      obtain ⟨m,P,hm,hOrd,hCount,hPart,hRest,hEither⟩ := ih (Nat.le_of_succ_le hi)
+      obtain ⟨m,P,hRef,hm,hOrd,hCount,hPart,hRest,hEither⟩ := ih (Nat.le_of_succ_le hi)
       by_cases hGood : irregularMass G P ε < ε
-      · exact ⟨m,P,hm,hOrd,hCount.trans (Nat.mul_le_mul_left _ (hBM (Nat.le_succ i))),
+      · exact ⟨m,P,hRef,hm,hOrd,hCount.trans (Nat.mul_le_mul_left _ (hBM (Nat.le_succ i))),
           hPart,hRest,Or.inl hGood⟩
       let R := witnessRefinement G P ε hε
       have hR : R.parts.card ≤ refinementBound (3*(B i)) 1 :=
@@ -117,17 +110,41 @@ theorem exists_equitable_directed_regular_partition
         have h := (div_le_iff₀ hζ).mp hCut
         exact (by exact_mod_cast hR : (R.parts.card:ℝ) ≤ refinementBound (3*(B i)) 1).trans
           (by simpa only [mul_comm] using h)
-      obtain ⟨a,Q,ha,hNewOrd,hNewCount,hNewPart,hNewRest,hEnergy⟩ := hRechunk R (i+1) hi hR'
+      obtain ⟨a,Q,hQR,ha,hNewOrd,hNewCount,hNewPart,hNewRest,hEnergy⟩ := hRechunk R (i+1) hi hR'
+      have hRP : R ≤ P := by
+        intro U hU
+        obtain ⟨A,hA,hPart⟩ := Finpartition.mem_bind.mp hU
+        exact ⟨A,hA,(Finpartition.atomise A _).le hPart⟩
       have hGain := witnessRefinement_uniform_gain G P ε hε (le_of_not_gt hGood)
       have hPrevious := hEither.resolve_left hGood
-      refine ⟨a,Q,ha,hNewOrd,hNewCount,hNewPart,hNewRest,Or.inr ?_⟩
+      refine ⟨a,Q,hQR.trans (hRP.trans hRef),ha,hNewOrd,hNewCount,hNewPart,hNewRest,Or.inr ?_⟩
       push_cast
       linarith only [hGain.trans hEnergy,hPrevious]
-  obtain ⟨m,P,hm,hOrd,hCount,hPart,hRest,hEither⟩ := hIter t le_rfl
-  refine ⟨m,P,hm,hOrd,hCount,hPart,hRest,hEither.resolve_right ?_⟩
+  obtain ⟨m,P,hRef,hm,hOrd,hCount,hPart,hRest,hEither⟩ := hIter t le_rfl
+  refine ⟨m,P,hRef,hm,hOrd,hCount,hPart,hRest,hEither.resolve_right ?_⟩
   intro hBad
   have h := (div_lt_iff₀ (pow_pos hε 5)).mp ht
   exact (not_lt_of_ge (partitionEnergy_le_one G P)) (h.trans_le hBad)
+
+/-- Equitable directed regularity with no prescribed initial partition. -/
+theorem exists_equitable_directed_regular_partition
+    (ε ζ : ℝ) (hε : 0 < ε) (hζ : 0 < ζ) (hζ₁ : ζ ≤ 1/2) (k : ℕ) :
+    ∃ N K : ℕ, ∀ {V : Type u} [Fintype V] (G : Digraph V), N ≤ Fintype.card V →
+      ∃ (m : ℕ) (P : Finpartition (univ : Finset V)),
+        0 < m ∧ 2*k*m ≤ Fintype.card V ∧ P.parts.card ≤ K ∧
+        (∀ U ∈ P.parts, U.card ≤ m) ∧
+        (∑ U ∈ P.parts, if U.card = m then (0:ℝ) else (U.card:ℝ)) ≤ ζ*(Fintype.card V:ℝ) ∧
+        irregularMass G P ε < ε := by
+  obtain ⟨N,K,hRefine⟩ := exists_equitable_directed_regular_refinement.{u} ε ζ hε hζ hζ₁ k 1
+  refine ⟨max N 1,K,?_⟩
+  intro V _ G hN
+  have hNonempty : (univ : Finset V) ≠ ⊥ := by
+    have hPos : (0:ℕ) < Fintype.card V := (le_max_right N 1).trans hN
+    exact (card_pos.mp (by simpa only [card_univ] using hPos)).ne_empty
+  let P₀ := Finpartition.indiscrete hNonempty
+  obtain ⟨m,P,_,hP⟩ := hRefine G P₀ ((le_max_left N 1).trans hN)
+    (by simp [P₀,Finpartition.indiscrete])
+  exact ⟨m,P,hP⟩
 
 /-- Read the full blocks as a cluster map. The vertices in all short
 blocks are exactly the exceptional set of that map. -/

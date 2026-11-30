@@ -40,6 +40,17 @@ private theorem side_card_eq_filter {W : Type*} [Fintype W] (a : W → Bool) (b 
     Equiv.subtypeEquivRight (by intro v; simp)
   simpa only [Fintype.card_coe] using (Fintype.card_congr e).symm
 
+/-- The two side orders sum to the ambient order. -/
+theorem side_card_add {W : Type*} [Fintype W] (a : W → Bool) :
+    Fintype.card (Side a false) + Fintype.card (Side a true) = Fintype.card W := by
+  rw [side_card_eq_filter,side_card_eq_filter,←card_univ (α := W)]
+  have hFilter : (univ : Finset W).filter (fun v => a v = true) =
+      univ.filter (fun v => ¬ a v = false) := by
+    ext v
+    simp only [mem_filter]
+    cases a v <;> simp
+  rw [hFilter,card_filter_add_card_filter_not]
+
 /-- The order of each side splits exactly into its exceptional vertices
 and its cluster fibres. -/
 theorem quotient_side_order_eq (f : V → Option I) (m : ℕ)
