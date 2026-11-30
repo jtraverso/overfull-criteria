@@ -10,7 +10,7 @@ namespace OverfullWork.ChenShan
 
 open Finset Real UniformSubsetSampling
 open scoped Classical
-universe u
+universe u v w x
 
 set_option maxHeartbeats 1200000 in
 /-- The large edge-set tests of (5.4) hold together with (5.3) on a
@@ -21,7 +21,7 @@ theorem exists_palettes_with_incidence_and_edge_counts
     (p j : ℕ) (C θ δ ξ : ℝ)
     (hC : 0 ≤ C) (hθ : 0 < θ) (hθ₁ : θ ≤ 1) (hδ : 0 < δ) (hξ : 0 < ξ) :
     ∃ ζ : ℝ, 0 < ζ ∧ ∃ N : ℕ, ∀ k : ℕ, N ≤ k →
-    ∀ {W I V J : Type u} [Fintype W] [Fintype I] [Fintype V] [Fintype J],
+    ∀ {W : Type u} {I : Type v} {V : Type w} {J : Type x} [Fintype W] [Fintype I] [Fintype V] [Fintype J],
       Fintype.card I ≤ p → (Fintype.card V:ℝ) ≤ C*k → Fintype.card J ≤ j →
       (511/512 : ℝ)*k ≤ Fintype.card W → Fintype.card W ≤ k →
     ∀ (s : I → ℕ) (c : V → ℕ) (A : V → Finset W)
@@ -41,7 +41,7 @@ theorem exists_palettes_with_incidence_and_edge_counts
         ∀ t, (∑ x ∈ P (label t), w t x) ≤ (5/4 : ℝ)*((s (label t):ℝ)/k)*E t := by
   let ζ := δ*ξ/(100*((j:ℝ)+1))
   have hζ : 0 < ζ := by dsimp [ζ]; positivity
-  obtain ⟨N,hN⟩ := exists_palette_incidence_risk_threshold.{u} p C θ δ (1/2)
+  obtain ⟨N,hN⟩ := exists_palette_incidence_risk_threshold.{v,w} p C θ δ (1/2)
     hC hθ hδ (by norm_num)
   refine ⟨ζ,hζ,max N 1,?_⟩
   intro k hk W I V J _ _ _ _ hI hV hJ hWlo hWhi

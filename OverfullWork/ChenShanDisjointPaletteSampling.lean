@@ -136,14 +136,14 @@ theorem exists_disjoint_palettes_with_incidence
     (fun j : Empty => j.elim) (fun j _ => j.elim) (by simpa using hRisk)
   exact ⟨P,hCard,hDisj,hInc⟩
 
-universe u
+universe u v
 
 /-- For fixed positive incidence and palette fractions, an arbitrary
 positive part of the failure budget can be reserved for these tests. -/
 theorem exists_palette_incidence_risk_threshold (p : ℕ) (C θ δ ε : ℝ)
     (hC : 0 ≤ C) (hθ : 0 < θ) (hδ : 0 < δ) (hε : 0 < ε) :
     ∃ N : ℕ, ∀ k : ℕ, N ≤ k →
-    ∀ {I V : Type u} [Fintype I] [Fintype V],
+    ∀ {I : Type u} {V : Type v} [Fintype I] [Fintype V],
       Fintype.card I ≤ p → (Fintype.card V:ℝ) ≤ C*k →
       ∀ s : I → ℕ, (∀ i, δ*k ≤ (s i:ℝ)) →
       (∑ i : I × V, 2*exp (-((θ/32)^2*(s i.1:ℝ))/4)) < ε := by
