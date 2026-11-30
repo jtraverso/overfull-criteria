@@ -83,6 +83,8 @@ theorem exists_spanning_refinement_from_expanded_routes
       ∀ b q, required s r start a b → ∀ j,
         ⌈d*(m j+u j)+loss j (b,q)⌉₊ ≤ ((O j (b,q)).filter (G.Adj x)).card) →
     ∃ P : L → Copy W I × T → Finset V,
+      (∀ l t a i, P l (index ⟨a,i⟩,t) ⊆
+        univ.biUnion (fun j => B l (index ⟨a,j⟩,t))) ∧
       (∀ (boundary : Finset (Copy W I)) (original core : Finset V) (mass share shift : ℝ),
         0 ≤ shift →
         (∀ l a t, a ∈ boundary → B l (a,t) ⊆ original) →
@@ -112,7 +114,7 @@ theorem exists_spanning_refinement_from_expanded_routes
     apply disjoint_left.mp (hBeforeDis l (show (index ⟨a,(i,0)⟩,t) ≠ (index ⟨b,(j,0)⟩,t) from
       fun h => hab (congrArg (fun p : Σ a : W × Bool, S a.2 × Fin 3 => p.1)
         (index.injective (congrArg Prod.fst h))))) (hSub l _ _ hi) (hSub l _ _ hj)
-  obtain ⟨P,hWeight,hFinal⟩ :=
+  obtain ⟨P,hLocal,hWeight,hFinal⟩ :=
     exists_spanning_refinement_of_certified_batches G labels hLabels hLabelsSpan O B mark m u cap
       hOldDis hOldSize hBefore hSub hBeforeDis γ μ d hγ hγOne hγSmall hRound hEdit
       (required s r start) index sources ω hSourceDis (fun l t a => by
@@ -144,7 +146,7 @@ theorem exists_spanning_refinement_from_expanded_routes
           hParent hFrac hReg hNonempty hOld
           (fun j b q => (mul_le_mul_of_nonneg_left hεσ (Nat.cast_nonneg _)).trans (hFraction j b q))
           (fun j b q => hOldSize j (b,q)) γ hγ hγOne hγSmall hRound hEdit ω hω) hInserted
-  refine ⟨P,?_,hFinal⟩
+  refine ⟨P,hLocal,?_,hFinal⟩
   intro boundary original core mass share shift hShift hOriginal hCore hMass hShare hRatio
   refine hWeight boundary original core mass share shift hω hShift
     hOriginal hCore ?_ hMass hShare hRatio

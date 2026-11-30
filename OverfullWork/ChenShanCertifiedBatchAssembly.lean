@@ -82,6 +82,8 @@ theorem exists_spanning_refinement_of_certified_batches {V K L J T : Type*} {A :
       ∀ b q, required a b → ∀ j,
         ⌈d*(m j+u j)+loss j (b,q)⌉₊ ≤ ((O j (b,q)).filter (G.Adj x)).card) →
     ∃ P : L → K × T → Finset V,
+      (∀ l t a i, P l (index ⟨a,i⟩,t) ⊆
+        univ.biUnion (fun j => B l (index ⟨a,j⟩,t))) ∧
       (∀ (boundary : Finset K) (original core : Finset V) (mass share η : ℝ),
         (∀ x, 0 ≤ ω x) → 0 ≤ η →
         (∀ l a t, a ∈ boundary → B l (a,t) ⊆ original) →
@@ -147,7 +149,10 @@ theorem exists_spanning_refinement_of_certified_batches {V K L J T : Type*} {A :
     let := instLocal l t
     exact weight_bound_of_assembled_transfers (fun a => (batch l t a).moved)
       (sources l t) ω (factor l t) (hSources l t) (fun a => (batch l t a).weight)
-  refine ⟨P,?_,hQuota,hFinalDis,hSpan,C,hC,hLoss,F,hF,hMark⟩
+  refine ⟨P,?_,?_,hQuota,hFinalDis,hSpan,C,hC,hLoss,F,hF,hMark⟩
+  · intro l t a i
+    rw [hCell,← (batch l t a).cover]
+    exact subset_biUnion_of_mem _ (mem_univ i)
   intro boundary original core mass share η hω hη hOriginalCells hCore hSeparate
     hMass hOriginal hRatio
   let : ∀ p : L × T, Fintype (M p.1 p.2) := fun p => instGlobal p.1 p.2
