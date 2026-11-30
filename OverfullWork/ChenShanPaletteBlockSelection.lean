@@ -9,7 +9,7 @@ import Mathlib.Tactic
 
 namespace OverfullWork.ChenShan
 
-open Finset
+open Finset UniformSubsetSampling
 open scoped Classical
 
 variable {I : Type*} [Fintype I] {V : I → Type*} [∀ i, Fintype (V i)]
@@ -89,8 +89,9 @@ set_option maxHeartbeats 1600000 in
 using distinct representatives, an active special vertex using its
 preferred incidences, and each large side using the capacity statistic.
 All tests use one partition, with the coarse blocks obtained by grouping
-its fine blocks. -/
-theorem exists_palette_blocks_with_preferred_edges_and_capacity
+its fine blocks. A quarter of the failure budget is available for additional
+tests on the same part permutations. -/
+theorem exists_palette_blocks_with_preferred_edges_capacity_and_tests
     {F C O Q L Z : Type*} [Fintype F] [Fintype C] [Fintype O] [Fintype Q] [Fintype L]
     {E : L → Type*} [∀ l, Fintype (E l)]
     (β θ δ ζ Corder Ctests Dtests Etests : ℝ)
@@ -100,7 +101,6 @@ theorem exists_palette_blocks_with_preferred_edges_and_capacity
     ∀ (k : ℕ), 0 < k → N ≤ k →
     ∀ (a : ℝ), 0 ≤ a → a ≤ ε*k →
     ∀ (group : F → C) (s : F ⊕ C → I → ℕ) (p fraction : F ⊕ C → ℝ),
-      (∀ i, (∑ f : F, s (.inl f) i) = Fintype.card (V i)) →
       (∀ c i, (∑ f ∈ univ.filter (fun f => group f = c), s (.inl f) i) = s (.inr c) i) →
       (∀ b i, 2 ≤ s b i) →
       (∀ b i, (s b i:ℝ)/Fintype.card (V i) = p b) →
@@ -119,7 +119,15 @@ theorem exists_palette_blocks_with_preferred_edges_and_capacity
       (∀ q i v, 0 ≤ wQ q i v ∧ wQ q i v ≤ a) →
       (∀ l, ζ*k ≤ (A l).edgeCount) →
       (∀ b l, (A l).Admissible (p b) (fraction b) a c) →
-    ∃ X : (b : F ⊕ C) → BlockParts (V := V) (s b),
+    ∀ (seed : F → ∀ i, Finset (V i)),
+      (∀ i, Pairwise (fun f g => Disjoint (seed f i) (seed g i))) →
+      (∀ i, (univ : Finset F).biUnion (fun f => seed f i) = univ) →
+      (∀ f i, (seed f i).card = s (.inl f) i) →
+    ∀ (extra : (∀ i, Equiv.Perm (V i)) → Prop),
+      blockMean (partProductMass (fun _ => uniformPermutationMass))
+        (fun π => eventIndicator (extra π)) ≤ 1/4 →
+    ∃ (π : ∀ i, Equiv.Perm (V i)) (X : (b : F ⊕ C) → BlockParts (V := V) (s b)),
+      ¬extra π ∧ (∀ f i, (X (.inl f) i).val = permutationImage (seed f i) (π i)) ∧
       (∀ b o, β*p b*cO o/8 ≤ ordinaryBlockPreferred (s b) (AO o) (X b)) ∧
       (∀ b q, p b*cQ q/3 ≤ specialBlockPreferred (s b) (wQ q) (X b)) ∧
       (∀ b l, (13/8:ℝ)*fraction b*(A l).edgeCount ≤
@@ -134,13 +142,17 @@ theorem exists_palette_blocks_with_preferred_edges_and_capacity
   let u := 18/(δ*θ)
   let v := (2:ℝ)^21/(δ^3*ζ)
   have hη : 0 < η := by positivity
-  obtain ⟨ε,hε,N,hRiskSum⟩ := exists_joint_block_risk_threshold Ctests γ Dtests Etests u v
+  obtain ⟨ε,hε,N,hRiskSum⟩ := exists_joint_block_risk_threshold_three_quarters Ctests γ Dtests Etests u v
     hCtests (by positivity) hDtests hEtests (by positivity) (by positivity)
   refine ⟨ε,hε,N,?_⟩
-  intro k hk hkN a ha haε group s p fraction hFine hCoarse hTwo hFrac hp hpOne hf hSize
+  intro k hk hkN a ha haε group s p fraction hCoarse hTwo hFrac hp hpOne hf hSize
     hCountO hCountQ hCountL cO AO cQ wQ c A hcO hAO hcQ hwQ hWeights hLarge hA
+    seed hDisj hCover hSeed extra hExtra
   have hkR : (0:ℝ) < k := by exact_mod_cast hk
-  obtain ⟨seed,hDisj,hCover,hSeed,hSeedCoarse⟩ := exists_fine_coarse_seeds (V := V) group s hFine hCoarse
+  have hSeedCoarse (g : C) (i : I) :
+      ((univ.filter (fun f => group f = g)).biUnion (fun f => seed f i)).card = s (.inr g) i := by
+    rw [card_biUnion (fun f _ l _ h => hDisj i h)]
+    simpa only [hSeed] using hCoarse g i
   let S : (F ⊕ C) → ∀ i, Finset (V i) := Sum.elim seed
     (fun g i => (univ.filter (fun f => group f = g)).biUnion (fun f => seed f i))
   have hSeedSize (b : F ⊕ C) (i : I) : (S b i).card = s b i := by
@@ -168,10 +180,10 @@ theorem exists_palette_blocks_with_preferred_edges_and_capacity
   let rQ (_ : B × Q) := u*(a/k)
   let rL (_ : B × L) := v*(a/k)
   let risk : J → ℝ := Sum.elim rO (Sum.elim rQ rL)
-  have hSum : (∑ j, risk j) < 1 := by
+  have hSum : (∑ j, risk j) < 3/4 := by
     have h := hRiskSum k hk hkN a ha haε hCountO hCountQ hCountL rO rQ rL
       (fun _ => le_rfl) (fun _ => le_rfl) (fun _ => le_rfl)
-    change (∑ j : (B × O) ⊕ ((B × Q) ⊕ (B × L)), risk j) < 1
+    change (∑ j : (B × O) ⊕ ((B × Q) ⊕ (B × L)), risk j) < 3/4
     rw [Fintype.sum_sum_type risk, Fintype.sum_sum_type (fun j : (B × Q) ⊕ (B × L) => risk (.inr j))]
     simpa only [risk, Sum.elim_inl, Sum.elim_inr, add_assoc] using h
   have hpPos (b : B) : 0 < p b := hδ.trans_le (hp b)
@@ -223,13 +235,68 @@ theorem exists_palette_blocks_with_preferred_edges_and_capacity
     · exact hTailO j
     · exact hTailQ j
     · exact hTailL j
-  obtain ⟨X, hGood, hDisjoint, hCovers, hUnion⟩ :=
-    exists_tested_fine_and_coarse_blocks seed group hDisj hCover s S
-      (fun _ _ => rfl) (fun _ _ => rfl) hSeedSize block bad risk hTail hSum
-  exact ⟨X, (fun b o => le_of_not_gt (hGood (.inl (b,o)))),
+  obtain ⟨π,X,hExtraGood,hImage,hGood,hDisjoint,hCovers,hUnion⟩ :=
+    exists_tested_fine_and_coarse_blocks_with_extra seed group hDisj hCover s S
+      (fun _ _ => rfl) (fun _ _ => rfl) hSeedSize block bad risk hTail extra (1/4) hExtra
+      (by linarith only [hSum])
+  exact ⟨π,X,hExtraGood,(fun f i => hImage (.inl f) i), (fun b o => le_of_not_gt (hGood (.inl (b,o)))),
     (fun b q => le_of_not_gt (hGood (.inr (.inl (b,q))))),
     (fun b l => le_of_not_gt (hGood (.inr (.inr (b,l))))), hDisjoint, hCovers, hUnion⟩
 
+
+/-- The preferred-edge and capacity sampler without extra tests. -/
+theorem exists_palette_blocks_with_preferred_edges_and_capacity
+    {F C O Q L Z : Type*} [Fintype F] [Fintype C] [Fintype O] [Fintype Q] [Fintype L]
+    {E : L → Type*} [∀ l, Fintype (E l)]
+    (β θ δ ζ Corder Ctests Dtests Etests : ℝ)
+    (hβ : 0 < β) (hθ : 0 < θ) (hδ : 0 < δ) (hζ : 0 < ζ) (hOrder : 0 < Corder)
+    (hCtests : 0 ≤ Ctests) (hDtests : 0 ≤ Dtests) (hEtests : 0 ≤ Etests) :
+    ∃ ε : ℝ, 0 < ε ∧ ∃ N : ℕ,
+    ∀ (k : ℕ), 0 < k → N ≤ k →
+    ∀ (a : ℝ), 0 ≤ a → a ≤ ε*k →
+    ∀ (group : F → C) (s : F ⊕ C → I → ℕ) (p fraction : F ⊕ C → ℝ),
+      (∀ i, (∑ f : F, s (.inl f) i) = Fintype.card (V i)) →
+      (∀ c i, (∑ f ∈ univ.filter (fun f => group f = c), s (.inl f) i) = s (.inr c) i) →
+      (∀ b i, 2 ≤ s b i) →
+      (∀ b i, (s b i:ℝ)/Fintype.card (V i) = p b) →
+      (∀ b, δ ≤ p b) → (∀ b, p b ≤ 1) → (∀ b, 0 < fraction b) →
+      (∑ i, (Fintype.card (V i):ℝ)) ≤ Corder*k →
+      (Fintype.card ((F ⊕ C) × O):ℝ) ≤ Ctests*k →
+      (Fintype.card ((F ⊕ C) × Q):ℝ) ≤ Dtests →
+      (Fintype.card ((F ⊕ C) × L):ℝ) ≤ Etests →
+    ∀ (cO : O → ℝ) (AO : O → ∀ i, Finset (V i))
+      (cQ : Q → ℝ) (wQ : Q → ∀ i, V i → ℝ) (c : Z → ℝ)
+      (A : ∀ l, PaletteBlockCapacityInput (Σ i, V i) Z (E l)),
+      (∀ o, θ*k ≤ cO o) →
+      (∀ o, β*cO o/4 ≤ ∑ i, ((AO o i).card:ℝ)) →
+      (∀ q, θ*k ≤ cQ q) →
+      (∀ q, cQ q/2 ≤ ∑ i, ∑ v, wQ q i v) →
+      (∀ q i v, 0 ≤ wQ q i v ∧ wQ q i v ≤ a) →
+      (∀ l, ζ*k ≤ (A l).edgeCount) →
+      (∀ b l, (A l).Admissible (p b) (fraction b) a c) →
+    ∃ X : (b : F ⊕ C) → BlockParts (V := V) (s b),
+      (∀ b o, β*p b*cO o/8 ≤ ordinaryBlockPreferred (s b) (AO o) (X b)) ∧
+      (∀ b q, p b*cQ q/3 ≤ specialBlockPreferred (s b) (wQ q) (X b)) ∧
+      (∀ b l, (13/8:ℝ)*fraction b*(A l).edgeCount ≤
+        (A l).statistic (p b) (fraction b) c (blockPartsSelected (s b) (X b))) ∧
+      (∀ i, Pairwise (fun f g => Disjoint (X (.inl f) i).val (X (.inl g) i).val)) ∧
+      (∀ i, (univ : Finset F).biUnion (fun f => (X (.inl f) i).val) = univ) ∧
+      ∀ g i, (X (.inr g) i).val =
+        (univ.filter (fun f => group f = g)).biUnion (fun f => (X (.inl f) i).val) := by
+  obtain ⟨ε,hε,N,hSample⟩ :=
+    exists_palette_blocks_with_preferred_edges_capacity_and_tests (V := V)
+      (F := F) (C := C) (O := O) (Q := Q) (L := L) (Z := Z) (E := E)
+      β θ δ ζ Corder Ctests Dtests Etests hβ hθ hδ hζ hOrder hCtests hDtests hEtests
+  refine ⟨ε,hε,N,?_⟩
+  intro k hk hNk a ha haε group s p fraction hFine hCoarse hTwo hFrac hp hpOne hf
+    hSize hCountO hCountQ hCountL cO AO cQ wQ c A hcO hAO hcQ hwQ hWeights hLarge hA
+  obtain ⟨seed,hDisj,hCover,hSeed,_⟩ :=
+    exists_fine_coarse_seeds (V := V) group s hFine hCoarse
+  obtain ⟨_,X,_,_,hGood⟩ := hSample k hk hNk a ha haε group s p fraction
+    hCoarse hTwo hFrac hp hpOne hf hSize hCountO hCountQ hCountL
+    cO AO cQ wQ c A hcO hAO hcQ hwQ hWeights hLarge hA
+    seed hDisj hCover hSeed (fun _ => False) (by simp [blockMean,eventIndicator])
+  exact ⟨X,hGood⟩
 
 /-- Index the fine blocks by seven groups, each with g labels. -/
 abbrev SevenCoarseBlockLabel (g : ℕ) := (Fin 7 × Fin g) ⊕ Fin 7

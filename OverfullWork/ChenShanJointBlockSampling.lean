@@ -119,14 +119,17 @@ theorem blockMean_permuted_parts (S : ∀ i, Finset (V i)) (s : I → ℕ)
 /-- All tests on a family of seeded blocks can be imposed on one
 system of part permutations. Only the marginal law of each block
 enters the sum of failure bounds. -/
-theorem exists_joint_block_permutations {B J : Type*} [Fintype J]
+theorem exists_joint_block_permutations_with_extra {B J : Type*} [Fintype J]
     (S : B → ∀ i, Finset (V i)) (s : B → I → ℕ)
     (hs : ∀ b i, (S b i).card = s b i) (block : J → B)
     (bad : (j : J) → BlockParts (V := V) (s (block j)) → Prop) (risk : J → ℝ)
     (hRisk : ∀ j, blockMean (blockPartsMass (s (block j)))
       (fun t => eventIndicator (bad j t)) ≤ risk j)
-    (hSum : (∑ j, risk j) < 1) :
-    ∃ π : ∀ i, Equiv.Perm (V i), ∀ j,
+    (extra : (∀ i, Equiv.Perm (V i)) → Prop) (extraRisk : ℝ)
+    (hExtra : blockMean (partProductMass (fun _ => uniformPermutationMass))
+      (fun π => eventIndicator (extra π)) ≤ extraRisk)
+    (hSum : (∑ j, risk j)+extraRisk < 1) :
+    ∃ π : ∀ i, Equiv.Perm (V i), ¬extra π ∧ ∀ j,
       ¬ bad j (fun i => permutedPartSample (S (block j) i) (s (block j) i) (hs (block j) i) (π i)) := by
   let p (i : I) : Equiv.Perm (V i) → ℝ := uniformPermutationMass
   have hp (π : ∀ i, Equiv.Perm (V i)) : 0 ≤ partProductMass p π :=
@@ -137,10 +140,37 @@ theorem exists_joint_block_permutations {B J : Type*} [Fintype J]
     rw [← Fintype.prod_sum p]
     simp only [p, uniformPermutationMass, sum_const, card_univ, nsmul_eq_mul,
       mul_inv_cancel₀ (hCard _), prod_const_one]
-  refine exists_finite_outcome_avoiding (partProductMass p) hp hTotal _ risk (fun j => ?_) hSum
-  rw [blockMean_permuted_parts (S (block j)) (s (block j)) (hs (block j))
-    (fun t => eventIndicator (bad j t))]
-  exact hRisk j
+  let failure (j : J ⊕ Unit) (π : ∀ i, Equiv.Perm (V i)) : Prop :=
+    match j with
+    | .inl j => bad j (fun i =>
+        permutedPartSample (S (block j) i) (s (block j) i) (hs (block j) i) (π i))
+    | .inr _ => extra π
+  let bounds : J ⊕ Unit → ℝ := Sum.elim risk (fun _ => extraRisk)
+  have hBounds : (∑ j, bounds j) < 1 := by
+    simpa only [Fintype.sum_sum_type, bounds, Sum.elim_inl, Sum.elim_inr, Fintype.sum_unique] using hSum
+  obtain ⟨π,hπ⟩ := exists_finite_outcome_avoiding (partProductMass p) hp hTotal failure bounds
+    (fun j => by
+      rcases j with j | _
+      · change blockMean (partProductMass p) _ ≤ risk j
+        exact (blockMean_permuted_parts (S (block j)) (s (block j)) (hs (block j))
+          (fun t => eventIndicator (bad j t))).le.trans (hRisk j)
+      · exact hExtra) hBounds
+  exact ⟨π,hπ (.inr ()),fun j => hπ (.inl j)⟩
+
+/-- Impose only the tests on the seeded blocks. -/
+theorem exists_joint_block_permutations {B J : Type*} [Fintype J]
+    (S : B → ∀ i, Finset (V i)) (s : B → I → ℕ)
+    (hs : ∀ b i, (S b i).card = s b i) (block : J → B)
+    (bad : (j : J) → BlockParts (V := V) (s (block j)) → Prop) (risk : J → ℝ)
+    (hRisk : ∀ j, blockMean (blockPartsMass (s (block j)))
+      (fun t => eventIndicator (bad j t)) ≤ risk j)
+    (hSum : (∑ j, risk j) < 1) :
+    ∃ π : ∀ i, Equiv.Perm (V i), ∀ j,
+      ¬ bad j (fun i => permutedPartSample (S (block j) i) (s (block j) i) (hs (block j) i) (π i)) := by
+  obtain ⟨π,_,hπ⟩ := exists_joint_block_permutations_with_extra S s hs block bad risk hRisk
+    (fun _ => False) 0 (by simp [blockMean,eventIndicator]) (by simpa only [add_zero] using hSum)
+  exact ⟨π,hπ⟩
+
 
 omit [Fintype I] in
 /-- Applying a permutation to all the fine blocks also permutes their
@@ -159,6 +189,46 @@ theorem permutationImage_biUnion {F W : Type*} [Fintype W]
 /-- Apply the probability budget to fine blocks and to coarse unions
 on the same partition. The coarse sets are unions in the selected
 outcome, as well as in the seeds. -/
+theorem exists_tested_fine_and_coarse_blocks_with_extra {F C J : Type*} [Fintype F] [Fintype J]
+    (seed : F → ∀ i, Finset (V i)) (group : F → C)
+    (hDisj : ∀ i, Pairwise (fun f g => Disjoint (seed f i) (seed g i)))
+    (hCover : ∀ i, (univ : Finset F).biUnion (fun f => seed f i) = univ)
+    (s : F ⊕ C → I → ℕ)
+    (S : F ⊕ C → ∀ i, Finset (V i))
+    (hFine : ∀ f i, S (.inl f) i = seed f i)
+    (hCoarse : ∀ c i, S (.inr c) i = (univ.filter (fun f => group f = c)).biUnion (fun f => seed f i))
+    (hs : ∀ b i, (S b i).card = s b i)
+    (block : J → F ⊕ C)
+    (bad : (j : J) → BlockParts (V := V) (s (block j)) → Prop) (risk : J → ℝ)
+    (hRisk : ∀ j, blockMean (blockPartsMass (s (block j)))
+      (fun t => eventIndicator (bad j t)) ≤ risk j)
+    (extra : (∀ i, Equiv.Perm (V i)) → Prop) (extraRisk : ℝ)
+    (hExtra : blockMean (partProductMass (fun _ => uniformPermutationMass))
+      (fun π => eventIndicator (extra π)) ≤ extraRisk)
+    (hSum : (∑ j, risk j)+extraRisk < 1) :
+    ∃ (π : ∀ i, Equiv.Perm (V i)) (T : (b : F ⊕ C) → BlockParts (V := V) (s b)),
+      ¬extra π ∧ (∀ b i, (T b i).val = permutationImage (S b i) (π i)) ∧
+      (∀ j, ¬ bad j (T (block j))) ∧
+      (∀ i, Pairwise (fun f g => Disjoint (T (.inl f) i).val (T (.inl g) i).val)) ∧
+      (∀ i, (univ : Finset F).biUnion (fun f => (T (.inl f) i).val) = univ) ∧
+      ∀ c i, (T (.inr c) i).val =
+        (univ.filter (fun f => group f = c)).biUnion (fun f => (T (.inl f) i).val) := by
+  obtain ⟨π,hExtraGood,hπ⟩ :=
+    exists_joint_block_permutations_with_extra S s hs block bad risk hRisk extra extraRisk hExtra hSum
+  refine ⟨π,(fun b i => permutedPartSample (S b i) (s b i) (hs b i) (π i)),
+    hExtraGood,(fun _ _ => rfl),hπ,?_,?_,?_⟩
+  · intro i f g hfg
+    simp only [permutedPartSample, hFine, permutationImage, disjoint_map]
+    exact hDisj i hfg
+  · intro i
+    simp only [permutedPartSample, hFine]
+    rw [← permutationImage_biUnion univ (fun f => seed f i) (π i), hCover]
+    exact map_univ_equiv (π i)
+  · intro c i
+    simp only [permutedPartSample, hFine, hCoarse, permutationImage_biUnion]
+
+
+/-- Impose only the tests on the fine and coarse block marginals. -/
 theorem exists_tested_fine_and_coarse_blocks {F C J : Type*} [Fintype F] [Fintype J]
     (seed : F → ∀ i, Finset (V i)) (group : F → C)
     (hDisj : ∀ i, Pairwise (fun f g => Disjoint (seed f i) (seed g i)))
@@ -179,22 +249,15 @@ theorem exists_tested_fine_and_coarse_blocks {F C J : Type*} [Fintype F] [Fintyp
       (∀ i, (univ : Finset F).biUnion (fun f => (T (.inl f) i).val) = univ) ∧
       ∀ c i, (T (.inr c) i).val =
         (univ.filter (fun f => group f = c)).biUnion (fun f => (T (.inl f) i).val) := by
-  obtain ⟨π,hπ⟩ := exists_joint_block_permutations S s hs block bad risk hRisk hSum
-  refine ⟨fun b i => permutedPartSample (S b i) (s b i) (hs b i) (π i),hπ,?_,?_,?_⟩
-  · intro i f g hfg
-    simp only [permutedPartSample, hFine, permutationImage, disjoint_map]
-    exact hDisj i hfg
-  · intro i
-    simp only [permutedPartSample, hFine]
-    rw [← permutationImage_biUnion univ (fun f => seed f i) (π i), hCover]
-    exact map_univ_equiv (π i)
-  · intro c i
-    simp only [permutedPartSample, hFine, hCoarse, permutationImage_biUnion]
+  obtain ⟨_,T,_,_,hT⟩ := exists_tested_fine_and_coarse_blocks_with_extra seed group hDisj hCover
+    s S hFine hCoarse hs block bad risk hRisk (fun _ => False) 0
+    (by simp [blockMean,eventIndicator]) (by simpa only [add_zero] using hSum)
+  exact ⟨T,hT⟩
 
 
 /-- A linear family of exponentially small failures and two bounded
 families of failures of order a/k fit in the joint budget. -/
-theorem exists_joint_block_risk_threshold (C γ D E u v : ℝ)
+theorem exists_joint_block_risk_threshold_three_quarters (C γ D E u v : ℝ)
     (hC : 0 ≤ C) (hγ : 0 < γ) (hD : 0 ≤ D) (hE : 0 ≤ E)
     (hu : 0 ≤ u) (hv : 0 ≤ v) :
     ∃ ε : ℝ, 0 < ε ∧ ∃ N : ℕ, ∀ k : ℕ, 0 < k → N ≤ k →
@@ -206,7 +269,7 @@ theorem exists_joint_block_risk_threshold (C γ D E u v : ℝ)
           (∀ j, rO j ≤ Real.exp (-γ*k)) →
           (∀ j, rQ j ≤ u*(a/k)) →
           (∀ j, rL j ≤ v*(a/k)) →
-          (∑ j, rO j) + (∑ j, rQ j) + (∑ j, rL j) < 1 := by
+          (∑ j, rO j) + (∑ j, rQ j) + (∑ j, rL j) < 3/4 := by
   let M := D*u+E*v
   let ε := 1/(4*(1+M))
   have hM : 0 ≤ M := by dsimp only [M]; positivity
@@ -244,6 +307,27 @@ theorem exists_joint_block_risk_threshold (C γ D E u v : ℝ)
     rw [← add_mul] at h
     exact h.trans ((mul_le_mul_of_nonneg_left hRatio hM).trans hME)
   linarith only [hOrd,hRest]
+
+
+/-- The block tests alone have total failure bound below one. -/
+theorem exists_joint_block_risk_threshold (C γ D E u v : ℝ)
+    (hC : 0 ≤ C) (hγ : 0 < γ) (hD : 0 ≤ D) (hE : 0 ≤ E)
+    (hu : 0 ≤ u) (hv : 0 ≤ v) :
+    ∃ ε : ℝ, 0 < ε ∧ ∃ N : ℕ, ∀ k : ℕ, 0 < k → N ≤ k →
+      ∀ a : ℝ, 0 ≤ a → a ≤ ε*k →
+      ∀ {O Q L : Type*} [Fintype O] [Fintype Q] [Fintype L],
+        (Fintype.card O:ℝ) ≤ C*k → (Fintype.card Q:ℝ) ≤ D →
+        (Fintype.card L:ℝ) ≤ E →
+        ∀ (rO : O → ℝ) (rQ : Q → ℝ) (rL : L → ℝ),
+          (∀ j, rO j ≤ Real.exp (-γ*k)) →
+          (∀ j, rQ j ≤ u*(a/k)) →
+          (∀ j, rL j ≤ v*(a/k)) →
+          (∑ j, rO j) + (∑ j, rQ j) + (∑ j, rL j) < 1 := by
+  obtain ⟨ε,hε,N,hRisk⟩ :=
+    exists_joint_block_risk_threshold_three_quarters C γ D E u v hC hγ hD hE hu hv
+  refine ⟨ε,hε,N,?_⟩
+  intro k hk hN a ha hε' O Q L _ _ _ hO hQ hL rO rQ rL hRO hRQ hRL
+  exact (hRisk k hk hN a ha hε' hO hQ hL rO rQ rL hRO hRQ hRL).trans (by norm_num)
 
 
 /-- Linear lower bounds on preferred degree and a linear upper bound
