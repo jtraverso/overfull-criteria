@@ -83,33 +83,18 @@ theorem walkPairs_semidegrees {K J : Type*} [Fintype K]
 
 namespace ExpandedCycleVisit
 
-/-- Clean the Hamilton, opening and closing pairs and the pairs of
-the actual refined walk, using one common divisible cluster size.
-The density center remains the one before cleaning. -/
-theorem exists_cleaned_expanded_walk_pairs {V I J : Type*} [Fintype V] [Fintype I]
+/-- Required pairs and actual walk pairs form one cleaning graph.
+Its incident-test bound is independent of the number of base clusters. -/
+theorem expanded_walk_cleaning_graph {I J : Type*} [Fintype I]
     {f L : ℕ} {R : Digraph (Copy (Fin f) I)} {g : Equiv.Perm (Copy (Fin f) I)}
     {src dst : J → Copy (Fin f) I} {part : J → Bool}
     (w : RefinedBiUniversalWalk R g L src dst part)
     (s : Equiv.Perm I) (start : I)
-    (hRequired : ∀ a b, required s (finRotate f) start a b → R.Adj a b)
-    (G : Digraph V) (host : V → Option (Copy (Fin f) I))
-    (n b : ℕ) (ε η d : ℝ)
-    (hSize : ∀ i, (cluster host i).card = n)
-    (hb : 0 < b) (hε : 0 < ε) (hεOne : ε ≤ 1) (hη : 0 ≤ η) (hηOne : η ≤ 1)
-    (hMargin : 2*(2*ε*n+((2*(2+3*f+2*L):ℕ):ℝ)*(2*ε*n)+b+1) ≤ η*n)
-    (hReg : ∀ i j, R.Adj i j → IsUniform G ε (cluster host i) (cluster host j) ∧
-      d+ε ≤ density G (cluster host i) (cluster host j)) :
-    ∃ (clean : V → Option (Copy (Fin f) I)) (a : ℕ),
-      (∀ i, cluster clean i ⊆ cluster host i ∧ (cluster clean i).card = a) ∧
-      b ∣ a ∧ a ≤ n ∧
-      ((n-a:ℕ):ℝ) ≤ ((2*(2+3*f+2*L):ℕ):ℝ)*(2*ε*n)+b+1 ∧
-      (∀ i j, R.Adj i j → IsUniform G η (cluster clean i) (cluster clean j) ∧
-        d ≤ density G (cluster clean i) (cluster clean j)) ∧
-      ∀ i j, (required s (finRotate f) start i j ∨ (walkPairs w).Adj i j) →
-        IsSuperregularPair G η (density G (cluster host i) (cluster host j))
-          (cluster clean i) (cluster clean j) := by
-  let H : Digraph (Copy (Fin f) I) := ⟨fun i j =>
-    required s (finRotate f) start i j ∨ (walkPairs w).Adj i j⟩
+    (hRequired : ∀ a b, required s (finRotate f) start a b → R.Adj a b) :
+    let H : Digraph (Copy (Fin f) I) := ⟨fun i j =>
+      required s (finRotate f) start i j ∨ (walkPairs w).Adj i j⟩
+    H ≤ R ∧ ∀ i, inDegree H i+outDegree H i ≤ 2*(2+3*f+2*L) := by
+  intro H
   have hHR : H ≤ R := by
     intro i j hij
     exact hij.elim (hRequired i j) (fun hw => walkPairs_le_reduced w hw)
@@ -143,6 +128,36 @@ theorem exists_cleaned_expanded_walk_pairs {V I J : Type*} [Fintype V] [Fintype 
       all_goals simp
     obtain ⟨hWIn,hWOut⟩ := walkPairs_semidegrees w i
     omega
+  exact ⟨hHR,hDegree⟩
+
+/-- Clean the Hamilton, opening and closing pairs and the pairs of
+the actual refined walk, using one common divisible cluster size.
+The density center remains the one before cleaning. -/
+theorem exists_cleaned_expanded_walk_pairs {V I J : Type*} [Fintype V] [Fintype I]
+    {f L : ℕ} {R : Digraph (Copy (Fin f) I)} {g : Equiv.Perm (Copy (Fin f) I)}
+    {src dst : J → Copy (Fin f) I} {part : J → Bool}
+    (w : RefinedBiUniversalWalk R g L src dst part)
+    (s : Equiv.Perm I) (start : I)
+    (hRequired : ∀ a b, required s (finRotate f) start a b → R.Adj a b)
+    (G : Digraph V) (host : V → Option (Copy (Fin f) I))
+    (n b : ℕ) (ε η d : ℝ)
+    (hSize : ∀ i, (cluster host i).card = n)
+    (hb : 0 < b) (hε : 0 < ε) (hεOne : ε ≤ 1) (hη : 0 ≤ η) (hηOne : η ≤ 1)
+    (hMargin : 2*(2*ε*n+((2*(2+3*f+2*L):ℕ):ℝ)*(2*ε*n)+b+1) ≤ η*n)
+    (hReg : ∀ i j, R.Adj i j → IsUniform G ε (cluster host i) (cluster host j) ∧
+      d+ε ≤ density G (cluster host i) (cluster host j)) :
+    ∃ (clean : V → Option (Copy (Fin f) I)) (a : ℕ),
+      (∀ i, cluster clean i ⊆ cluster host i ∧ (cluster clean i).card = a) ∧
+      b ∣ a ∧ a ≤ n ∧
+      ((n-a:ℕ):ℝ) ≤ ((2*(2+3*f+2*L):ℕ):ℝ)*(2*ε*n)+b+1 ∧
+      (∀ i j, R.Adj i j → IsUniform G η (cluster clean i) (cluster clean j) ∧
+        d ≤ density G (cluster clean i) (cluster clean j)) ∧
+      ∀ i j, (required s (finRotate f) start i j ∨ (walkPairs w).Adj i j) →
+        IsSuperregularPair G η (density G (cluster host i) (cluster host j))
+          (cluster clean i) (cluster clean j) := by
+  let H : Digraph (Copy (Fin f) I) := ⟨fun i j =>
+    required s (finRotate f) start i j ∨ (walkPairs w).Adj i j⟩
+  obtain ⟨hHR,hDegree⟩ := expanded_walk_cleaning_graph w s start hRequired
   exact exists_cleaned_walk_partition_with_centers G host R H n b (2*(2+3*f+2*L)) ε η d
     hHR hSize hb hε hεOne hη hηOne hDegree hMargin hReg
 
