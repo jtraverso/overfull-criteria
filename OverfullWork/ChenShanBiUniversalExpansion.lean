@@ -48,7 +48,7 @@ private theorem indegree_map (R : Digraph I) (s : Equiv.Perm I)
   rw [filter_map,card_map]
   rfl
 
-private theorem outdegree_map (R : Digraph I) (s : Equiv.Perm I)
+theorem shiftedSide_outDegree (R : Digraph I) (s : Equiv.Perm I)
     (p : I → Bool) (b : Bool) (u : Side p b)
     (hBip : ∀ x y, R.Adj x y → p y = !p x)
     (hp : ∀ x, p (s x) = !p x) :
@@ -69,7 +69,7 @@ private theorem outdegree_map (R : Digraph I) (s : Equiv.Perm I)
       exact ⟨⟨v,hvb⟩,hv,rfl⟩
   rw [←hEq,card_map]
 
-private theorem indegree_univ_map (R : Digraph I) (s : Equiv.Perm I)
+theorem shiftedSide_inDegree (R : Digraph I) (s : Equiv.Perm I)
     (p : I → Bool) (b : Bool) (u : Side p b)
     (hBip : ∀ x y, R.Adj x y → p y = !p x)
     (hp : ∀ x, p (s x) = !p x) :
@@ -148,10 +148,10 @@ theorem exists_bi_chord_routes_of_bipartite_expansion
     r g t cap budget k hg hBudget (shiftedSide_robust R s p r t hr hBip hp hRobust) ?_ ?_
     hLength hMass
   · intro b v
-    rw [outdegree_map R s p b v hBip hp]
+    rw [shiftedSide_outDegree R s p b v hBip hp]
     exact hOut _
   · intro b v
-    rw [indegree_univ_map R s p b v hBip hp]
+    rw [shiftedSide_inDegree R s p b v hBip hp]
     exact hIn _
 
 /-- Integer budgets at the parameter threshold of Granet's Lemma 7.2
