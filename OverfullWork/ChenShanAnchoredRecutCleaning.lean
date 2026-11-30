@@ -11,6 +11,35 @@ open scoped Classical
 
 universe u v
 
+/-- A marked walk and its cleaning on specified labelled cells. -/
+abbrev AnchoredRecutWithLabels
+    {V X I Label Block : Type*} [Fintype V] [Fintype I] [Fintype Label] [Fintype Block]
+    {f L : ℕ} (R₀ : Digraph I) (p : I → Bool) (base : Fin (Fintype.card I) ≃ I) (start : I)
+    (G : Digraph V) (shore : Bool → Finset V) (retained : I → Finset V) (profiles : X → Finset V)
+    (O : I → Fin (Fintype.card (Label × Fin f × Block)) ×
+      (ExpandedCycleVisit × Fin (2*(L+1))) → Finset V)
+    (El labels : Bool → Fin (Fintype.card (Label × Fin f × Block)) → Finset V)
+    (m e h : ℕ) (κ tol profileError : ℝ) : Prop :=
+    let visits := 2*(L+1)
+    let proj (x : Copy (Fin f) I) := x.2.1
+    let R := fibrePullback R₀ proj proj
+    let s := base.permCongr (finRotate (Fintype.card I))
+    ∃ (g : Equiv.Perm (Copy (Fin f) I))
+      (tail : Copy (Fin f) I → List (Copy (Fin f) I))
+      (w : RefinedBiUniversalWalk R g (L+1) (chordSource g tail) (chordTarget tail)
+        (fun j => p (proj j.1))),
+      (∀ x, R₀.Adj x (s x)) ∧
+      (∀ x, p (s x) = !p x) ∧
+      (∀ x y, R.Adj x y → p (proj y) = !p (proj x)) ∧
+      (∀ x, ¬R.Adj x x) ∧
+      (∀ x y, g.SameCycle x y) ∧
+      (∀ x, g x = next s (finRotate f) start x) ∧
+      (∀ x y, required s (finRotate f) start x y → R.Adj x y) ∧
+      (∀ j, DirectedListRoutes.Route (reindexSources R g.symm) j (g (g j)) (tail j) ∧
+        (j :: tail j).Nodup ∧ 4*(tail j).length*(tail j).length ≤ visits) ∧
+      CleanedRecutWalkWithLabels w s start G p shore retained profiles m e h κ tol profileError
+        (recutWalkCell O) labels El
+
 /-- Construct the marked walk at the specified boundary and clean the
 supplied recut cells on this walk. The original cells and shore labels
 in the conclusion are exactly the ones in the labelling certificate. -/
@@ -41,31 +70,18 @@ theorem exists_cleaned_walk_at_labelled_hamiltonian_boundary
         dbase ≤ density G (retained i) (retained j)) →
       RecutLabelledCore profiles shore E retained p q m e h profileError O El labels →
       Nclean ≤ Fintype.card (Label × (Fin visits × Block))*m →
-      let proj (x : Copy (Fin f) I) := x.2.1
-      let R := fibrePullback R₀ proj proj
-      let s := base.permCongr (finRotate (Fintype.card I))
-      ∃ (g : Equiv.Perm (Copy (Fin f) I))
-        (tail : Copy (Fin f) I → List (Copy (Fin f) I))
-        (w : RefinedBiUniversalWalk R g (L+1) (chordSource g tail) (chordTarget tail)
-          (fun j => p (proj j.1))),
-        (∀ x, R₀.Adj x (s x)) ∧
-        (∀ x, p (s x) = !p x) ∧
-        (∀ x y, R.Adj x y → p (proj y) = !p (proj x)) ∧
-        (∀ x, ¬R.Adj x x) ∧
-        (∀ x y, g.SameCycle x y) ∧
-        (∀ x, g x = next s (finRotate f) start x) ∧
-        (∀ x y, required s (finRotate f) start x y → R.Adj x y) ∧
-        (∀ j, DirectedListRoutes.Route (reindexSources R g.symm) j (g (g j)) (tail j) ∧
-          (j :: tail j).Nodup ∧ 4*(tail j).length*(tail j).length ≤ visits) ∧
-        CleanedRecutWalkWithLabels w s start G p shore retained profiles m e h κ tol profileError
-          (recutWalkCell O) labels El := by
+      AnchoredRecutWithLabels (L := L) (Label := Label) (Block := Block) R₀ p base start
+        G shore retained profiles O El labels m e h κ tol profileError := by
   intro q visits
   obtain ⟨ε,hε,hMax,Nclean,hClean⟩ := exists_cleaned_walk_from_labelled_recut.{u,v}
     f (L+1) b Label Block hf (by omega) κ tol εMax profileError hb hκ hκOne htol hεMax
   refine ⟨ε,hε,hMax,Nclean,?_⟩
   intro V X I _ _ _ R₀ p base start G shore E retained profiles O El labels m e h r t εbase dbase d
     hSides hCross hSym hCycle hr hrt hWidth hSmall hScale hExp hOut hIn
-    hRegScale hRegDouble hDensity hReg hLabels hN proj R s
+    hRegScale hRegDouble hDensity hReg hLabels hN
+  let proj (x : Copy (Fin f) I) := x.2.1
+  let R := fibrePullback R₀ proj proj
+  let s := base.permCongr (finRotate (Fintype.card I))
   obtain ⟨g,tail,hs,hOrbit,hg,hReq,hRoute,⟨w⟩⟩ := exists_marked_walk_at_hamiltonian_boundary
     R₀ p base start f h r t L hf hSides hCross hSym hCycle hr hrt hWidth hSmall hScale hExp hOut hIn
   have hSize (i : I) : (retained i).card = q*(3*visits)*m := by
