@@ -19,20 +19,50 @@ noncomputable def recutLabelIndex (L T : Type*) [Fintype L] [Fintype T] (f : ℕ
     L × Fin f × T ≃ Fin (Fintype.card (L × Fin f × T)) :=
   Fintype.equivFin _
 
+/-- The physical data returned by the recut sampling and walk cleaning. -/
+abbrev CleanedRecutWalk
+    {V X I L T : Type*} [Fintype V] [Fintype L] [Fintype T]
+    {f walkHalf : ℕ} {R : Digraph (Copy (Fin f) I)} {g : Equiv.Perm (Copy (Fin f) I)}
+    {D : Type*} {src dst : D → Copy (Fin f) I} {part : D → Bool}
+    (w : RefinedBiUniversalWalk R g walkHalf src dst part)
+    (s : Equiv.Perm I) (start : I) (G : Digraph V) (p : I → Bool)
+    (shore : Bool → Finset V) (base : I → Finset V) (profiles : X → Finset V)
+    (m e h : ℕ) (κ tol profileError : ℝ) : Prop :=
+    let q := Fintype.card (L × Fin f × T)
+    let slots := q*(3*(2*walkHalf))
+      ∃ (A C : Copy (Fin f) I → L × (Fin (2*walkHalf) × T) → Finset V)
+        (labels Elabel : Bool → Fin q → Finset V) (lost : ℕ),
+        (∀ a z, (A a z).card = m ∧ A a z ⊆ base a.2.1 ∧
+          UniformProfileCell profiles (base a.2.1) (A a z) slots profileError) ∧
+        Pairwise (fun x y : Copy (Fin f) I × (L × (Fin (2*walkHalf) × T)) =>
+          Disjoint (A x.1 x.2) (A y.1 y.2)) ∧
+        (∀ a l j t, A a (l,j,t) ⊆ labels (p a.2.1) (recutLabelIndex L T f (l,a.1,t))) ∧
+        (∀ side, univ.biUnion (labels side) = shore side) ∧
+        Pairwise (fun x y : Bool × Fin q => Disjoint (labels x.1 x.2) (labels y.1 y.2)) ∧
+        (∀ side l, Elabel side l ⊆ labels side l ∧ (Elabel side l).card = e/q) ∧
+        (∀ side l, (labels side l).card = h*(3*(2*walkHalf))*m+e/q) ∧
+        lost ≤ m ∧ 0 < m-lost ∧ (lost:ℝ) ≤ tol*m ∧
+        (∀ a z, C a z ⊆ A a z ∧ (C a z).card = m-lost ∧ (A a z \ C a z).card = lost) ∧
+        Pairwise (fun x y : Copy (Fin f) I × (L × (Fin (2*walkHalf) × T)) =>
+          Disjoint (C x.1 x.2) (C y.1 y.2)) ∧
+        ∀ a b', (required s (finRotate f) start a b' ∨ (walkPairs w).Adj a b') →
+          IsSuperregularPair G κ (density G (univ.biUnion (A a)) (univ.biUnion (A b')))
+            (univ.biUnion (C a)) (univ.biUnion (C b'))
+
 /-- Derive the old cells and the cleaned cells on the same recut shores.
 The coarse regularity assumptions refer only to the base pairs. The
 coarse cells for the marked walk are the unions of the actual sample. -/
 theorem exists_cleaned_walk_from_recut_shores
     (f walkHalf b : ℕ) (L T : Type*) [Fintype L] [Fintype T] [Nonempty L] [Nonempty T]
     (hf : 0 < f) (hw : 0 < walkHalf)
-    (κ tol εMax profileError profileScale : ℝ)
+    (κ tol εMax profileError : ℝ)
     (hb : 0 < b) (hκ : 0 < κ) (hκOne : κ ≤ 1)
-    (htol : 0 < tol) (hεMax : 0 < εMax) (hProfile : 0 < profileError)
-    (hProfileScale : 0 < profileScale) :
+    (htol : 0 < tol) (hεMax : 0 < εMax) (hProfile : 0 < profileError) :
     let q := Fintype.card (L × Fin f × T)
     let slots := q*(3*(2*walkHalf))
     ∃ ε : ℝ, 0 < ε ∧ ε ≤ εMax ∧
-    ∃ Nclean Nsample : ℕ,
+    ∃ Nclean : ℕ, ∀ profileScale : ℝ, 0 < profileScale →
+    ∃ Nsample : ℕ,
     ∀ {V : Type u} {X : Type v} {I D : Type*} [Fintype V] [Fintype X] [Fintype I]
       {R : Digraph (Copy (Fin f) I)} {g : Equiv.Perm (Copy (Fin f) I)}
       {src dst : D → Copy (Fin f) I} {part : D → Bool}
@@ -56,24 +86,7 @@ theorem exists_cleaned_walk_from_recut_shores
       (∀ i, Nsample ≤ (base i).card) →
       (∀ i, (Fintype.card X:ℝ) ≤ profileScale*(base i).card) →
       Nclean ≤ Fintype.card (L × (Fin (2*walkHalf) × T))*m →
-      ∃ (A C : Copy (Fin f) I → L × (Fin (2*walkHalf) × T) → Finset V)
-        (labels Elabel : Bool → Fin q → Finset V) (lost : ℕ),
-        (∀ a z, (A a z).card = m ∧ A a z ⊆ base a.2.1 ∧
-          UniformProfileCell profiles (base a.2.1) (A a z) slots profileError) ∧
-        Pairwise (fun x y : Copy (Fin f) I × (L × (Fin (2*walkHalf) × T)) =>
-          Disjoint (A x.1 x.2) (A y.1 y.2)) ∧
-        (∀ a l j t, A a (l,j,t) ⊆ labels (p a.2.1) (recutLabelIndex L T f (l,a.1,t))) ∧
-        (∀ side, univ.biUnion (labels side) = shore side) ∧
-        Pairwise (fun x y : Bool × Fin q => Disjoint (labels x.1 x.2) (labels y.1 y.2)) ∧
-        (∀ side l, Elabel side l ⊆ labels side l ∧ (Elabel side l).card = e/q) ∧
-        (∀ side l, (labels side l).card = h*(3*(2*walkHalf))*m+e/q) ∧
-        lost ≤ m ∧ 0 < m-lost ∧ (lost:ℝ) ≤ tol*m ∧
-        (∀ a z, C a z ⊆ A a z ∧ (C a z).card = m-lost ∧ (A a z \ C a z).card = lost) ∧
-        Pairwise (fun x y : Copy (Fin f) I × (L × (Fin (2*walkHalf) × T)) =>
-          Disjoint (C x.1 x.2) (C y.1 y.2)) ∧
-        ∀ a b', (required s (finRotate f) start a b' ∨ (walkPairs w).Adj a b') →
-          IsSuperregularPair G κ (density G (univ.biUnion (A a)) (univ.biUnion (A b')))
-            (univ.biUnion (C a)) (univ.biUnion (C b')) := by
+      CleanedRecutWalk (L := L) (T := T) w s start G p shore base profiles m e h κ tol profileError := by
   intro q slots
   let _ : Nonempty (Fin f) := ⟨⟨0,hf⟩⟩
   let _ : Nonempty (Fin (2*walkHalf)) := ⟨⟨0,by omega⟩⟩
@@ -87,9 +100,11 @@ theorem exists_cleaned_walk_from_recut_shores
   obtain ⟨ε,hε,hεMax',Nclean,hClean⟩ :=
     exists_cleaned_labelled_expanded_walk f walkHalf b Q κ tol (min εMax 1)
       hb hκ hκOne htol (lt_min hεMax (by norm_num))
+  refine ⟨ε,hε,hεMax'.trans (min_le_left _ _),Nclean,?_⟩
+  intro profileScale hProfileScale
   obtain ⟨Nsample,hSample⟩ := exists_recut_labelled_core.{u,v}
     profileScale profileError hProfileScale hProfile q hq J
-  refine ⟨ε,hε,hεMax'.trans (min_le_left _ _),Nclean,Nsample,?_⟩
+  refine ⟨Nsample,?_⟩
   intro V X I D _ _ _ R g src dst part w s start G R₀ p shore E base profiles m e h
     εbase dbase d hGraph hReq hScale hDouble hDensity hReg hShore hDis hParts hDiv hSize hSampleN hCount hCleanN
   obtain ⟨O,El,labels,hCoverO,hO,hDisO,hE,hLabel,hCover,hDisL,hCardL⟩ :=
