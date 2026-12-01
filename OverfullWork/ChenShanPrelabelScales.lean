@@ -112,7 +112,7 @@ theorem routed_transfer_bounds_of_recut
   obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,hBatches⟩ := scales
   refine ⟨u,hTarget,hQuota,?_⟩
   intro startCap
-  exact hBatches before m u h r startCap (3*h) (e/q) εexc εclean
+  exact hBatches before m u h (h/r+3) startCap (3*h) (e/q) εexc εclean
     hN hOld hh hTolExc hTolClean hLoss (by omega) hMass' hException hPath (by
       dsimp only [startCap]
       rw [hQuota])

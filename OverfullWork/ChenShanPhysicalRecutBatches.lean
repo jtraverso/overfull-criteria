@@ -164,6 +164,7 @@ theorem FixedDensityRecut.physical_routed_batches
           let label := labels bit (recutLabelIndex Labels T f (l,w,t))
           let old := cleanBatchCells (p := R.side) (bit := bit) C l w t
           let pool := label \ univ.biUnion old
+          pool.card = 3*R.h*(visits*growth) ∧
           let cap := ⌈4*(pool.card:ℝ)/((α/2-θ)*R.h)⌉₊ + 1
           ∃ B : Side R.side bit × Fin 3 → Finset V, ∃ added : Side R.side bit → ℕ,
             Pairwise (fun j j' => Disjoint (B j) (B j')) ∧
@@ -177,10 +178,19 @@ theorem FixedDensityRecut.physical_routed_batches
                 μ*(C b z).card ≤ profileCount (C b z) (outProfile D x) := by
   intro q visits s labels C hPools hPlacements hSep hSize
   obtain ⟨growth,hTarget,hBatches⟩ := R.route_tested_placements hν hr θ μ lost labels C hPools hPlacements
-  obtain ⟨_,_,hCover⟩ := hPools
+  obtain ⟨growth₀,hTarget₀,hCover⟩ := hPools
+  have hGrowth : growth₀ = growth := by
+    have h := Nat.eq_of_mul_eq_mul_left (by dsimp [visits]; omega : 0 < visits)
+      (hTarget₀.symm.trans hTarget)
+    omega
   refine ⟨growth,hTarget,?_⟩
-  intro bit l w t avoid label old pool cap
+  intro bit l w t avoid label old pool
   obtain ⟨hDis,hCard,hOld⟩ := cleanBatchCells_spec R.side bit C l w t (R.cell-lost) hSep hSize
+  refine ⟨?_,?_⟩
+  · dsimp only [pool]
+    rw [hOld,←hGrowth]
+    exact (hCover bit l w t).2.2.2
+  intro cap
   have hOldSub : univ.biUnion old ⊆ label := by
     rw [hOld]
     exact (hCover bit l w t).1

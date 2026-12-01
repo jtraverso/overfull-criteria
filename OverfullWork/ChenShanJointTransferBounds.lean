@@ -125,17 +125,17 @@ theorem marked_capacity_and_rounded_margin_of_edit_budget
 /-- The actual rounded departure bound can satisfy any prescribed
 positive joint tolerance. The cluster order absorbs the additive
 cost of rounding and the insertion cap. -/
-theorem rounded_transfers_pay_joint_errors
-    (n m u visits h K r path startCap : ℕ) (β ε η γ : ℝ)
+theorem rounded_transfers_pay_joint_errors_of_steps
+    (n m u visits h K steps path startCap : ℕ) (β ε η γ : ℝ)
     (hv : 4 ≤ visits) (hm : 0 < m) (hh : 0 < h) (hβ : 0 < β)
     (hγ : 0 ≤ γ)
     (hClean : (n:ℝ)/2 ≤ (visits:ℝ)*m)
     (hDef : (visits:ℝ)*u ≤ ε*n+visits+1)
-    (hPath : h/r+3 ≤ path)
+    (hPath : steps ≤ path)
     (hStart : startCap ≤ ⌈4*((3*h*(visits*u) : ℕ):ℝ)/(β*h)⌉₊+1)
     (hError : 4*(3*(K:ℝ)*path+12/β+3)*visits*ε ≤ min η (γ/2))
     (hRound : 4*(visits:ℝ)*((3*(K:ℝ)*path+12/β+3)*(visits+1)+3) ≤ min η (γ/2)*n) :
-    let c := 3*K*(h/r+3)*(visits*u)+1+startCap+2*(visits*u)
+    let c := 3*K*(steps)*(visits*u)+1+startCap+2*(visits*u)
     4*(c:ℝ)/(visits*m) ≤ η ∧
       ((visits+2:ℕ):ℝ)*u+2*c ≤ γ*((m:ℝ)+u) := by
   intro c
@@ -151,7 +151,7 @@ theorem rounded_transfers_pay_joint_errors
     nlinarith only [hStrict,hNeg,hRound]
   have hC : (visits:ℝ)*u+c ≤ A*(visits*u)+3 := by
     have hStartR := initial_insertion_cap_after_deficit h (visits*u) startCap β hh hβ hStart
-    have hPathR : ((h/r+3:ℕ):ℝ) ≤ path := by exact_mod_cast hPath
+    have hPathR : ((steps:ℕ):ℝ) ≤ path := by exact_mod_cast hPath
     have hQ := mul_le_mul_of_nonneg_right hPathR
       (show 0 ≤ 3*(K:ℝ)*(visits*u) by positivity)
     dsimp [c,A]
@@ -167,6 +167,22 @@ theorem rounded_transfers_pay_joint_errors
     apply (mul_le_mul_iff_of_pos_right (show 0 < 4*(visits:ℝ) by positivity)).mp
     nlinarith only [h₁,h₂,h₃,h₄,hRound]
   exact joint_transfer_fractions m u c visits η γ hv hm hγ hTight
+
+theorem rounded_transfers_pay_joint_errors
+    (n m u visits h K r path startCap : ℕ) (β ε η γ : ℝ)
+    (hv : 4 ≤ visits) (hm : 0 < m) (hh : 0 < h) (hβ : 0 < β)
+    (hγ : 0 ≤ γ)
+    (hClean : (n:ℝ)/2 ≤ (visits:ℝ)*m)
+    (hDef : (visits:ℝ)*u ≤ ε*n+visits+1)
+    (hPath : h/r+3 ≤ path)
+    (hStart : startCap ≤ ⌈4*((3*h*(visits*u) : ℕ):ℝ)/(β*h)⌉₊+1)
+    (hError : 4*(3*(K:ℝ)*path+12/β+3)*visits*ε ≤ min η (γ/2))
+    (hRound : 4*(visits:ℝ)*((3*(K:ℝ)*path+12/β+3)*(visits+1)+3) ≤ min η (γ/2)*n) :
+    let c := 3*K*(h/r+3)*(visits*u)+1+startCap+2*(visits*u)
+    4*(c:ℝ)/(visits*m) ≤ η ∧
+      ((visits+2:ℕ):ℝ)*u+2*c ≤ γ*((m:ℝ)+u) :=
+  rounded_transfers_pay_joint_errors_of_steps n m u visits h K (h/r+3) path startCap β ε η γ
+    hv hm hh hβ hγ hClean hDef hPath hStart hError hRound
 
 /-- Fix the allowable error and minimum cluster size before the
 labelled transfer batches are chosen. -/

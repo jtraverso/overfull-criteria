@@ -27,13 +27,13 @@ def RoutedTransferScales
       2*η ≤ ε ∧ η ≤ ε*σ ∧ η+ε ≤ μ ∧
       (labels:ℝ)*(2+3*intervals)*cells*ε ≤ 1/2 ∧
       0 < γ ∧ γ ≤ γMax ∧ γ ≤ 1 ∧ γ ≤ μ/8 ∧ 0 < tol ∧ (cleaningFactor:ℝ)*η ≤ tol ∧
-      ∀ (n m u h r startCap k extra : ℕ) (εexc εclean : ℝ),
+      ∀ (n m u h steps startCap k extra : ℕ) (εexc εclean : ℝ),
         N ≤ n → visits*m ≤ n → 0 < h → εexc ≤ tol → εclean ≤ tol →
         (((n-visits*m:ℕ):ℝ) ≤ εclean*n+visits+1) →
         0 < k → k*(visits*(m+u)) = k*n+extra → (extra:ℝ) ≤ εexc*k*n →
-        h/r+3 ≤ path →
+        steps ≤ path →
         startCap ≤ ⌈4*((3*h*(visits*u) : ℕ):ℝ)/(β*h)⌉₊+1 →
-        RoutedTransferBounds K visits (h/r+3) m u startCap μ γ weightError
+        RoutedTransferBounds K visits (steps) m u startCap μ γ weightError
 
 /-- Choose a common regularity tolerance, destination-test error and
 transfer budget before the cluster sizes and the routes are known.
@@ -78,7 +78,7 @@ theorem exists_common_routed_transfer_scales {W L Q : Type*}
   refine ⟨hη,(min_le_left _ _).trans (min_le_right _ _),hε,hεσ,hεOne,
     by linarith only [hShrink,hErr],hShrink.trans hSlice,by linarith only [hShrink,hMargin],
     hBudget',hγ,min_le_left _ _,hγOne,hγSmall,htol,hCleaning,?_⟩
-  intro n m u h r startCap k extra εexc εclean hn hOld hh he hc hLoss
+  intro n m u h steps startCap k extra εexc εclean hn hOld hh he hc hLoss
     hk hTotal hExtra hPath hStart
   unfold RoutedTransferBounds
   intro c
@@ -111,7 +111,7 @@ theorem exists_common_routed_transfer_scales {W L Q : Type*}
     have hb : tol ≤ ε₁/2 := min_le_left _ _
     linarith only [he,hc,hb]
   obtain ⟨hError,hRounding⟩ := hN₁ n (εexc+εclean) hn₁ hErrSum
-  obtain ⟨hMoved,hEdit⟩ := rounded_transfers_pay_joint_errors n m u visits h K r path startCap
+  obtain ⟨hMoved,hEdit⟩ := rounded_transfers_pay_joint_errors_of_steps n m u visits h K steps path startCap
     β (εexc+εclean) weightError γ hv hm hh hβ hγ.le hClean hDef hPath hStart hError hRounding
   obtain ⟨hFit,hSize,hQuota⟩ :=
     marked_capacity_and_rounded_margin_of_edit_budget m u c visits γ μ hγ.le hγOne
