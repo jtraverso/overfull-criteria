@@ -43,7 +43,7 @@ def RecutAssembly
     (start : I) (labels : Bool → Fin (Fintype.card (Labels × Fin f × T)) → Finset V)
     (C : Copy (Fin f) I → Labels × (Fin (2*(L+1)) × T) → Finset V)
     (mark : Copy (Fin f) I → Fin (2*(L+1))) (lost : ℕ)
-    (θ weightError dTest : ℝ) (ω : V → ℝ) (mass share : ℝ) : Prop :=
+    (θ γ weightError dTest : ℝ) (ω : V → ℝ) (mass share : ℝ) : Prop :=
   let q := Fintype.card (Labels × Fin f × T)
   let visits := 2*(L+1)
   let congestion := ⌈3/(ν/4)⌉₊
@@ -55,6 +55,7 @@ def RecutAssembly
   let O (l : Labels) (p : Copy (Fin f) I × (Fin visits × T)) := C p.1 (l,p.2.1,p.2.2)
   let loss (b : Copy (Fin f) I) (z : Fin visits × T) :=
     cap + if z.1 = mark b then visits*growth+cap else 0
+  ((visits+2:ℕ):ℝ)*growth+2*cap ≤ γ*(((R.cell-lost:ℕ):ℝ)+growth) ∧
   ∃ P : Labels → Copy (Fin f) I × T → Finset V,
     let final j := univ.biUnion (fun t => labelledCell P (j,t))
     let clean j := univ.biUnion (fun p : Fin visits × T => labelledCell O (j,p))
@@ -109,7 +110,7 @@ theorem FixedDensityRecut.assemble_cleaned_batches
       (∀ b z, (C b z).card = R.cell-lost) →
       RecutInsertionPools R.side R.cell R.h (R.m/(3*R.h*q)) labels C lost →
       RecutInsertionPlacements (retainedDigraph G) R.side s labels C θ μ (α/2) R.h →
-      RecutAssembly G R start labels C mark lost θ weightError dTest ω mass share := by
+      RecutAssembly G R start labels C mark lost θ γ weightError dTest ω mass share := by
   intro q visits congestion s support hScales labels C mark ω mass share hω hMass hShare
     hLabelCover hLabelDis hDis hSub hSize hPools hPlacement
   obtain ⟨hr,_,_,_,_,_,hReg,hDensity,hMargins⟩ := hMargins
@@ -350,7 +351,7 @@ theorem FixedDensityRecut.assemble_cleaned_batches
     rw [← hBCover]
     exact mem_biUnion.mpr ⟨(i.1,i.2.2),mem_univ _,
       hInitial l i.1 i.2.2 (mem_biUnion.mpr ⟨i.2.1,mem_univ _,hx⟩)⟩
-  refine ⟨growth,hTarget,P,hWeightFinal,?_,hFinalDis,hFinalCover,?_,hPacked,hOSub,adjusted,
+  refine ⟨growth,hTarget,hEdit,P,hWeightFinal,?_,hFinalDis,hFinalCover,?_,hPacked,hOSub,adjusted,
     fun l b z => hAdjSub l (b,z),?_,F,hCells,hRows⟩
   · simpa only [Fintype.card_fin,m,Nat.cast_sub hLost] using hTestFinal
   · intro b x hx

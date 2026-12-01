@@ -11,6 +11,24 @@ open Finset SimpleGraph MultiGraph.GeneralCopies DirectedClusterQuotient
   DirectedRobustExpansion BiUniversalWalkPadding
 open scoped Classical
 
+/-- The sampled palette and walk certificate with its final transferred partition. -/
+def SampledRecutAssembly
+    {W V I Labels T : Type*} [Fintype W] [Fintype V] [Fintype I] [Fintype Labels] [Fintype T]
+    (emb : W ↪ V) (H : SimpleGraph V) [DecidableRel H.Adj]
+    (M : MultiGraph V) (special : Finset V)
+    {side : W → Bool} {ν τ α d ε θMax : ℝ} {kMin K f L cellMin bOther m₀ k z : ℕ}
+    (R : FixedDensityRecut (I := I) (retainedDigraph (H.comap emb)) side ν τ α d ε θMax
+      kMin K f (Fintype.card (Labels × Fin f × T)) L cellMin bOther m₀)
+    (profile : W → Finset V) (group : Fin (Fintype.card (Labels × Fin f × T)) → Fin 7)
+    (κ cleanTol profileError β θmin θ₀ δ θ γ weightError dTest : ℝ) : Prop :=
+  SampledAnchoredRecut (Labels := Labels) (T := T) R emb H M special profile group
+    κ cleanTol profileError β θmin θ₀ δ (k := k) (z := z)
+    (assembled := fun start labels ω mark C lost =>
+      RecutInsertionPools R.side R.cell R.h (R.m/(3*R.h*Fintype.card (Labels × Fin f × T)))
+        labels C lost ∧
+      RecutAssembly (H.comap emb) R start labels C mark lost θ γ weightError dTest ω
+        (4+(z:ℝ)) ((4+(z:ℝ))/R.h))
+
 set_option maxHeartbeats 1200000 in
 /-- Assemble the very cells selected by the anchored palette sample.
 The palette tests, walk, cleaning, and its marked visits are all kept
@@ -40,13 +58,10 @@ theorem FixedDensityRecut.assemble_sampled_anchored_recut
       congestion (congestion+3) visits 1 (α/2-θ) μ σ ηMax γMax weightError η εTest γ tol Nnum →
     SampledAnchoredRecut (Labels := Labels) (T := T) R emb H M special profile group
       κ cleanTol profileError β θmin θ₀ δ (k := k) (z := z) →
-    SampledAnchoredRecut (Labels := Labels) (T := T) R emb H M special profile group
-      κ cleanTol profileError β θmin θ₀ δ (k := k) (z := z)
-      (assembled := fun start labels ω mark C lost =>
-        RecutInsertionPools R.side R.cell R.h (R.m/(3*R.h*q)) labels C lost ∧
-        RecutAssembly (H.comap emb) R start labels C mark lost θ weightError dTest ω
-          (4+(z:ℝ)) ((4+(z:ℝ))/R.h)) := by
+    SampledRecutAssembly (Labels := Labels) (T := T) emb H M special R profile group
+      κ cleanTol profileError β θmin θ₀ δ θ γ weightError dTest (k := k) (z := z) := by
   intro visits q congestion hq hScales hSample
+  unfold SampledRecutAssembly
   have hProfileEq : (fun x => (univ : Finset W).filter (fun y => emb y ∈ profile x)) =
       outProfile (retainedDigraph (H.comap emb)) := funext hProfiles
   obtain ⟨palTheta,low,balanced,colour,k₁,k₂,P,hPalette,hNonneg,hMass,
