@@ -24,7 +24,13 @@ def SampledAnchoredRecut
       (Fintype.card (Labels × Fin f × T)) L cellMin bOther m₀)
     (emb : W ↪ V) (H : SimpleGraph V) (M : MultiGraph V) (special : Finset V)
     (profile : X → Finset V) (group : Fin (Fintype.card (Labels × Fin f × T)) → Fin 7)
-    (κ tol profileError β θmin θ₀ δ : ℝ) : Prop :=
+    (κ tol profileError β θmin θ₀ δ : ℝ)
+    (assembled : Side R.side false →
+      (Bool → Fin (Fintype.card (Labels × Fin f × T)) → Finset W) →
+      (W → ℝ) → (Copy (Fin f) I → Fin (2*(L+1))) →
+      (Copy (Fin f) I → Labels × (Fin (2*(L+1)) × T) → Finset W) → ℕ → Prop :=
+        fun _ labels _ _ => RecutInsertionPools R.side R.cell R.h
+          (R.m/(3*R.h*Fintype.card (Labels × Fin f × T))) labels) : Prop :=
   let q := Fintype.card (Labels × Fin f × T)
   let J := ExpandedCycleVisit × Fin (2*(L+1))
   let shore (b : Bool) := (R.shore b).map emb
@@ -50,7 +56,7 @@ def SampledAnchoredRecut
         AnchoredRecutWithLabels (L := L) (Label := Labels) (Block := T)
           (quotient R.pure R.retained) R.side R.order start D R.shore (cluster R.retained)
           profiles O₀ El₀ labels₀ R.cell R.extra R.h κ tol profileError
-          (RecutInsertionPools R.side R.cell R.h (R.m/(3*R.h*q)) labels₀))
+          (atMark := assembled start labels₀ ω))
 
 set_option maxHeartbeats 900000 in
 /-- Start with the ambient exterior and its simple bipartite core,

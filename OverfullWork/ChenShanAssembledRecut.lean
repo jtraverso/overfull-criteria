@@ -32,6 +32,48 @@ noncomputable def packedRecutLabels {V Labels T : Type*} [Fintype Labels] [Finty
   (univ : Finset (T × (Fin f × Bool))).biUnion
     (fun j => labels j.2.2 (recutLabelIndex Labels T f (l,j.2.1,j.1)))
 
+/-- The final weighted partition with its degree tests, labelled
+cells, and common refinement of visits and blocks. -/
+def RecutAssembly
+    {V I Labels T : Type*} [Fintype V] [Fintype I] [Fintype Labels] [Fintype T]
+    (G : SimpleGraph V) [DecidableRel G.Adj]
+    {a : V → Bool} {ν τ α d ε θMax : ℝ} {kMin K f L cellMin bOther m₀ : ℕ}
+    (R : FixedDensityRecut (I := I) (retainedDigraph G) a ν τ α d ε θMax kMin K f
+      (Fintype.card (Labels × Fin f × T)) L cellMin bOther m₀)
+    (start : I) (labels : Bool → Fin (Fintype.card (Labels × Fin f × T)) → Finset V)
+    (C : Copy (Fin f) I → Labels × (Fin (2*(L+1)) × T) → Finset V)
+    (mark : Copy (Fin f) I → Fin (2*(L+1))) (lost : ℕ)
+    (θ weightError dTest : ℝ) (ω : V → ℝ) (mass share : ℝ) : Prop :=
+  let q := Fintype.card (Labels × Fin f × T)
+  let visits := 2*(L+1)
+  let congestion := ⌈3/(ν/4)⌉₊
+  let s := R.order.permCongr (finRotate (Fintype.card I))
+  let support := R.shore false ∪ R.shore true
+  ∃ growth : ℕ, R.m/(3*R.h*q) = visits*((R.cell-lost)+growth) ∧
+  let startCap := ⌈4*((3*R.h*(visits*growth):ℕ):ℝ)/((α/2-θ)*R.h)⌉₊+1
+  let cap := 3*congestion*(congestion+3)*(visits*growth)+1+startCap+2*(visits*growth)
+  let O (l : Labels) (p : Copy (Fin f) I × (Fin visits × T)) := C p.1 (l,p.2.1,p.2.2)
+  let loss (b : Copy (Fin f) I) (z : Fin visits × T) :=
+    cap + if z.1 = mark b then visits*growth+cap else 0
+  ∃ P : Labels → Copy (Fin f) I × T → Finset V,
+    let final j := univ.biUnion (fun t => labelledCell P (j,t))
+    let clean j := univ.biUnion (fun p : Fin visits × T => labelledCell O (j,p))
+    let boundary := (univ : Finset (Fin f)).biUnion (fun w => final (w,start,.forward))
+    (∑ x ∈ boundary, ω x) ≤ share+weightError*mass ∧
+    (∀ x ∈ coarseAdded clean final, ∀ b c z, x ∈ final b → required s (finRotate f) start b c →
+      ∀ l, ⌈dTest*((R.cell-lost)+growth)+loss c z⌉₊ ≤ ((O l (c,z)).filter (G.Adj x)).card) ∧
+    Pairwise (fun b c => Disjoint (final b) (final c)) ∧ univ.biUnion final = support ∧
+    (∀ b x, x ∈ final b → a x = R.side b.2.1) ∧
+    Pairwise (fun l l' => Disjoint (packedRecutLabels labels l) (packedRecutLabels labels l')) ∧
+    (∀ l i, O l i ⊆ packedRecutLabels labels l) ∧
+    ∃ adjusted : Labels → Copy (Fin f) I × (Fin visits × T) → Finset V,
+      (∀ l b z, adjusted l (b,z) ⊆ packedRecutLabels labels l) ∧
+      (∀ l b z, (O l (b,z) \ adjusted l (b,z)).card ≤ loss b z) ∧
+    ∃ F : ∀ b, ProductRefinement (J := Fin visits) (K := T) (final b)
+        (∑ _ : Labels, ((R.cell-lost)+growth)),
+      (∀ b z, (F b).cells z = labelledCell adjusted (b,z)) ∧
+      (∀ b j, j ≠ mark b → (F b).row j ⊆ clean b)
+
 set_option maxHeartbeats 1400000 in
 /-- Assemble the physical batches of the cleaned recut on its retained
 support. The departure weights are charged to disjoint sets of original
@@ -67,30 +109,7 @@ theorem FixedDensityRecut.assemble_cleaned_batches
       (∀ b z, (C b z).card = R.cell-lost) →
       RecutInsertionPools R.side R.cell R.h (R.m/(3*R.h*q)) labels C lost →
       RecutInsertionPlacements (retainedDigraph G) R.side s labels C θ μ (α/2) R.h →
-      ∃ growth : ℕ, R.m/(3*R.h*q) = visits*((R.cell-lost)+growth) ∧
-      let startCap := ⌈4*((3*R.h*(visits*growth):ℕ):ℝ)/((α/2-θ)*R.h)⌉₊+1
-      let cap := 3*congestion*(congestion+3)*(visits*growth)+1+startCap+2*(visits*growth)
-      let O (l : Labels) (p : Copy (Fin f) I × (Fin visits × T)) := C p.1 (l,p.2.1,p.2.2)
-      let loss (b : Copy (Fin f) I) (z : Fin visits × T) :=
-        cap + if z.1 = mark b then visits*growth+cap else 0
-      ∃ P : Labels → Copy (Fin f) I × T → Finset V,
-        let final j := univ.biUnion (fun t => labelledCell P (j,t))
-        let clean j := univ.biUnion (fun p : Fin visits × T => labelledCell O (j,p))
-        let boundary := (univ : Finset (Fin f)).biUnion (fun w => final (w,start,.forward))
-        (∑ x ∈ boundary, ω x) ≤ share+weightError*mass ∧
-        (∀ x ∈ coarseAdded clean final, ∀ b c z, x ∈ final b → required s (finRotate f) start b c →
-          ∀ l, ⌈dTest*((R.cell-lost)+growth)+loss c z⌉₊ ≤ ((O l (c,z)).filter (G.Adj x)).card) ∧
-        Pairwise (fun b c => Disjoint (final b) (final c)) ∧ univ.biUnion final = support ∧
-        (∀ b x, x ∈ final b → a x = R.side b.2.1) ∧
-        Pairwise (fun l l' => Disjoint (packedRecutLabels labels l) (packedRecutLabels labels l')) ∧
-        (∀ l i, O l i ⊆ packedRecutLabels labels l) ∧
-        ∃ adjusted : Labels → Copy (Fin f) I × (Fin visits × T) → Finset V,
-          (∀ l b z, adjusted l (b,z) ⊆ packedRecutLabels labels l) ∧
-          (∀ l b z, (O l (b,z) \ adjusted l (b,z)).card ≤ loss b z) ∧
-        ∃ F : ∀ b, ProductRefinement (J := Fin visits) (K := T) (final b)
-            (∑ _ : Labels, ((R.cell-lost)+growth)),
-          (∀ b z, (F b).cells z = labelledCell adjusted (b,z)) ∧
-          (∀ b j, j ≠ mark b → (F b).row j ⊆ clean b) := by
+      RecutAssembly G R start labels C mark lost θ weightError dTest ω mass share := by
   intro q visits congestion s support hScales labels C mark ω mass share hω hMass hShare
     hLabelCover hLabelDis hDis hSub hSize hPools hPlacement
   obtain ⟨hr,_,_,_,_,_,hReg,hDensity,hMargins⟩ := hMargins

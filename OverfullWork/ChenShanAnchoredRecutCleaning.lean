@@ -21,7 +21,10 @@ abbrev AnchoredRecutWithLabels
     (El labels : Bool → Fin (Fintype.card (Label × Fin f × Block)) → Finset V)
     (m e h : ℕ) (κ tol profileError : ℝ)
     (ready : (Copy (Fin f) I → Label × (Fin (2*(L+1)) × Block) → Finset V) → ℕ → Prop :=
-      fun _ _ => True) : Prop :=
+      fun _ _ => True)
+    (atMark : (Copy (Fin f) I → Fin (2*(L+1))) →
+      (Copy (Fin f) I → Label × (Fin (2*(L+1)) × Block) → Finset V) → ℕ → Prop :=
+        fun _ => ready) : Prop :=
     let visits := 2*(L+1)
     let proj (x : Copy (Fin f) I) := x.2.1
     let R := fibrePullback R₀ proj proj
@@ -40,7 +43,7 @@ abbrev AnchoredRecutWithLabels
       (∀ j, DirectedListRoutes.Route (reindexSources R g.symm) j (g (g j)) (tail j) ∧
         (j :: tail j).Nodup ∧ 4*(tail j).length*(tail j).length ≤ visits) ∧
       CleanedRecutWalkWithLabels w s start G p shore retained profiles m e h κ tol profileError
-        (recutWalkCell O) labels El ready
+        (recutWalkCell O) labels El (atMark w.mark)
 
 /-- Construct the marked walk at the specified boundary and clean the
 supplied recut cells on this walk. The original cells and shore labels
