@@ -19,7 +19,9 @@ abbrev AnchoredRecutWithLabels
     (O : I → Fin (Fintype.card (Label × Fin f × Block)) ×
       (ExpandedCycleVisit × Fin (2*(L+1))) → Finset V)
     (El labels : Bool → Fin (Fintype.card (Label × Fin f × Block)) → Finset V)
-    (m e h : ℕ) (κ tol profileError : ℝ) : Prop :=
+    (m e h : ℕ) (κ tol profileError : ℝ)
+    (ready : (Copy (Fin f) I → Label × (Fin (2*(L+1)) × Block) → Finset V) → ℕ → Prop :=
+      fun _ _ => True) : Prop :=
     let visits := 2*(L+1)
     let proj (x : Copy (Fin f) I) := x.2.1
     let R := fibrePullback R₀ proj proj
@@ -38,7 +40,7 @@ abbrev AnchoredRecutWithLabels
       (∀ j, DirectedListRoutes.Route (reindexSources R g.symm) j (g (g j)) (tail j) ∧
         (j :: tail j).Nodup ∧ 4*(tail j).length*(tail j).length ≤ visits) ∧
       CleanedRecutWalkWithLabels w s start G p shore retained profiles m e h κ tol profileError
-        (recutWalkCell O) labels El
+        (recutWalkCell O) labels El ready
 
 /-- Construct the marked walk at the specified boundary and clean the
 supplied recut cells on this walk. The original cells and shore labels
@@ -106,6 +108,63 @@ theorem exists_cleaned_walk_at_labelled_hamiltonian_boundary
     hClean w s start G R₀ p shore E retained profiles O El labels m e h εbase dbase d
       (fun _ _ he => he) hReq hRegScale hRegDouble hDensity hReg hLabels hSize hN⟩
 
+/-- The vertices available for insertion are the part of each sampled
+label class left outside the cleaned cells. Every pool has the same
+quota, set by the common growth of the cells. -/
+abbrev RecutInsertionPools
+    {V I Label Block : Type*} [Fintype I] [Fintype Label] [Fintype Block]
+    {f visits : ℕ} (p : I → Bool) (m h target : ℕ)
+    (labels : Bool → Fin (Fintype.card (Label × Fin f × Block)) → Finset V)
+    (C : Copy (Fin f) I → Label × (Fin visits × Block) → Finset V) (lost : ℕ) : Prop :=
+  ∃ growth : ℕ,
+    target = visits*((m-lost)+growth) ∧
+    ∀ side l i t,
+      let label := labels side (recutLabelIndex Label Block f (l,i,t))
+      let retained := ((univ : Finset I).filter (fun a => p a = side)).biUnion
+        (fun a => (univ : Finset (ExpandedCycleVisit × Fin visits)).biUnion
+          (fun z => C (i,a,z.1) (l,z.2,t)))
+      let pool := label \ retained
+      retained ⊆ label ∧ Disjoint pool retained ∧ pool ∪ retained = label ∧
+        pool.card = 3*h*(visits*growth)
+
+/-- Compute the insertion pools from specified cleaned cells. -/
+theorem recut_insertion_pools_of_cells
+    {V I Label Block : Type*} [Fintype I] [Fintype Label] [Fintype Block]
+    {f visits : ℕ} (p : I → Bool) (m e h target lost : ℕ)
+    (labels : Bool → Fin (Fintype.card (Label × Fin f × Block)) → Finset V)
+    (A C : Copy (Fin f) I → Label × (Fin visits × Block) → Finset V)
+    (hSide : ∀ bit, Fintype.card (Side p bit) = h) :
+    let q := Fintype.card (Label × Fin f × Block)
+    0 < q → 0 < h → 0 < visits → q ∣ e → visits ∣ target →
+    h*(q*(3*visits)*m)+e = 3*h*q*target →
+    (∀ side l, (labels side l).card = h*(3*visits)*m+e/q) →
+    (∀ a z, C a z ⊆ A a z ∧ (C a z).card = m-lost) →
+    (∀ a l j t, A a (l,j,t) ⊆ labels (p a.2.1) (recutLabelIndex Label Block f (l,a.1,t))) →
+    Pairwise (fun x y : Copy (Fin f) I × (Label × (Fin visits × Block)) =>
+      Disjoint (A x.1 x.2) (A y.1 y.2)) →
+    RecutInsertionPools p m h target labels C lost := by
+  intro q hq hh hv hDiv hDivTarget hMass hLabelSize hSub hIn hDis
+  have hOrder : visits*m ≤ target := by
+    apply Nat.le_of_mul_le_mul_left _ (show 0 < 3*h*q by positivity)
+    rw [←hMass,show 3*h*q*(visits*m) = h*(q*(3*visits)*m) by ring]
+    exact Nat.le_add_right _ _
+  obtain ⟨size,hSize⟩ := hDivTarget
+  have hKept : m-lost ≤ size :=
+    Nat.le_of_mul_le_mul_left (hSize ▸ (Nat.mul_le_mul_left visits (Nat.sub_le m lost)).trans hOrder) hv
+  let growth := size-(m-lost)
+  have hTarget : target = visits*((m-lost)+growth) := by rw [Nat.add_sub_of_le hKept,hSize]
+  have hResidual : target-visits*(m-lost) = visits*growth := by
+    rw [hTarget,Nat.mul_add,Nat.add_sub_cancel_left]
+  refine ⟨growth,hTarget,?_⟩
+  intro side l i t
+  have hSideCount : ((univ : Finset I).filter (fun a => p a = side)).card = h := by
+    let S := (univ : Finset I).filter (fun a => p a = side)
+    let eq : ↥S ≃ Side p side := Equiv.subtypeEquivRight (by intro a; simp [S])
+    exact ((Fintype.card_coe S).symm.trans (Fintype.card_congr eq)).trans (hSide side)
+  rw [←hResidual]
+  exact cleaned_walk_label_quota labels A C p side l i t h (q*(3*visits)*m) e target m (m-lost)
+    hSideCount (hLabelSize side _) rfl hMass.symm hDiv hSub hIn hDis
+
 /-- The physical insertion pools are obtained from the cleaned cells
 and the original labels, simultaneously for every interval and block. -/
 theorem exists_insertion_pools_of_cleaned_recut
@@ -144,28 +203,10 @@ theorem exists_insertion_pools_of_cleaned_recut
         retained ⊆ label ∧ Disjoint pool retained ∧ pool ∪ retained = label ∧
           pool.card = 3*h*(visits*growth) := by
   intro q visits hq hh hv hDiv hDivTarget hMass hClean
-  obtain ⟨C,lost,_,hDis,hIn,hCover,hLabelDis,_,hLabelSize,hLost,hPos,hLoss,hSub,hCleanDis,hSuper⟩ := hClean
-  have hOrder : visits*m ≤ target := by
-    apply Nat.le_of_mul_le_mul_left _ (show 0 < 3*h*q by positivity)
-    rw [←hMass,show 3*h*q*(visits*m) = h*(q*(3*visits)*m) by ring]
-    exact Nat.le_add_right _ _
-  obtain ⟨size,hSize⟩ := hDivTarget
-  have hKept : m-lost ≤ size :=
-    Nat.le_of_mul_le_mul_left (hSize ▸ (Nat.mul_le_mul_left visits (Nat.sub_le m lost)).trans hOrder) hv
-  let growth := size-(m-lost)
-  have hGrowth : (m-lost)+growth = size := Nat.add_sub_of_le hKept
-  have hTarget : target = visits*((m-lost)+growth) := by rw [hGrowth,hSize]
-  have hResidual : target-visits*(m-lost) = visits*growth := by
-    rw [hTarget,Nat.mul_add,Nat.add_sub_cancel_left]
-  refine ⟨C,lost,growth,hTarget,hLost,hPos,hLoss,hSub,hCleanDis,hCover,hLabelDis,hSuper,?_⟩
-  intro side l i t
-  have hSideCount : ((univ : Finset I).filter (fun a => p a = side)).card = h := by
-    let B := (univ : Finset I).filter (fun a => p a = side)
-    let eq : ↥B ≃ Side p side := Equiv.subtypeEquivRight (by intro a; simp [B])
-    exact ((Fintype.card_coe B).symm.trans (Fintype.card_congr eq)).trans (hSide side)
-  rw [←hResidual]
-  exact cleaned_walk_label_quota labels A C p side l i t h (q*(3*visits)*m) e target m (m-lost)
-    hSideCount (hLabelSize side _) rfl hMass.symm hDiv
+  obtain ⟨C,lost,_,hDis,hIn,hCover,hLabelDis,_,hLabelSize,hLost,hPos,hLoss,hSub,hCleanDis,hSuper,_⟩ := hClean
+  obtain ⟨growth,hTarget,hPools⟩ := recut_insertion_pools_of_cells p m e h target lost
+    labels A C hSide hq hh hv hDiv hDivTarget hMass hLabelSize
     (fun a z => ⟨(hSub a z).1,(hSub a z).2.1⟩) hIn hDis
+  exact ⟨C,lost,growth,hTarget,hLost,hPos,hLoss,hSub,hCleanDis,hCover,hLabelDis,hSuper,hPools⟩
 
 end OverfullWork.ChenShan.ExpandedCycleVisit

@@ -29,7 +29,9 @@ abbrev CleanedRecutWalkWithLabels
     (shore : Bool → Finset V) (base : I → Finset V) (profiles : X → Finset V)
     (m e h : ℕ) (κ tol profileError : ℝ)
     (A : Copy (Fin f) I → L × (Fin (2*walkHalf) × T) → Finset V)
-    (labels Elabel : Bool → Fin (Fintype.card (L × Fin f × T)) → Finset V) : Prop :=
+    (labels Elabel : Bool → Fin (Fintype.card (L × Fin f × T)) → Finset V)
+    (ready : (Copy (Fin f) I → L × (Fin (2*walkHalf) × T) → Finset V) → ℕ → Prop :=
+      fun _ _ => True) : Prop :=
     let q := Fintype.card (L × Fin f × T)
     let slots := q*(3*(2*walkHalf))
       ∃ (C : Copy (Fin f) I → L × (Fin (2*walkHalf) × T) → Finset V) (lost : ℕ),
@@ -46,9 +48,9 @@ abbrev CleanedRecutWalkWithLabels
         (∀ a z, C a z ⊆ A a z ∧ (C a z).card = m-lost ∧ (A a z \ C a z).card = lost) ∧
         Pairwise (fun x y : Copy (Fin f) I × (L × (Fin (2*walkHalf) × T)) =>
           Disjoint (C x.1 x.2) (C y.1 y.2)) ∧
-        ∀ a b', (required s (finRotate f) start a b' ∨ (walkPairs w).Adj a b') →
+        (∀ a b', (required s (finRotate f) start a b' ∨ (walkPairs w).Adj a b') →
           IsSuperregularPair G κ (density G (univ.biUnion (A a)) (univ.biUnion (A b')))
-            (univ.biUnion (C a)) (univ.biUnion (C b'))
+            (univ.biUnion (C a)) (univ.biUnion (C b'))) ∧ ready C lost
 
 /-- The physical data returned by the recut sampling and walk cleaning. -/
 abbrev CleanedRecutWalk
@@ -161,7 +163,7 @@ theorem exists_cleaned_walk_from_labelled_recut
     rw [hLabel]
     exact mem_union_right _ (mem_biUnion.mpr ⟨a.2.1,mem_filter.mpr ⟨mem_univ _,rfl⟩,
       mem_biUnion.mpr ⟨(a.2.2,j),mem_univ _,hx⟩⟩)
-  refine ⟨C,lost,hCell,hSep,hAIn,hCover,hDisL,?_,?_,hLost,hPos,hLoss,hSub,hDisC,hSuper⟩
+  refine ⟨C,lost,hCell,hSep,hAIn,hCover,hDisL,?_,?_,hLost,hPos,hLoss,hSub,hDisC,hSuper,trivial⟩
   · intro side l
     refine ⟨?_,((hE side).2.2 l).2⟩
     rw [hLabel]

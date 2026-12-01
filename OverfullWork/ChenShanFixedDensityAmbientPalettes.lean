@@ -296,6 +296,39 @@ theorem recut_labelling_of_ambient_labelling
     rw [← card_map (f := emb),hLabels₀]
     exact hLabelCard b l
 
+/-- Use the exact divisibility of the recut to obtain insertion pools
+for the cells of its anchored walk, preserving all cleaning data. -/
+theorem FixedDensityRecut.anchored_with_insertion_pools
+    {W I X Labels T : Type*} [Fintype W] [Fintype I] [Fintype Labels] [Fintype T]
+    {D : Digraph W} {side : W → Bool} {ν τ α d ε θMax : ℝ}
+    {kMin K f L cellMin bOther m₀ : ℕ}
+    (R : FixedDensityRecut (I := I) D side ν τ α d ε θMax kMin K f
+      (Fintype.card (Labels × Fin f × T)) L cellMin bOther m₀)
+    (start : I) (profiles : X → Finset W) (κ tol profileError : ℝ) :
+    let q := Fintype.card (Labels × Fin f × T)
+    ∀ (O : I → Fin q × (ExpandedCycleVisit × Fin (2*(L+1))) → Finset W)
+      (El labels : Bool → Fin q → Finset W),
+      0 < q →
+      AnchoredRecutWithLabels (L := L) (Label := Labels) (Block := T)
+        (quotient R.pure R.retained) R.side R.order start D R.shore (cluster R.retained)
+        profiles O El labels R.cell R.extra R.h κ tol profileError →
+      AnchoredRecutWithLabels (L := L) (Label := Labels) (Block := T)
+        (quotient R.pure R.retained) R.side R.order start D R.shore (cluster R.retained)
+        profiles O El labels R.cell R.extra R.h κ tol profileError
+        (RecutInsertionPools R.side R.cell R.h (R.m/(3*R.h*q)) labels) := by
+  intro q O El labels hq hClean
+  obtain ⟨g,tail,w,hCycle,hSide,hCross,hLoop,hSame,hNext,hReq,hRoute,
+    C,lost,hCell,hDis,hIn,hCover,hLabelDis,hExceptional,hSize,hLost,hPos,hLoss,hSub,hSep,hSuper,_⟩ :=
+    hClean
+  have hMass : R.h*(q*(3*(2*(L+1)))*R.cell)+R.extra = 3*R.h*q*(R.m/(3*R.h*q)) :=
+    R.recut_mass.symm.trans R.target_mass
+  have hPools := recut_insertion_pools_of_cells R.side R.cell R.extra R.h
+    (R.m/(3*R.h*q)) lost labels (recutWalkCell O) C R.side_card
+    hq R.h_pos (by omega) R.extra_div R.target_div hMass hSize
+    (fun a z => ⟨(hSub a z).1,(hSub a z).2.1⟩) hIn hDis
+  exact ⟨g,tail,w,hCycle,hSide,hCross,hLoop,hSame,hNext,hReq,hRoute,
+    C,lost,hCell,hDis,hIn,hCover,hLabelDis,hExceptional,hSize,hLost,hPos,hLoss,hSub,hSep,hSuper,hPools⟩
+
 /-- The cleaned walk runs from the sampled boundary. Its input
 sets are exactly the preimages of the sampled ordinary cells,
 exceptional cells and shore labels. -/
@@ -327,6 +360,7 @@ theorem FixedDensityRecut.clean_sampled_palette_labelling
             profiles O El labels R.cell R.extra R.h κ tol profileError) →
       PreparedRecutLabelling (J := J) M shore E base R.side q special low palette θ β profileError
         profile z R.cell R.extra R.h group →
+      0 < q →
       PreparedRecutLabellingWith (J := J) M shore E base R.side q special low palette θ β
         profileError profile z R.cell R.extra R.h group (fun start O El labels =>
         ∃ (O₀ : I → Fin q × J → Finset W) (El₀ labels₀ : Bool → Fin q → Finset W),
@@ -335,8 +369,9 @@ theorem FixedDensityRecut.clean_sampled_palette_labelling
           (∀ b l, (labels₀ b l).map emb = labels b l) ∧
           AnchoredRecutWithLabels (L := L) (Label := Labels) (Block := T)
             (quotient R.pure R.retained) R.side R.order start D R.shore (cluster R.retained)
-            profiles O₀ El₀ labels₀ R.cell R.extra R.h κ tol profileError) := by
-  intro q J profiles R palette group shore E base clean sample
+            profiles O₀ El₀ labels₀ R.cell R.extra R.h κ tol profileError
+            (RecutInsertionPools R.side R.cell R.h (R.m/(3*R.h*q)) labels₀)) := by
+  intro q J profiles R palette group shore E base clean sample hq
   apply sample.with_conclusion
   intro start O El labels hLabels
   obtain ⟨O₀,El₀,labels₀,hO,hEl,hMapLabels,hCore⟩ := recut_labelling_of_ambient_labelling
@@ -346,6 +381,7 @@ theorem FixedDensityRecut.clean_sampled_palette_labelling
     clean (fun b C F S => b = start ∧ C = O₀ ∧ F = El₀ ∧ S = labels₀)
       ⟨start,O₀,El₀,labels₀,⟨rfl,rfl,rfl,rfl⟩,hCore⟩
   rw [hSame.1,hSame.2.1,hSame.2.2.1,hSame.2.2.2] at hClean
-  exact ⟨O₀,El₀,labels₀,hO,hEl,hMapLabels,hClean⟩
+  exact ⟨O₀,El₀,labels₀,hO,hEl,hMapLabels,
+    R.anchored_with_insertion_pools start profiles κ tol profileError O₀ El₀ labels₀ hq hClean⟩
 
 end OverfullWork.ChenShan.ExpandedCycleVisit

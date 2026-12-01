@@ -37,15 +37,20 @@ def SampledAnchoredRecut
     (colour : Copies M' → Fin k) (k₁ k₂ : ℕ) (P : Fin q ⊕ Fin 7 → Finset (Fin k)),
     ExteriorPaletteCertificate q z k (β/2) θmin θ₀ δ M'
       (shore false) (shore true) θ low balanced colour k₁ k₂ P ∧
+    let role := exteriorPaletteRole (shore false) (shore true) low (rextPreferredSide M' shore)
+    let ω (x : W) := exteriorSpecialPaletteBoundaryWeight M' role special ⌈θ*k/2^16⌉₊ (emb x)
+    (∀ x, 0 ≤ ω x) ∧ (∑ x, ω x) ≤ 4+(z:ℝ) ∧
     PreparedRecutLabellingWith (J := J) M' shore E base R.side q special low P θ (β/2)
       profileError profile z R.cell R.extra R.h group (fun start O El labels =>
+      (∑ x ∈ cluster R.retained start, ω x) ≤ (4+(z:ℝ))/R.h ∧
       ∃ (O₀ : I → Fin q × J → Finset W) (El₀ labels₀ : Bool → Fin q → Finset W),
         (∀ i t, (O₀ i t).map emb = O i t) ∧
         (∀ b l, (El₀ b l).map emb = El b l) ∧
         (∀ b l, (labels₀ b l).map emb = labels b l) ∧
         AnchoredRecutWithLabels (L := L) (Label := Labels) (Block := T)
           (quotient R.pure R.retained) R.side R.order start D R.shore (cluster R.retained)
-          profiles O₀ El₀ labels₀ R.cell R.extra R.h κ tol profileError)
+          profiles O₀ El₀ labels₀ R.cell R.extra R.h κ tol profileError
+          (RecutInsertionPools R.side R.cell R.h (R.m/(3*R.h*q)) labels₀))
 
 set_option maxHeartbeats 900000 in
 /-- Start with the ambient exterior and its simple bipartite core,
@@ -132,8 +137,30 @@ theorem exists_sampled_anchored_recut
     hPalette R emb M H special a profile group hNk ha
       ((le_max_left _ _).trans hMin) hk hHost hProfileCount hGroup hCross hEven
       hRegular hSmall hColour hOld hz
-  refine ⟨I,hI,minCell,(le_max_right _ _).trans hMin,R,θ,low,balanced,colour,k₁,k₂,P,hCertificate,?_⟩
-  exact FixedDensityRecut.clean_sampled_palette_labelling (Labels := Labels) (T := T)
-    κ tol profileError emb profile _ special low θ (β/2) R P group (hClean _) hSample
+  have hWithPools := FixedDensityRecut.clean_sampled_palette_labelling (Labels := Labels) (T := T)
+    κ tol profileError emb profile _ special low θ (β/2) R P group (hClean _) hSample hq
+  obtain ⟨start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,
+    hOrd,hSpecial,hCapacity,hLabels,hPools⟩ := hWithPools
+  let M' := M.addCopies (MultiGraph.ofSimpleGraph
+    (restoredCoreEdges H ((R.del false ∪ R.del true).map emb)))
+  let shore (b : Bool) := (R.shore b).map emb
+  let role := exteriorPaletteRole (shore false) (shore true) low (rextPreferredSide M' shore)
+  let weight := exteriorSpecialPaletteBoundaryWeight M' role special ⌈θ*k/2^16⌉₊
+  have hNonneg (x : W) : 0 ≤ weight (emb x) :=
+    exteriorSpecialPaletteBoundaryWeight_nonneg M' role special _ _
+  have hMass : (∑ x : W, weight (emb x)) ≤ 4+(z:ℝ) := by
+    rw [← sum_map]
+    have hCount : ((special.filter (fun v => role v = .prefersA ∨ role v = .prefersB)).card:ℝ) ≤ z := by
+      exact_mod_cast (card_filter_le _ _).trans hz
+    exact (exteriorSpecialPaletteBoundaryWeight_mass M' role special _ _).trans
+      (add_le_add (le_refl (4:ℝ)) hCount)
+  have hBoundary : (∑ x ∈ cluster R.retained start, weight (emb x)) ≤ (4+(z:ℝ))/R.h := by
+    have hAmbient := hAvg
+    change (∑ x ∈ (cluster R.retained start).map emb, weight x) ≤
+      (4+(z:ℝ))/Fintype.card (Side R.side false) at hAmbient
+    simpa only [sum_map,R.side_card false] using hAmbient
+  exact ⟨I,hI,minCell,(le_max_right _ _).trans hMin,R,θ,low,balanced,colour,k₁,k₂,P,hCertificate,
+    hNonneg,hMass,start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,
+      hOrd,hSpecial,hCapacity,hLabels,hBoundary,hPools⟩
 
 end OverfullWork.ChenShan.ExpandedCycleVisit
