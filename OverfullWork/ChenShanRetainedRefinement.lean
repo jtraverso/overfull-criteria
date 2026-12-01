@@ -103,6 +103,14 @@ theorem filter_card_on_support (support S : Finset V) (hS : S ⊆ support) (p : 
   rw [hSub,← card_map (Function.Embedding.subtype _),
     subtype_map_of_mem ((filter_subset p S).trans hS)]
 
+/-- Restricting a set contained in the retained support preserves its total weight. -/
+theorem sum_weight_on_support (support S : Finset V) (hS : S ⊆ support) (ω : V → ℝ) :
+    (∑ x ∈ S.subtype (· ∈ support), ω x.val) = ∑ x ∈ S, ω x := by
+  have hMap : (S.subtype (· ∈ support)).map (Function.Embedding.subtype _) = S :=
+    subtype_map_of_mem hS
+  conv_rhs => rw [← hMap,sum_map]
+  rfl
+
 section Profiles
 
 /-- Restricting a test set to the retained support preserves its count against every
@@ -152,6 +160,18 @@ private theorem retained_inProfile (D : Digraph V) (support : Finset V) (y : sup
   change x ∈ (univ : Finset support).filter (fun v => D.Adj v.val y.val) ↔
     x ∈ ((univ : Finset V).filter (fun v => D.Adj v y.val)).subtype (· ∈ support)
   simp only [mem_subtype,mem_filter,mem_univ,true_and]
+
+/-- The outgoing neighborhood tests keep the same constants on the induced digraph. -/
+theorem uniform_outProfile_on_support (D : Digraph V) (support P A : Finset V)
+    (hP : P ⊆ support) (hA : A ⊆ support) {ℓ : ℕ} {ε : ℝ}
+    (h : UniformProfileCell (DirectedRobustExpansion.outProfile D) P A ℓ ε) :
+    UniformProfileCell (DirectedRobustExpansion.outProfile (induced D support))
+      (P.subtype (· ∈ support)) (A.subtype (· ∈ support)) ℓ ε := by
+  have hRestricted : UniformProfileCell
+      (fun i : support => DirectedRobustExpansion.outProfile D i.val) P A ℓ ε :=
+    fun x => h x.val
+  have hTransport := uniform_profile_on_support support P A hP hA hRestricted
+  simpa only [← retained_outProfile] using hTransport
 
 /-- The density center and both degree tests of a superregular pair stay
 the same when viewed in the digraph induced by the retained support. -/

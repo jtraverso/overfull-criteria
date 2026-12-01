@@ -26,7 +26,8 @@ def RecutSamplerGeometry
     let Z := Q × (J × T)
     let initial (b : Copy (Fin f) I) := univ.biUnion (A b)
     let clean (b : Copy (Fin f) I) := univ.biUnion (C b)
-    (∀ b, (initial b).card = Fintype.card Z*R.cell ∧ clean b ⊆ initial b) ∧
+    (∀ b, (initial b).card = Fintype.card Z*R.cell ∧ clean b ⊆ initial b ∧
+      initial b ⊆ R.shore false ∪ R.shore true) ∧
     (∀ b c, (quotient R.pure R.retained).Adj b.2.1 c.2.1 →
       IsUniform D ε (initial b) (initial c) ∧ d+ε ≤ density D (initial b) (initial c)) ∧
     ∃ F₀ : ∀ b, ProductRefinement (J := J) (K := T) (clean b) (Fintype.card Q*(R.cell-lost)),
@@ -103,7 +104,17 @@ theorem FixedDensityRecut.cleaned_sampler_inputs
       [mul_le_mul_of_nonneg_right hThreshold (Nat.cast_nonneg (α := ℝ) (Fintype.card Z))])
     hPay (fun z => (hA b z).2.1) (hC b)
     (fun z z' hn => hDisC (show (b,z) ≠ (b,z') from fun he => hn (congrArg Prod.snd he))) (fun z => (hA b z).2.2)
-  refine ⟨fun b => ⟨(hCopy b).2,hSubset b⟩,?_,?_⟩
+  have hRetained (i : I) : cluster R.retained i ⊆ R.shore (R.side i) := by
+    intro x hx
+    have hCover := (R.label_parts (R.side i)).2.2.1
+    rw [← hCover]
+    exact mem_union_right _ (mem_biUnion.mpr
+      ⟨i,mem_filter.mpr ⟨mem_univ _,rfl⟩,hx⟩)
+  refine ⟨fun b => ⟨(hCopy b).2,hSubset b,?_⟩,?_,?_⟩
+  · refine (hCopy b).1.trans ((hRetained b.2.1).trans ?_)
+    cases R.side b.2.1
+    · exact subset_union_left
+    · exact subset_union_right
   · exact expanded_initial_pairs_of_base D (quotient R.pure R.retained)
       (fibrePullback (quotient R.pure R.retained) (fun b : Copy (Fin f) I => b.2.1)
         (fun b => b.2.1)) (cluster R.retained) initial (Fintype.card Z*R.cell)
@@ -233,12 +244,12 @@ theorem FixedDensityRecut.retained_reserve_sampling_scales
     (R : FixedDensityRecut (I := I) D a ν τ α d ε θMax kMin K f q L cellMin bOther m₀)
     (hSides : ∀ b, Fintype.card (Side a b) = m₀)
     (hα : α ≤ 1)
-    (θ μ σ η εTest γ cleanTol profileError weightError εSample δ εFinal δReserve : ℝ)
+    (θ μ σ η εTest γ cleanTol profileError weightError θSample εSample δ εFinal δReserve : ℝ)
     (hMargins : SampledRecutTransferMargins R θ μ σ η εTest γ cleanTol profileError weightError) :
     let support := R.shore false ∪ R.shore true
     let fraction := recutReserveFraction K f L (Fintype.card T)
     let cutoff := biSetupReserveSamplingOrder (3*f*K) (2*(L+1)) (Fintype.card T)
-      fraction θ εSample δ εFinal δReserve
+      fraction θSample εSample δ εFinal δReserve
     cutoff ≤ m₀ →
     0 < fraction ∧ cutoff ≤ Fintype.card support ∧
     ∀ (P : Copy (Fin f) I → Finset support) (m : ℕ)
