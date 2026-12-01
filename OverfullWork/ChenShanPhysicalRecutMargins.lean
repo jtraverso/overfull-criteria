@@ -145,7 +145,7 @@ theorem FixedDensityRecut.common_physical_route_bounds
     push_cast
     have h := mul_le_mul_of_nonneg_left hLoss (Nat.cast_nonneg (α := ℝ) visits)
     nlinarith only [h,Nat.cast_nonneg (α := ℝ) visits]
-  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,hBatches⟩ := hScales
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,hBatches⟩ := hScales
   exact hBatches (visits*R.cell) (R.cell-lost) growth R.h (congestion+3) startCap
     (3*R.h) (R.extra/q) tol tol hN hBefore R.h_pos le_rfl le_rfl hClean
     (by have := R.h_pos; omega) hMass hE le_rfl le_rfl

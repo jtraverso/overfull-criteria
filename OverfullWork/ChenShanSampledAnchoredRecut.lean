@@ -72,7 +72,7 @@ theorem exists_sampled_anchored_recut
     let q := Fintype.card (Labels × Fin f × T)
     let θmin := θ₀/(2^16*((z:ℝ)+1))^z
     ∃ ε δ cap : ℝ, 0 < ε ∧ ε ≤ εMax ∧ 0 < δ ∧ 0 < cap ∧
-    ∃ N K Nk : ℕ,
+    ∃ N K Nk : ℕ, 0 < K ∧
     ∀ {W : Type u} {V : Type*} {X : Type v} [Fintype W] [Fintype V] [Fintype X]
       (emb : W ↪ V) (H : SimpleGraph V) [DecidableRel H.Adj]
       (M : MultiGraph V) (side : W → Bool) (m₀ k a : ℕ) (special : Finset V)
@@ -117,7 +117,7 @@ theorem exists_sampled_anchored_recut
     exists_ambient_palettes_of_fixed_density_recut K q L bOther z hK hq
       β θ₀ C degreeRate profileRate profileError hβ hβOne hθ hθβ
       hC hDegreeRate hProfileRate hProfile hProfileOne
-  refine ⟨ε,δ,cap,hε,hεUpper,hδ,hCap,N,K,Nk,?_⟩
+  refine ⟨ε,δ,cap,hε,hεUpper,hδ,hCap,N,K,Nk,hK,?_⟩
   intro W V X _ _ _ emb H _ M side m₀ k a special profile group D A
     hN hNk ha hSides hCross hExp hDeg hk hHost hProfileCount hGroup hEven hRegular
     hSmall hColour hOld hz

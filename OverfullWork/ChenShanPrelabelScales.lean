@@ -109,7 +109,7 @@ theorem routed_transfer_bounds_of_recut
       rw [hExtra,Nat.mul_comm q,Nat.mul_div_cancel _ hq]
     rw [←hTarget,hDiv,←Nat.mul_add,Nat.add_sub_of_le hLedger.1]
   have hException := prelabel_transfer_exception_fraction n e q h εexc hq hDivN hDivE hExc
-  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,hBatches⟩ := scales
+  obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,hBatches⟩ := scales
   refine ⟨u,hTarget,hQuota,?_⟩
   intro startCap
   exact hBatches before m u h (h/r+3) startCap (3*h) (e/q) εexc εclean

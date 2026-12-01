@@ -26,7 +26,7 @@ def RoutedTransferScales
       0 < η ∧ η ≤ ηMax ∧ 0 < ε ∧ ε ≤ σ ∧ ε ≤ 1 ∧
       2*η ≤ ε ∧ η ≤ ε*σ ∧ η+ε ≤ μ ∧
       (labels:ℝ)*(2+3*intervals)*cells*ε ≤ 1/2 ∧
-      0 < γ ∧ γ ≤ γMax ∧ γ ≤ 1 ∧ γ ≤ μ/8 ∧ 0 < tol ∧ (cleaningFactor:ℝ)*η ≤ tol ∧
+      0 < γ ∧ γ ≤ γMax ∧ γ ≤ 1 ∧ γ ≤ μ/8 ∧ 0 < tol ∧ (cleaningFactor:ℝ)*η ≤ tol ∧ tol ≤ 1/4 ∧
       ∀ (n m u h steps startCap k extra : ℕ) (εexc εclean : ℝ),
         N ≤ n → visits*m ≤ n → 0 < h → εexc ≤ tol → εclean ≤ tol →
         (((n-visits*m:ℕ):ℝ) ≤ εclean*n+visits+1) →
@@ -77,7 +77,7 @@ theorem exists_common_routed_transfer_scales {W L Q : Type*}
   unfold RoutedTransferScales
   refine ⟨hη,(min_le_left _ _).trans (min_le_right _ _),hε,hεσ,hεOne,
     by linarith only [hShrink,hErr],hShrink.trans hSlice,by linarith only [hShrink,hMargin],
-    hBudget',hγ,min_le_left _ _,hγOne,hγSmall,htol,hCleaning,?_⟩
+    hBudget',hγ,min_le_left _ _,hγOne,hγSmall,htol,hCleaning,min_le_right _ _,?_⟩
   intro n m u h steps startCap k extra εexc εclean hn hOld hh he hc hLoss
     hk hTotal hExtra hPath hStart
   unfold RoutedTransferBounds
