@@ -201,13 +201,39 @@ theorem eventual_specialReserve_test_budget (C η : ℝ) (hC : 0 ≤ C) (hη : 0
   nlinarith only [hSum,hScaled,hLinear]
 
 
+/-- A common host order for degree and cut tests, depending only on
+their counting constant and the allowed discrepancy. -/
+noncomputable def reserveTestOrder (C η : ℝ) : ℕ :=
+  if h : 0 ≤ C ∧ 0 < η then max 1 (Classical.choose (eventual_specialReserve_test_budget C η h.1 h.2))
+  else 0
+
+theorem reserveTestOrder_spec (C η : ℝ) (hC : 0 ≤ C) (hη : 0 < η) (n : ℕ)
+    (hn : reserveTestOrder C η ≤ n) :
+    0 < n ∧
+      2*C*(n:ℝ)*Real.exp (-(η^2*n/4)) +
+        2*C*(4:ℝ)^n*Real.exp (-(η^2*(n:ℝ)^2/4)) < 1 := by
+  let h := eventual_specialReserve_test_budget C η hC hη
+  have hN : max 1 (Classical.choose h) ≤ n := by
+    simpa only [reserveTestOrder,dif_pos (And.intro hC hη),h] using hn
+  exact ⟨(le_max_left _ _).trans hN,Classical.choose_spec h n ((le_max_right _ _).trans hN)⟩
+
+/-- Relative cell discrepancies reduce to a single absolute discrepancy. -/
+noncomputable def reserveAbsoluteError (τ ε δ : ℝ) : ℝ :=
+  min 1 (min (δ*τ) (δ*(τ*ε)^2))
+
+noncomputable def coarseSamplingOrder (cellsMax : ℕ) (τ ε δ : ℝ) : ℕ :=
+  reserveTestOrder (max (cellsMax:ℝ) 1) (reserveAbsoluteError τ ε δ)
+
+noncomputable def specialSamplingOrder (cellsMax : ℕ) (τ ε δ : ℝ) : ℕ :=
+  reserveTestOrder (max (10*(cellsMax:ℝ)) 5) (reserveAbsoluteError τ ε δ)
+
 /-- At large order, one sample meets all prescribed degree and cut
 tolerances using only cardinal bounds on the two test families.
 Here the ambient order bounds the degree test size and its square
 bounds the cut test size. -/
 theorem exists_sampledSpecialReserves_of_bounded_tests
     (C η : ℝ) (hC : 0 ≤ C) (hη : 0 < η) (hηTwo : η ≤ 2) :
-    ∃ N : ℕ, ∀ (n : ℕ), N ≤ n →
+    ∀ (n : ℕ), reserveTestOrder C η ≤ n →
       ∀ {V : Type*} [Fintype V] [LinearOrder V]
         {J K : Type*} [Fintype J] [Fintype K]
         (retained : SimpleGraph V) (P : J ⊕ K → Finset (V × V)) (i : J ⊕ K → Fin 5),
@@ -220,11 +246,9 @@ theorem exists_sampledSpecialReserves_of_bounded_tests
         |((P j).filter (fun p => (sampledSpecialReserves retained w (i j)).Adj p.1 p.2)).card -
           specialReserveRate (i j) * (P j).card| <
           η*(j.elim (fun _ => (n:ℝ)) (fun _ => (n:ℝ)^2)) := by
-  obtain ⟨N,hN⟩ := eventual_specialReserve_test_budget C η hC hη
-  refine ⟨max 1 N,?_⟩
   intro n hn V _ _ J K _ _ retained P i hEdge hInj hDegree hCut hJ hK
-  have hnPos : (0:ℝ) < n := by
-    exact_mod_cast (show 0 < n from (le_max_left 1 N).trans hn)
+  obtain ⟨hnPosNat,hBudget⟩ := reserveTestOrder_spec C η hC hη n hn
+  have hnPos : (0:ℝ) < n := by exact_mod_cast hnPosNat
   let M : J ⊕ K → ℝ := Sum.elim (fun _ => (n:ℝ)) (fun _ => (n:ℝ)^2)
   have hM (j : J ⊕ K) : 0 < M j := by cases j <;> dsimp [M] <;> positivity
   have hCard (j : J ⊕ K) : ((P j).card : ℝ) ≤ M j := by
@@ -252,6 +276,6 @@ theorem exists_sampledSpecialReserves_of_bounded_tests
   have hRight := mul_le_mul_of_nonneg_right hK
     (show 0 ≤ 2*Real.exp (-(η^2*(n:ℝ)^2/4)) by positivity)
   exact (show _ ≤ _ from by nlinarith only [hLeft,hRight]).trans_lt
-    (hN n ((le_max_right 1 N).trans hn))
+    hBudget
 
 end OverfullWork.ChenShan

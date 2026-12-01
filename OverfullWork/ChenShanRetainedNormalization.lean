@@ -22,8 +22,9 @@ retained graph. A product cell lies in a designated coarse class.
 The rate of each original edge depends only on its two coarse
 classes. The input degree estimates refer to original neighbors. -/
 theorem exists_retained_normalization {I K : Type*} [Fintype I]
-    (τ ε δ : ℝ) (hτ : 0 < τ) (hε : 0 < ε) (hδ : 0 < δ) :
-    ∃ N : ℕ, ∀ {V : Type*} [Fintype V], N ≤ Fintype.card V →
+    (τ ε δ : ℝ) (hτ : 0 < τ) (hε : 0 < ε) (hδ : 0 < δ)
+    (cellsMax : ℕ := Fintype.card I) (hCellsMax : Fintype.card I ≤ cellsMax := by exact le_rfl) :
+    ∀ {V : Type*} [Fintype V], coarseSamplingOrder cellsMax τ ε δ ≤ Fintype.card V →
       ∀ (G : SimpleGraph V) (U : Finset V) (A : I → Finset V)
         (owner : V → K) (parent : I → K) (request : V → I → Prop)
         (ρ : K → K → ℝ) (d α γ : ℝ),
@@ -50,10 +51,9 @@ theorem exists_retained_normalization {I K : Type*} [Fintype I]
           ε*((A i).card:ℝ) ≤ X.card → ε*((A j).card:ℝ) ≤ Y.card →
           |density (retainedDigraph R) X Y -
             (d/ρ (parent i) (parent j))*density (retainedDigraph G) X Y| ≤ δ+2*γ/ε) := by
-  obtain ⟨N,hN⟩ := exists_coarse_rate_sample (I := I) (K := K) τ ε δ hτ hε hδ
-  refine ⟨N,?_⟩
   intro V _ hn G U A owner parent request ρ d α γ hDis hParent hOpp hCells hAdded
     hSym hρ hd hdρ hα hγ hCap hOrig
+  have hN := exists_coarse_rate_sample (I := I) (K := K) τ ε δ hτ hε hδ cellsMax hCellsMax (V := V)
   let O := originalEdges G U
   obtain ⟨S,hSO,hDegree,hCut⟩ :=
     hN hn O A owner parent (fun a b => d/ρ a b) hParent hCells

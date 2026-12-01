@@ -14,6 +14,12 @@ open scoped Classical
 
 universe u
 
+/-- Host order for ordinary-pair sampling, product-cell normalization
+and their common rounding margin, using an upper bound on the number of clusters. -/
+noncomputable def completedPairSamplingOrder (clusters visits blocks : ℕ) (τ θ ε δ : ℝ) : ℕ :=
+  max (max (coarseSamplingOrder (clusters*(1+(visits+blocks))) τ ε δ)
+    (coarseSamplingOrder (clusters*(visits*blocks)) τ θ δ)) ⌈1/(ε*τ)⌉₊
+
 /-- Normalize the required coarse pairs and sample the remaining pairs.
 The same graph has superregular required coarse pairs (including the
 Hamilton cycle) and superregular pairs at every step of the refined walk.
@@ -26,8 +32,9 @@ theorem exists_completed_pair_geometry_with_sampling_tests {K : Type*} {J T : Ty
     (hε : 0 < ε) (hεOne : ε ≤ 1) (hεOrder : ε₀ ≤ ε)
     (hα : 0 ≤ α) (hγ : 0 ≤ γ)
     (hDegreeBudget : α+δ+γ ≤ ε) (hCleanBudget : ε₀+δ ≤ ε)
-    (hRequiredBudget : 2*(δ+2*γ/θ+2*θ/ε+ε₀+β) < ε) :
-    ∃ N : ℕ, ∀ {V : Type*} [Fintype V], N ≤ Fintype.card V →
+    (hRequiredBudget : 2*(δ+2*γ/θ+2*θ/ε+ε₀+β) < ε)
+    (clusterBound : ℕ := Fintype.card K) (hCluster : Fintype.card K ≤ clusterBound := by exact le_rfl) :
+    ∀ {V : Type*} [Fintype V], completedPairSamplingOrder clusterBound (Fintype.card J) (Fintype.card T) τ θ ε δ ≤ Fintype.card V →
       ∀ (G : SimpleGraph V) (U : Finset V)
         (P : K → Finset V) (m : ℕ) (F : ∀ a, ProductRefinement (J := J) (K := T) (P a) m)
         (owner : V → K) (required : K → K → Prop)
@@ -79,14 +86,26 @@ theorem exists_completed_pair_geometry_with_sampling_tests {K : Type*} {J T : Ty
           |density (retainedDigraph M) X Y-(d/ρ i.1 j.1)*density (retainedDigraph G) X Y| ≤ δ) := by
   -- If the visit type is empty, there are no nonempty test cells to sample.
   let Test := { i : K × Option (J ⊕ T) // Nonempty J }
-  obtain ⟨N,hN⟩ := exists_completed_coarse_pair_sampling (I := Test) (K := K)
-    τ ε δ hτ hε hδ
-  obtain ⟨N',hN'⟩ := exists_retained_normalization (I := K × (J × T)) (K := K)
-    τ θ δ hτ hθ hδ
-  obtain ⟨Nround,hNround⟩ := exists_nat_ge (1/(ε*τ))
-  refine ⟨max (max N N') Nround,?_⟩
+  let ordinaryCells := clusterBound*(1+(Fintype.card J+Fintype.card T))
+  let productCells := clusterBound*(Fintype.card J*Fintype.card T)
+  have hOrdCard : Fintype.card Test ≤ ordinaryCells := by
+    have hSub : Fintype.card Test ≤ Fintype.card (K × Option (J ⊕ T)) :=
+      Fintype.card_le_of_injective _ Subtype.val_injective
+    rw [Fintype.card_prod,Fintype.card_option,Fintype.card_sum,Nat.add_comm _ 1] at hSub
+    exact hSub.trans (Nat.mul_le_mul_right _ hCluster)
+  have hProdCard : Fintype.card (K × (J × T)) ≤ productCells := by
+    simp only [Fintype.card_prod]
+    exact Nat.mul_le_mul_right _ hCluster
+  let N := coarseSamplingOrder ordinaryCells τ ε δ
+  let N' := coarseSamplingOrder productCells τ θ δ
+  let Nround := ⌈1/(ε*τ)⌉₊
+  have hNround : 1/(ε*τ) ≤ (Nround:ℝ) := Nat.le_ceil _
   intro V _ hn G U P m F owner required visit ρ d A cells hSym hIrrefl hOwner hm
     hSymρ hρ hd hdρ hDistinct hAdded hCoarse hWalk hAddedSize hCapacity hOriginal hClean
+  have hN' := exists_retained_normalization (I := K × (J × T)) (K := K)
+    τ θ δ hτ hθ hδ productCells hProdCard (V := V)
+  have hN := exists_completed_coarse_pair_sampling (I := Test) (K := K)
+    τ ε δ hτ hε hδ ordinaryCells hOrdCard (V := V)
   have hSamplingSize := (le_max_left (max N N') Nround).trans hn
   have hRound : 1 ≤ ε*m := by
     have hSize : 1/(ε*τ) ≤ (Fintype.card V:ℝ) :=
@@ -274,13 +293,13 @@ theorem exists_completed_pair_geometry {K : Type*} {J T : Type u}
         (∀ a b, required a b → IsSuperregularPair (retainedDigraph M) ε d (P a) (P b)) ∧
         (∀ w, IsSuperregularPair (retainedDigraph M) ε d
           (A (visit w)) (A (visit (finRotate l w)))) := by
-  obtain ⟨N,hN⟩ := exists_completed_pair_geometry_with_sampling_tests
-    (K := K) (J := J) (T := T) (l := l)
-    τ θ δ ε₀ ε β α γ hτ hθ hδ hε hεOne hεOrder hα hγ
-    hDegreeBudget hCleanBudget hRequiredBudget
-  refine ⟨N,?_⟩
+  refine ⟨completedPairSamplingOrder (Fintype.card K) (Fintype.card J) (Fintype.card T) τ θ ε δ,?_⟩
   intro V _ hn G U P m F owner required visit ρ d A hSym hIrrefl hOwner hm
     hSymρ hρ hd hdρ hDistinct hAdded hCoarse hWalk hAddedSize hCapacity hOriginal hClean
+  have hN := exists_completed_pair_geometry_with_sampling_tests
+    (K := K) (J := J) (T := T) (l := l)
+    τ θ δ ε₀ ε β α γ hτ hθ hδ hε hεOne hεOrder hα hγ
+    hDegreeBudget hCleanBudget hRequiredBudget (Fintype.card K) le_rfl (V := V)
   obtain ⟨M,hSub,hQuota,hDegree,hCoarse',hWalk',_,_⟩ := hN hn G U P m F owner required visit ρ d
     hSym hIrrefl hOwner hm hSymρ hρ hd hdρ hDistinct hAdded hCoarse hWalk hAddedSize
     hCapacity hOriginal hClean

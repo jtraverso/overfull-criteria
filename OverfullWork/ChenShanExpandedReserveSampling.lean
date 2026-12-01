@@ -157,15 +157,8 @@ theorem exists_sampled_reserves_from_expanded_routes
         (∀ i k t, UniformProfileCell (outProfile (reserve i)) (final k)
             ((F k).column t) (Fintype.card T) εFinal ∧
           UniformProfileCell (inProfile (reserve i)) (final k) ((F k).column t) (Fintype.card T) εFinal) := by
-  obtain ⟨N,hN⟩ := exists_spanning_walk_reserves_of_labelled_transfers (Q := Q) (T := T)
-    walk s start hL hg hNoLoop hReq
-    τ θ δ ε₀ ε β α γ η κ ηProfile εProduct εFinal δReserve d d₀
-    hτ hθ hδ hε₀ hε hεOne hεOrder hα hγ hκ hηProfile hd hdOne hdFloor
-    hDegreeBudget hCleanBudget hRequiredBudget hAdjustmentBudget hCenterBudget
-    hWalkBudget hWalkDensity hFinalOne hFinalOrder hδReserve hFinalError hReducedError
-    εProfile hCentered hProfileOrder hProfileFinal hOrdError hReserveThreshold hReserveError
-    hInitialOrder hEditError hProduct hCombined hProductBudget
-  refine ⟨N,?_⟩
+  refine ⟨biSetupReserveSamplingOrder (Fintype.card (Copy (Fin f) I)) (2*L) (Fintype.card T)
+    τ θ ε δ εFinal δReserve,?_⟩
   intro V _ hn G Rbase _ base hCycle initialBase labels hLabels hLabelsSpan O B m u cap
     hOldDis hOldSize hBefore hSub hBeforeDis reach reachAfter width forbidden congestion startCap added
     ηRoute εRoute σ μ hεRoute hεσ hεRouteOne hRouteErr hSlice hDensityMargin hHalf hBudget
@@ -173,6 +166,15 @@ theorem exists_sampled_reserves_from_expanded_routes
     initialCopy hCopy vertexSide hHostBip ω hω sideBase opposite index initial sources clean loss
     hExpand hReach hForbidden hOut hIn hCongestion hTotal hStarts hCap hInitial hInserted
     hBeforeSide hmSize hScale hReduced hClean hProfiles
+  have hN := exists_spanning_walk_reserves_of_labelled_transfers (Q := Q) (T := T)
+    walk s start hL hg hNoLoop hReq
+    τ θ δ ε₀ ε β α γ η κ ηProfile εProduct εFinal δReserve d d₀
+    hτ hθ hδ hε₀ hε hεOne hεOrder hα hγ hκ hηProfile hd hdOne hdFloor
+    hDegreeBudget hCleanBudget hRequiredBudget hAdjustmentBudget hCenterBudget
+    hWalkBudget hWalkDensity hFinalOne hFinalOrder hδReserve hFinalError hReducedError
+    εProfile hCentered hProfileOrder hProfileFinal hOrdError hReserveThreshold hReserveError
+    hInitialOrder hEditError hProduct hCombined hProductBudget
+    (Fintype.card (Copy (Fin f) I)) le_rfl (V := V)
   have hVisits : 0 < Fintype.card (Fin (2*L)) := by rw [Fintype.card_fin]; omega
   obtain ⟨P,hLocal,hWeight,hQuota,hDis,hCover,C,hC,hLoss,F,hCells,hMark⟩ :=
     exists_spanning_refinement_from_expanded_routes G Rbase base s (finRotate f) start hCycle

@@ -15,8 +15,9 @@ open scoped Classical
 relative cell size converts the ambient errors to the local degree and
 density tolerances. -/
 theorem exists_sampledSpecialReserves_cell_discrepancies {I : Type*} [Fintype I]
-    (τ ε δ : ℝ) (hτ : 0 < τ) (hε : 0 < ε) (hδ : 0 < δ) :
-    ∃ N : ℕ, ∀ {V : Type*} [Fintype V] [LinearOrder V], N ≤ Fintype.card V →
+    (τ ε δ : ℝ) (hτ : 0 < τ) (hε : 0 < ε) (hδ : 0 < δ)
+    (cellsMax : ℕ := Fintype.card I) (hCellsMax : Fintype.card I ≤ cellsMax := by exact le_rfl) :
+    ∀ {V : Type*} [Fintype V] [LinearOrder V], specialSamplingOrder cellsMax τ ε δ ≤ Fintype.card V →
       ∀ (G : SimpleGraph V) (A : I → Finset V),
       (∀ j, τ*Fintype.card V ≤ ((A j).card : ℝ)) →
       ∃ w : Sym2 V → Fin 5 × Bool,
@@ -34,10 +35,9 @@ theorem exists_sampledSpecialReserves_cell_discrepancies {I : Type*} [Fintype I]
   let η : ℝ := min 1 (min (δ*τ) (δ*(τ*ε)^2))
   have hη : 0 < η := lt_min (by norm_num) (lt_min (by positivity) (by positivity))
   have hη₂ : η ≤ 2 := (min_le_left _ _).trans (by norm_num)
-  obtain ⟨N,hN⟩ := exists_sampledSpecialReserves_profile_cut_discrepancies
-    (I := I) η hη hη₂
-  refine ⟨N,?_⟩
   intro V _ _ hn G A hCells
+  have hN := exists_sampledSpecialReserves_profile_cut_discrepancies
+    (I := I) η hη hη₂ cellsMax hCellsMax (V := V)
   obtain ⟨w,hOut,hIn,hCut⟩ := hN hn G A
   let n : ℝ := Fintype.card V
   have hn₀ : 0 ≤ n := Nat.cast_nonneg _
@@ -101,10 +101,10 @@ theorem exists_sampledSpecialReserves_preserving_geometry {I : Type*} [Fintype I
         (∀ i j k ℓ, 0 < ℓ → (A j).card = ℓ*(A k).card →
           UniformProfileCell (inProfile (retainedDigraph G)) (A j) (A k) ℓ ε₀ →
           UniformProfileCell (inProfile (sampledSpecialReserves G w i)) (A j) (A k) ℓ ε) := by
-  obtain ⟨N,hN⟩ := exists_sampledSpecialReserves_cell_discrepancies
-    (I := I) τ ε δ hτ hε hδ
-  refine ⟨N,?_⟩
+  refine ⟨specialSamplingOrder (Fintype.card I) τ ε δ,?_⟩
   intro V _ _ hn G A hCells
+  have hN := exists_sampledSpecialReserves_cell_discrepancies
+    (I := I) τ ε δ hτ hε hδ (V := V)
   obtain ⟨w,hOut,hIn,hRect⟩ := hN hn G A hCells
   have hThreshold (i : Fin 5) : specialReserveRate i*ε₀+δ ≤ ε := by
     linarith only [hTol i,hδ]

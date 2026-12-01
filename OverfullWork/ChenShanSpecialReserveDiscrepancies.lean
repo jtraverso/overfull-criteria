@@ -55,8 +55,9 @@ private theorem sampled_adj_retained [LinearOrder V] (G : SimpleGraph V)
 all rectangular counts between disjoint sets. The list may contain
 the coarse clusters, both refinements, and their common refinement. -/
 theorem exists_sampledSpecialReserves_profile_cut_discrepancies {I : Type*} [Fintype I]
-    (η : ℝ) (hη : 0 < η) (hηTwo : η ≤ 2) :
-    ∃ N : ℕ, ∀ {V : Type*} [Fintype V] [LinearOrder V], N ≤ Fintype.card V →
+    (η : ℝ) (hη : 0 < η) (hηTwo : η ≤ 2)
+    (cellsMax : ℕ := Fintype.card I) (hCellsMax : Fintype.card I ≤ cellsMax := by exact le_rfl) :
+    ∀ {V : Type*} [Fintype V] [LinearOrder V], reserveTestOrder (max (10*(cellsMax:ℝ)) 5) η ≤ Fintype.card V →
       ∀ (G : SimpleGraph V) (A : I → Finset V),
       ∃ w : Sym2 V → Fin 5 × Bool,
         (∀ i j v, |profileCount (A j) (outProfile (sampledSpecialReserves G w i) v) -
@@ -69,10 +70,9 @@ theorem exists_sampledSpecialReserves_profile_cut_discrepancies {I : Type*} [Fin
           |(incidences (sampledSpecialReserves G w i) X Y : ℝ) -
             specialReserveRate i * incidences (retainedDigraph G) X Y| <
           η * (Fintype.card V : ℝ)^2) := by
-  let C : ℝ := max (10 * Fintype.card I) 5
-  obtain ⟨N,hN⟩ := exists_sampledSpecialReserves_of_bounded_tests C η
+  let C : ℝ := max (10 * (cellsMax:ℝ)) 5
+  have hN := exists_sampledSpecialReserves_of_bounded_tests C η
     ((by norm_num : (0:ℝ) ≤ 5).trans (le_max_right _ _)) hη hηTwo
-  refine ⟨N,?_⟩
   intro V _ _ hn G A
   let J := Fin 5 × I × V × Bool
   let K := Fin 5 × Finset V × Finset V
@@ -131,7 +131,8 @@ theorem exists_sampledSpecialReserves_profile_cut_discrepancies {I : Type*} [Fin
     simp only [J,Fintype.card_prod,Fintype.card_fin,Fintype.card_bool,Nat.cast_mul,Nat.cast_ofNat]
     calc
       _ = (10 * Fintype.card I : ℝ) * Fintype.card V := by ring
-      _ ≤ _ := mul_le_mul_of_nonneg_right (le_max_left _ _) (Nat.cast_nonneg _)
+      _ ≤ _ := mul_le_mul_of_nonneg_right ((mul_le_mul_of_nonneg_left (by exact_mod_cast hCellsMax : (Fintype.card I:ℝ) ≤ cellsMax)
+        (by norm_num : (0:ℝ) ≤ 10)).trans (le_max_left _ _)) (Nat.cast_nonneg _)
   have hK : (Fintype.card K : ℝ) ≤ C * (4:ℝ)^(Fintype.card V) := by
     simp only [K,Fintype.card_prod,Fintype.card_fin,Fintype.card_finset,Nat.cast_mul,Nat.cast_ofNat,
       Nat.cast_pow]

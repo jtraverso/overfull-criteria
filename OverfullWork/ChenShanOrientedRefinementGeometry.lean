@@ -27,8 +27,9 @@ theorem exists_oriented_reserve_setup_geometry_from_initial_profiles {K : Type*}
     (hAdjustmentBudget : 2*(η+2*ζ/ε₀) ≤ ε₀) (hCenterBudget : η+2*ζ/ε₀ ≤ β)
     (εFinal δReserve d₀ : ℝ) (hFinalOne : εFinal ≤ 1)
     (hFinalOrder : ε ≤ εFinal) (hδReserve : 0 < δReserve)
-    (hFinalError : ∀ i, 2*δReserve+specialReserveRate i*ε ≤ εFinal) :
-    ∃ N : ℕ, ∀ {V : Type*} [Fintype V], N ≤ Fintype.card V →
+    (hFinalError : ∀ i, 2*δReserve+specialReserveRate i*ε ≤ εFinal)
+    (clusterBound : ℕ := Fintype.card K) (hCluster : Fintype.card K ≤ clusterBound := by exact le_rfl) :
+    ∀ {V : Type*} [Fintype V], biSetupReserveSamplingOrder clusterBound (Fintype.card J) (Fintype.card T) τ θ ε δ εFinal δReserve ≤ Fintype.card V →
       ∀ (G : SimpleGraph V) (U : Finset V)
         (Pinitial P : K → Finset V) (B : K × J → Finset V)
         (Cinitial : K → J × T → Finset V)
@@ -117,15 +118,15 @@ theorem exists_oriented_reserve_setup_geometry_from_initial_profiles {K : Type*}
               (P a) ((F a).column k) (Fintype.card T) εFinal ∧
             UniformProfileCell (inProfile (reserve i))
               (P a) ((F a).column k) (Fintype.card T) εFinal)) := by
-  obtain ⟨N,hN⟩ := exists_oriented_reserve_setup_geometry (K := K) (J := J) (T := T) (l := l)
-    τ θ δ ε₀ ε β α γ hτ hθ hδ hε hεOne hεOrder hα hγ hDegreeBudget hCleanBudget
-    hRequiredBudget η ζ εClean εProduct hζ hε₀Pos hε₀One hAdjustmentBudget hCenterBudget
-    εFinal δReserve d₀ hFinalOne hFinalOrder hδReserve hFinalError
-  refine ⟨N,?_⟩
   intro V _ hn G U Pinitial P B Cinitial m F owner required visit ρ d A S parent C edits resize Pclean
     hSym hIrrefl hOwner hm hSymρ hρ hd hdOne hdFloor hdρ hDistinct hAdded hLoss hScale
     hInitialCoarse hInitialWalk hρOne hAddedBudget hOriginalBudget hOldCapacity
     hOldOriginal hCleanBudgetOld hCleanOld order
+  have hN := exists_oriented_reserve_setup_geometry (K := K) (J := J) (T := T) (l := l)
+    τ θ δ ε₀ ε β α γ hτ hθ hδ hε hεOne hεOrder hα hγ hDegreeBudget hCleanBudget
+    hRequiredBudget η ζ εClean εProduct hζ hε₀Pos hε₀One hAdjustmentBudget hCenterBudget
+    εFinal δReserve d₀ hFinalOne hFinalOrder hδReserve hFinalError
+    clusterBound hCluster (V := V)
   obtain ⟨M,w,hSub,hDis,hHost,hOrientation,hCoarse,hWalk,hReduced,hProfiles⟩ :=
     hN hn G U Pinitial P B Cinitial m F owner required visit ρ d hSym hIrrefl hOwner hm
       hSymρ hρ hd hdOne hdFloor hdρ hDistinct hAdded hLoss hScale hInitialCoarse

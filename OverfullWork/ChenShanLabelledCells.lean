@@ -288,11 +288,11 @@ theorem exists_retained_normalization_from_labelled_cells {K : Type*} [Fintype I
           ε*((A i).card:ℝ) ≤ X.card → ε*((A j).card:ℝ) ≤ Y.card →
           |density (retainedDigraph R) X Y -
             (d/ρ (parent i) (parent j))*density (retainedDigraph G) X Y| ≤ δ+2*γ/ε) := by
-  obtain ⟨N,hN⟩ := exists_retained_normalization (I := I) (K := K) τ ε δ hτ hε hδ
-  refine ⟨N,?_⟩
+  refine ⟨coarseSamplingOrder (Fintype.card I) τ ε δ,?_⟩
   intro V _ hn G labels B C O m u loss owner parent request ρ d ε₀ α γ
     hLabels hB hCover hO hDis hOriginal hFinal hLoss hParent hOpp hMin
     hSym hρ hρ₁ hd hdρ hα hγ hAddedBudget hError hOldCap hOldDegree A U
+  have hN := exists_retained_normalization (I := I) (K := K) τ ε δ hτ hε hδ (V := V)
   have hC (l : L) (i : I) : C l i ⊆ labels l := by
     intro v hv
     have h : v ∈ univ.biUnion (C l) := mem_biUnion.mpr ⟨i,mem_univ _,hv⟩

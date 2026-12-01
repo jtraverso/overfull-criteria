@@ -16,6 +16,12 @@ open scoped Classical
 
 universe u
 
+/-- Host order for normalization and sampling all five reserves. -/
+noncomputable def biSetupReserveSamplingOrder (clusters visits blocks : ℕ)
+    (τ θ ε δ εFinal δReserve : ℝ) : ℕ :=
+  max (completedPairSamplingOrder clusters visits blocks τ θ ε δ)
+    (specialSamplingOrder (clusters*(1+(visits+blocks))) τ εFinal δReserve)
+
 /-- One labeling supplies regular reduced pairs, superregular cycle and walk
 pairs, and both uniform refinements. Label zero is oriented.
 Regularity of adjusted pairs comes from the original coarse pairs.
@@ -32,8 +38,9 @@ theorem exists_oriented_reserve_setup_geometry {K : Type*} {J T : Type u}
     (hAdjustmentBudget : 2*(η+2*ζ/ε₀) ≤ ε₀) (hCenterBudget : η+2*ζ/ε₀ ≤ β)
     (εFinal δReserve d₀ : ℝ) (hFinalOne : εFinal ≤ 1)
     (hFinalOrder : ε ≤ εFinal) (hδReserve : 0 < δReserve)
-    (hFinalError : ∀ i, 2*δReserve+specialReserveRate i*ε ≤ εFinal) :
-    ∃ N : ℕ, ∀ {V : Type*} [Fintype V], N ≤ Fintype.card V →
+    (hFinalError : ∀ i, 2*δReserve+specialReserveRate i*ε ≤ εFinal)
+    (clusterBound : ℕ := Fintype.card K) (hCluster : Fintype.card K ≤ clusterBound := by exact le_rfl) :
+    ∀ {V : Type*} [Fintype V], biSetupReserveSamplingOrder clusterBound (Fintype.card J) (Fintype.card T) τ θ ε δ εFinal δReserve ≤ Fintype.card V →
       ∀ (G : SimpleGraph V) (U : Finset V)
         (Pinitial P : K → Finset V) (B : K × J → Finset V)
         (Cinitial : K → J × T → Finset V)
@@ -118,15 +125,19 @@ theorem exists_oriented_reserve_setup_geometry {K : Type*} {J T : Type u}
               (P a) ((F a).column k) (Fintype.card T) εFinal ∧
             UniformProfileCell (inProfile (reserve i))
               (P a) ((F a).column k) (Fintype.card T) εFinal)) := by
-  obtain ⟨N,hN⟩ := exists_completed_pair_geometry_with_sampling_tests (K := K) (J := J) (T := T) (l := l)
-    τ θ δ ε₀ ε β α γ hτ hθ hδ hε hεOne hεOrder hα hγ hDegreeBudget hCleanBudget hRequiredBudget
-  obtain ⟨N',hN'⟩ := exists_sampledSpecialReserves_cell_discrepancies (I := K × Option (J ⊕ T))
-    τ εFinal δReserve hτ (hε.trans_le hFinalOrder) hδReserve
-  refine ⟨max N N',?_⟩
+  let cellBound := clusterBound*(1+(Fintype.card J+Fintype.card T))
+  have hCard : Fintype.card (K × Option (J ⊕ T)) ≤ cellBound := by
+    simp only [Fintype.card_prod,Fintype.card_option,Fintype.card_sum,Nat.add_comm _ 1]
+    exact Nat.mul_le_mul_right _ hCluster
+  let N := completedPairSamplingOrder clusterBound (Fintype.card J) (Fintype.card T) τ θ ε δ
+  let N' := specialSamplingOrder cellBound τ εFinal δReserve
   intro V _ hn G U Pinitial P B Cinitial m F owner required visit ρ d A S parent C lost edits resize
     hSym hIrrefl hOwner hm
     hSymρ hρ hd hdOne hdFloor hdρ hDistinct hAdded hLoss hScale hInitialCoarse hInitialWalk
     hρOne hAddedBudget hOriginalBudget hOldCapacity hOldOriginal hCleanBudgetOld hCleanOld
+  have hN := exists_completed_pair_geometry_with_sampling_tests (K := K) (J := J) (T := T) (l := l)
+    τ θ δ ε₀ ε β α γ hτ hθ hδ hε hεOne hεOrder hα hγ hDegreeBudget hCleanBudget
+    hRequiredBudget clusterBound hCluster (V := V)
   have hTransport (i j : K ⊕ (K × J))
       (hReg : IsUniform (retainedDigraph G) η (Pinitial (parent i)) (Pinitial (parent j)))
       (hDensity : density (retainedDigraph G) (Pinitial (parent i)) (Pinitial (parent j)) =
@@ -207,6 +218,9 @@ theorem exists_oriented_reserve_setup_geometry {K : Type*} {J T : Type u}
     · rw [← (F a).columns_cover]
       exact mem_biUnion.mpr ⟨k,mem_univ _,hx⟩
   intro order
+  let _ := order
+  have hN' := exists_sampledSpecialReserves_cell_discrepancies (I := K × Option (J ⊕ T))
+    τ εFinal δReserve hτ (hε.trans_le hFinalOrder) hδReserve cellBound hCard (V := V)
   obtain ⟨w,hOut,hIn,hCuts⟩ := hN' ((le_max_right N N').trans hn) M cells hSizes
   have hDis (a b : K) (hab : a ≠ b) : Disjoint (P a) (P b) :=
     disjoint_left.mpr fun x ha hb => hab ((hOwner a x ha).symm.trans (hOwner b x hb))
@@ -420,15 +434,16 @@ theorem exists_oriented_reserve_pair_geometry {K : Type*} {J T : Type u}
         (∀ i a b, required a b → IsLowerSuperregularPair (reserve i) εFinal d₀ (P a) (P b)) ∧
         (∀ i w, IsLowerSuperregularPair (reserve i) εFinal d₀
           (A (visit w)) (A (visit (finRotate l w)))) := by
-  obtain ⟨N,hN⟩ := exists_oriented_reserve_setup_geometry (K := K) (J := J) (T := T) (l := l)
-    τ θ δ ε₀ ε β α γ hτ hθ hδ hε hεOne hεOrder hα hγ hDegreeBudget hCleanBudget
-    hRequiredBudget η ζ εClean εProduct hζ hε₀Pos hε₀One hAdjustmentBudget hCenterBudget
-    εFinal δReserve d₀ hFinalOne hFinalOrder hδReserve hFinalError
-  refine ⟨N,?_⟩
+  refine ⟨biSetupReserveSamplingOrder (Fintype.card K) (Fintype.card J) (Fintype.card T)
+    τ θ ε δ εFinal δReserve,?_⟩
   intro V _ hn G U Pinitial P B Cinitial m F owner required visit ρ d A S parent C lost edits resize
     hSym hIrrefl hOwner hm hSymρ hρ hd hdOne hdFloor hdρ hDistinct hAdded hLoss hScale
     hInitialCoarse hInitialWalk hρOne hAddedBudget hOriginalBudget hOldCapacity
     hOldOriginal hCleanBudgetOld hCleanOld order
+  have hN := exists_oriented_reserve_setup_geometry (K := K) (J := J) (T := T) (l := l)
+    τ θ δ ε₀ ε β α γ hτ hθ hδ hε hεOne hεOrder hα hγ hDegreeBudget hCleanBudget
+    hRequiredBudget η ζ εClean εProduct hζ hε₀Pos hε₀One hAdjustmentBudget hCenterBudget
+    εFinal δReserve d₀ hFinalOne hFinalOrder hδReserve hFinalError (Fintype.card K) le_rfl (V := V)
   obtain ⟨M,w,hSub,hDis,hHost,hOrientation,hCoarse,hWalk,_,_⟩ :=
     hN hn G U Pinitial P B Cinitial m F owner required visit ρ d hSym hIrrefl hOwner hm
       hSymρ hρ hd hdOne hdFloor hdρ hDistinct hAdded hLoss hScale hInitialCoarse

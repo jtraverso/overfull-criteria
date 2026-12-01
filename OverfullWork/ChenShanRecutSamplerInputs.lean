@@ -1,6 +1,8 @@
 module
 
 public import OverfullWork.ChenShanUniformAssembledRecut
+public import OverfullWork.ChenShanRetainedRefinement
+public import OverfullWork.ChenShanSpanningReserveSampling
 import Mathlib.Tactic
 
 @[expose] public section
@@ -173,6 +175,21 @@ theorem recut_initial_cell_scale (labels parts cell lost growth : ℕ)
     _ ≤ _ := by
       exact mul_le_mul_of_nonneg_right hScale (by positivity)
 
+/-- The three copies per interval have a common cardinal bound before
+the reduced quotient is known. -/
+theorem FixedDensityRecut.expanded_cluster_card_le
+    {V I : Type*} [Fintype V] [Fintype I]
+    {D : Digraph V} {a : V → Bool} {ν τ α d ε θMax : ℝ}
+    {kMin K f q L cellMin bOther m₀ : ℕ}
+    (R : FixedDensityRecut (I := I) D a ν τ α d ε θMax kMin K f q L cellMin bOther m₀) :
+    Fintype.card (Copy (Fin f) I) ≤ 3*f*K := by
+  simp only [Copy,Fintype.card_prod,Fintype.card_fin,
+    show Fintype.card ExpandedCycleVisit = 3 by decide]
+  calc
+    f*(Fintype.card I*3) ≤ f*(K*3) :=
+      Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ R.cluster_upper)
+    _ = 3*f*K := by ring
+
 /-- The two retained shores have the prescribed equal size, and the
 recut threshold leaves at least one original shore's worth of vertices. -/
 theorem FixedDensityRecut.retained_sampler_order
@@ -201,6 +218,80 @@ theorem FixedDensityRecut.retained_sampler_order
   have hRetain := R.shore_card false
   rw [card_sdiff_of_subset (R.deleted false).1,hSide] at hRetain
   omega
+
+/-- A uniform lower bound on the fraction of retained vertices in each
+product cell, using the upper bound from the regularity partition. -/
+noncomputable def recutReserveFraction (K f L blocks : ℕ) : ℝ :=
+  1/(1+((3*f*K*(2*(L+1))*blocks:ℕ):ℝ))
+
+/-- The common reserve threshold applies to the retained type of any
+recut under the fixed bound on the original reduced order. -/
+theorem FixedDensityRecut.retained_reserve_sampling_scales
+    {V I T : Type*} [Fintype V] [Fintype I] [Fintype T]
+    {D : Digraph V} {a : V → Bool} {ν τ α d ε θMax : ℝ}
+    {kMin K f q L cellMin bOther m₀ : ℕ}
+    (R : FixedDensityRecut (I := I) D a ν τ α d ε θMax kMin K f q L cellMin bOther m₀)
+    (hSides : ∀ b, Fintype.card (Side a b) = m₀)
+    (hα : α ≤ 1)
+    (θ μ σ η εTest γ cleanTol profileError weightError εSample δ εFinal δReserve : ℝ)
+    (hMargins : SampledRecutTransferMargins R θ μ σ η εTest γ cleanTol profileError weightError) :
+    let support := R.shore false ∪ R.shore true
+    let fraction := recutReserveFraction K f L (Fintype.card T)
+    let cutoff := biSetupReserveSamplingOrder (3*f*K) (2*(L+1)) (Fintype.card T)
+      fraction θ εSample δ εFinal δReserve
+    cutoff ≤ m₀ →
+    0 < fraction ∧ cutoff ≤ Fintype.card support ∧
+    ∀ (P : Copy (Fin f) I → Finset support) (m : ℕ)
+      (_ : ∀ b, ProductRefinement (J := Fin (2*(L+1))) (K := T) (P b) m),
+      Pairwise (fun b c => Disjoint (P b) (P c)) → univ.biUnion P = univ →
+      fraction*(Fintype.card support:ℝ) ≤ m := by
+  intro support fraction cutoff hCutoff
+  let deletedBound := bOther*(12*K*q*(2*(L+1)))
+  have hK : 1 ≤ K := (Nat.succ_le_of_lt R.h_pos).trans (by
+    have hc := side_card_add R.side
+    rw [R.side_card false,R.side_card true] at hc
+    have hi := R.cluster_upper
+    omega)
+  have hBudget : ((K*(deletedBound+6*q*(2*(L+1))):ℕ):ℝ) ≤ α*m₀/4 := by
+    exact hMargins.2.2.2.2.2.1
+  have hBound : deletedBound ≤ K*(deletedBound+6*q*(2*(L+1))) := by
+    calc
+      _ ≤ deletedBound+6*q*(2*(L+1)) := Nat.le_add_right _ _
+      _ = 1*(deletedBound+6*q*(2*(L+1))) := by simp
+      _ ≤ _ := Nat.mul_le_mul_right _ hK
+  have hCut : 2*deletedBound ≤ m₀ := by
+    have hh : (deletedBound:ℝ) ≤ α*m₀/4 := (Nat.cast_le.mpr hBound).trans hBudget
+    have hhα := mul_le_mul_of_nonneg_right hα (Nat.cast_nonneg (α := ℝ) m₀)
+    have hh' : (2:ℝ)*deletedBound ≤ m₀ := by
+      linarith only [hh,hhα,Nat.cast_nonneg (α := ℝ) m₀]
+    exact_mod_cast hh'
+  obtain ⟨hCard,hOrder⟩ := R.retained_sampler_order hSides hCut
+  have hFraction : 0 < fraction := by
+    dsimp only [fraction,recutReserveFraction]
+    positivity
+  refine ⟨hFraction,hCutoff.trans ?_,?_⟩
+  · change m₀ ≤ Fintype.card (R.shore false ∪ R.shore true : Finset V)
+    rw [hCard]
+    exact hOrder
+  · intro P m F hDis hSpan
+    have hMember (x : support) : ∃ b, x ∈ P b := by
+      have hx := hSpan.symm ▸ (mem_univ x : x ∈ (univ : Finset support))
+      obtain ⟨b,_,hxb⟩ := mem_biUnion.mp hx
+      exact ⟨b,hxb⟩
+    let _ : DecidableEq support := Classical.decEq _
+    have hCover : univ.biUnion P = univ := by
+      ext x
+      obtain ⟨b,hxb⟩ := hMember x
+      exact ⟨fun _ => mem_univ _,fun _ => mem_biUnion.mpr ⟨b,mem_univ _,hxb⟩⟩
+    apply spanning_product_cell_scale P m F hDis hCover
+    simp only [Fintype.card_fin]
+    have hCells : Fintype.card (Copy (Fin f) I)*(2*(L+1))*Fintype.card T ≤
+        3*f*K*(2*(L+1))*Fintype.card T :=
+      Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ R.expanded_cluster_card_le)
+    dsimp only [fraction,recutReserveFraction]
+    rw [one_div,mul_comm,← div_eq_mul_inv]
+    exact (div_le_one (by positivity)).mpr
+      ((Nat.cast_le.mpr hCells).trans (le_add_of_nonneg_left zero_le_one))
 
 /-- Choose the two errors in the cleaned profile estimates before sampling any cell. -/
 theorem exists_recut_profile_error_caps (f : ℕ) (ηProfile : ℝ) (hf : 0 < f) (hη : 0 < ηProfile) :

@@ -150,8 +150,9 @@ theorem mergeCoarsePairGraphs_superregular {V K : Type*} [Fintype V]
 that already handles the required pairs. The estimates refer to
 the merged graph itself. -/
 theorem exists_completed_coarse_pair_sampling {I K : Type*} [Fintype I]
-    (τ ε δ : ℝ) (hτ : 0 < τ) (hε : 0 < ε) (hδ : 0 < δ) :
-    ∃ N : ℕ, ∀ {V : Type*} [Fintype V], N ≤ Fintype.card V →
+    (τ ε δ : ℝ) (hτ : 0 < τ) (hε : 0 < ε) (hδ : 0 < δ)
+    (cellsMax : ℕ := Fintype.card I) (hCellsMax : Fintype.card I ≤ cellsMax := by exact le_rfl) :
+    ∀ {V : Type*} [Fintype V], coarseSamplingOrder cellsMax τ ε δ ≤ Fintype.card V →
       ∀ (G R : SimpleGraph V) (A : I → Finset V)
         (owner : V → K) (parent : I → K) (required : K → K → Prop) (rate : K → K → ℝ),
       R ≤ G → (∀ a b, required a b ↔ required b a) →
@@ -167,9 +168,8 @@ theorem exists_completed_coarse_pair_sampling {I K : Type*} [Fintype I]
           ∀ X ⊆ A i, ∀ Y ⊆ A j, ε*((A i).card:ℝ) ≤ X.card → ε*((A j).card:ℝ) ≤ Y.card →
           |density (retainedDigraph M) X Y -
             rate (parent i) (parent j)*density (retainedDigraph G) X Y| ≤ δ) := by
-  obtain ⟨N,hN⟩ := exists_coarse_rate_sample (I := I) (K := K) τ ε δ hτ hε hδ
-  refine ⟨N,?_⟩
   intro V _ hn G R A owner parent required rate hRG hSym hParent hCells hSymRate hRate₀ hRate₁
+  have hN := exists_coarse_rate_sample (I := I) (K := K) τ ε δ hτ hε hδ cellsMax hCellsMax (V := V)
   obtain ⟨S,hSG,hDegree,hCut⟩ := hN hn G A owner parent rate hParent hCells
     hSymRate hRate₀ hRate₁
   let M := mergeCoarsePairGraphs owner required hSym R S

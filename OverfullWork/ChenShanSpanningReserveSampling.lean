@@ -45,8 +45,10 @@ theorem exists_spanning_walk_reserves
     (hReserveThreshold : ∀ i, specialReserveRate i*εProfile+δReserve ≤ εFinal)
     (hReserveError : (2+εProfile)*δReserve ≤ (εFinal-εProfile)*εFinal)
     (hInitialOrder : ηProfile+2*γ ≤ ε₀)
-    (hEditError : (2+ηProfile)*(2*γ) ≤ (ε₀-ηProfile)*ε₀) :
-    ∃ N : ℕ, ∀ {V : Type*} [Fintype V], N ≤ Fintype.card V →
+    (hEditError : (2+ηProfile)*(2*γ) ≤ (ε₀-ηProfile)*ε₀)
+    (clusterBound : ℕ := Fintype.card (Copy (Fin f) I))
+    (hCluster : Fintype.card (Copy (Fin f) I) ≤ clusterBound := by exact le_rfl) :
+    ∀ {V : Type*} [Fintype V], biSetupReserveSamplingOrder clusterBound (2*L) (Fintype.card T) τ θ ε δ εFinal δReserve ≤ Fintype.card V →
       ∀ (G : SimpleGraph V) (initial clean P : Copy (Fin f) I → Finset V) (a m : ℕ)
         (F₀ : ∀ k, ProductRefinement (J := Fin (2*L)) (K := T) (clean k) a)
         (F : ∀ k, ProductRefinement (J := Fin (2*L)) (K := T) (P k) m),
@@ -96,15 +98,15 @@ theorem exists_spanning_walk_reserves
             ((F k).column t) (Fintype.card T) εFinal ∧
           UniformProfileCell (inProfile (reserve i)) (P k) ((F k).column t) (Fintype.card T) εFinal) := by
   let : Nonempty (Fin (2*L)) := ⟨⟨0,by omega⟩⟩
-  obtain ⟨N,hN⟩ := exists_oriented_reserve_setup_geometry_from_initial_profiles
+  intro V _ hn G initial clean P a m F₀ F requiredPair A U ρ B C edits resize
+    hSub hDis hCover hMarked hWithin hGrow hm hScale hReg hClean hEdit hOriginalBudget
+    hOldCapacity hOldOriginal hInitial
+  have hN := exists_oriented_reserve_setup_geometry_from_initial_profiles
     (K := Copy (Fin f) I) (J := Fin (2*L)) (T := T) (l := walk.length)
     τ θ δ ε₀ ε β α γ hτ hθ hδ hε hεOne hεOrder hα hγ hDegreeBudget hCleanBudget
     hRequiredBudget η γ ε₀ εProduct hγ hε₀ (hεOrder.trans hεOne) hAdjustmentBudget
     hCenterBudget εFinal δReserve d₀ hFinalOne hFinalOrder hδReserve hFinalError
-  refine ⟨N,?_⟩
-  intro V _ hn G initial clean P a m F₀ F requiredPair A U ρ B C edits resize
-    hSub hDis hCover hMarked hWithin hGrow hm hScale hReg hClean hEdit hOriginalBudget
-    hOldCapacity hOldOriginal hInitial
+    clusterBound hCluster (V := V)
   have hPart (x : V) : ∃ k, x ∈ P k := by
     have hx : x ∈ univ.biUnion P := by rw [hCover]; exact mem_univ x
     obtain ⟨k,_,hk⟩ := mem_biUnion.mp hx
@@ -197,7 +199,7 @@ theorem exists_spanning_walk_reserves
       mul_le_mul_of_nonneg_right hInitialOrder (Nat.cast_nonneg (α := ℝ) (P k).card)]
   intro order
   obtain ⟨M,w,hMG,hSep,hHost,hOrientation,hCoarse,hWalk,hReduced,hProfiles⟩ :=
-    hN hn G U initial P A B m F owner requiredPair walk.visits center d
+    hN (by simpa only [Fintype.card_fin] using hn) G U initial P A B m F owner requiredPair walk.visits center d
       (required_symm s (finRotate f) start) (fun k hk => hNoLoop k (hReq k k hk))
       hOwner hm hSym (fun b c => (hCenter b c).1) hd.le hdOne hdFloor
       (fun b c => (hCenter b c).2.1) hDistinct
@@ -248,8 +250,10 @@ theorem exists_spanning_walk_reserves_of_labelled_transfers
     (hInitialOrder : ηProfile+2*γ ≤ ε₀)
     (hEditError : (2+ηProfile)*(2*γ) ≤ (ε₀-ηProfile)*ε₀)
     (hProduct : 0 ≤ εProduct) (hCombined : εProduct+γ ≤ α)
-    (hProductBudget : ηProfile*(1+κ)+κ ≤ εProduct) :
-    ∃ N : ℕ, ∀ {V : Type*} [Fintype V], N ≤ Fintype.card V →
+    (hProductBudget : ηProfile*(1+κ)+κ ≤ εProduct)
+    (clusterBound : ℕ := Fintype.card (Copy (Fin f) I))
+    (hCluster : Fintype.card (Copy (Fin f) I) ≤ clusterBound := by exact le_rfl) :
+    ∀ {V : Type*} [Fintype V], biSetupReserveSamplingOrder clusterBound (2*L) (Fintype.card T) τ θ ε δ εFinal δReserve ≤ Fintype.card V →
       ∀ (G : SimpleGraph V) (initial P : Copy (Fin f) I → Finset V)
         (labels : Q → Finset V)
         (O C : Q → Copy (Fin f) I × (Fin (2*L) × T) → Finset V)
@@ -304,17 +308,17 @@ theorem exists_spanning_walk_reserves_of_labelled_transfers
             ((F k).column t) (Fintype.card T) εFinal ∧
           UniformProfileCell (inProfile (reserve i)) (P k) ((F k).column t) (Fintype.card T) εFinal) := by
   let : Nonempty (Fin (2*L)) := ⟨⟨0,by omega⟩⟩
-  obtain ⟨N,hN⟩ := exists_spanning_walk_reserves (T := T) walk s start hL hg hNoLoop hReq
+  intro V _ hn G initial P labels O C m u cap F requiredPair A old clean U ρ
+    hLabels hO hC hOldDis hOldSize hCells hLoss hLocalEdit
+    hSub hDis hCover hMarked hWithin hm hScale hReg hClean hTests hInitial
+  have hN := exists_spanning_walk_reserves (T := T) walk s start hL hg hNoLoop hReq
     τ θ δ ε₀ ε β α γ η κ ηProfile εProduct εFinal δReserve d d₀
     hτ hθ hδ hε₀ hε hεOne hεOrder hα hγ hκ hηProfile hd hdOne hdFloor
     hDegreeBudget hCleanBudget hRequiredBudget hAdjustmentBudget hCenterBudget
     hWalkBudget hWalkDensity hFinalOne hFinalOrder hδReserve hFinalError hReducedError
     εProfile hCentered hProfileOrder hProfileFinal hOrdError hReserveThreshold hReserveError
     hInitialOrder hEditError
-  refine ⟨N,?_⟩
-  intro V _ hn G initial P labels O C m u cap F requiredPair A old clean U ρ
-    hLabels hO hC hOldDis hOldSize hCells hLoss hLocalEdit
-    hSub hDis hCover hMarked hWithin hm hScale hReg hClean hTests hInitial
+    clusterBound hCluster (V := V)
   let F₀ := labelledProductRefinement labels hLabels O hO hOldDis clean m hOldSize
     (fun _ => rfl)
   have hPart (x : V) : ∃ k, x ∈ P k := by

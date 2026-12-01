@@ -13,15 +13,14 @@ open Finset SimpleGraph DirectedRobustExpansion DirectedRegularPairs
 open scoped Classical
 
 private theorem ordered_test_budget (C η : ℝ) (hC : 0 ≤ C) (hη : 0 < η) :
-    ∃ N : ℕ, ∀ (n : ℕ), N ≤ n →
+    ∀ (n : ℕ), reserveTestOrder C η ≤ n →
       ∀ {J K : Type*} [Fintype J] [Fintype K],
       (Fintype.card J : ℝ) ≤ C*n → (Fintype.card K : ℝ) ≤ C*(4:ℝ)^n →
       let M : J ⊕ K → ℝ := Sum.elim (fun _ => (n:ℝ)) (fun _ => (n:ℝ)^2)
       (0:ℝ) < n ∧ (∑ j, 2*Real.exp (-((η*M j)^2/(4*M j)))) < 1 := by
-  obtain ⟨N,hN⟩ := eventual_specialReserve_test_budget C η hC hη
-  refine ⟨max 1 N,?_⟩
   intro n hn J K _ _ hJ hK M
-  have hnPos : (0:ℝ) < n := by exact_mod_cast (show 0 < n from (le_max_left 1 N).trans hn)
+  obtain ⟨hnPosNat,hBudget⟩ := reserveTestOrder_spec C η hC hη n hn
+  have hnPos : (0:ℝ) < n := by exact_mod_cast hnPosNat
   refine ⟨hnPos,?_⟩
   have hRatio (j : J ⊕ K) : (η*M j)^2/(4*M j) = η^2*M j/4 := by
     have hM : 0 < M j := by cases j <;> dsimp [M] <;> positivity
@@ -30,7 +29,7 @@ private theorem ordered_test_budget (C η : ℝ) (hC : 0 ≤ C) (hη : 0 < η) :
   have hL := mul_le_mul_of_nonneg_right hJ (show 0 ≤ 2*Real.exp (-(η^2*n/4)) by positivity)
   have hR := mul_le_mul_of_nonneg_right hK
     (show 0 ≤ 2*Real.exp (-(η^2*(n:ℝ)^2/4)) by positivity)
-  exact (show _ ≤ _ from by nlinarith only [hL,hR]).trans_lt (hN n ((le_max_right 1 N).trans hn))
+  exact (show _ ≤ _ from by nlinarith only [hL,hR]).trans_lt hBudget
 
 variable {I : Type*} [Fintype I]
 
@@ -40,8 +39,9 @@ the edge count on every disjoint rectangle. For blocks of a coarse
 pair the rates will be constant, so the weighted sum is a scaled
 host count. -/
 theorem exists_normalization_sample
-    (η : ℝ) (hη : 0 < η) (hηTwo : η ≤ 2) :
-    ∃ N : ℕ, ∀ {V : Type*} [Fintype V], N ≤ Fintype.card V →
+    (η : ℝ) (hη : 0 < η) (hηTwo : η ≤ 2)
+    (cellsMax : ℕ := Fintype.card I) (hCellsMax : Fintype.card I ≤ cellsMax := by exact le_rfl) :
+    ∀ {V : Type*} [Fintype V], reserveTestOrder (max (cellsMax:ℝ) 1) η ≤ Fintype.card V →
       ∀ (O : SimpleGraph V) (A : I → Finset V) (p : Sym2 V → ℝ),
       (∀ e, 0 ≤ p e) → (∀ e, p e ≤ 1) →
       ∃ S : SimpleGraph V, S ≤ O ∧
@@ -52,9 +52,8 @@ theorem exists_normalization_sample
           |(incidences (retainedDigraph S) X Y : ℝ) -
             ∑ q ∈ (X ×ˢ Y).filter (fun q => O.Adj q.1 q.2), p s(q.1,q.2)| <
               η*(Fintype.card V : ℝ)^2) := by
-  let C : ℝ := max (Fintype.card I : ℝ) 1
-  obtain ⟨N,hN⟩ := ordered_test_budget C η (zero_le_one.trans (le_max_right _ _)) hη
-  refine ⟨N,?_⟩
+  let C : ℝ := max (cellsMax : ℝ) 1
+  have hN := ordered_test_budget C η (zero_le_one.trans (le_max_right _ _)) hη
   intro V _ hn O A p hp hpOne
   let J := V × I
   let K := Finset V × Finset V
@@ -72,12 +71,13 @@ theorem exists_normalization_sample
   have hJ : (Fintype.card J : ℝ) ≤ C*n := by
     simp only [J,Fintype.card_prod,Nat.cast_mul]
     rw [mul_comm (n:ℝ)]
-    exact mul_le_mul_of_nonneg_right (le_max_left _ _) (Nat.cast_nonneg _)
+    exact mul_le_mul_of_nonneg_right ((by exact_mod_cast hCellsMax : (Fintype.card I:ℝ) ≤ cellsMax).trans
+      (le_max_left _ _)) (Nat.cast_nonneg _)
   have hK : (Fintype.card K : ℝ) ≤ C*(4:ℝ)^n := by
     simp only [K,Fintype.card_prod,Fintype.card_finset,Nat.cast_mul,Nat.cast_pow,Nat.cast_ofNat]
     rw [show (4:ℝ) = 2*2 by norm_num,mul_pow]
     simpa only [one_mul] using
-      mul_le_mul_of_nonneg_right (le_max_right (Fintype.card I : ℝ) 1)
+      mul_le_mul_of_nonneg_right (le_max_right (cellsMax : ℝ) 1)
         (show 0 ≤ (2:ℝ)^n*2^n by positivity)
   obtain ⟨hnPos,hBudget⟩ := hN n hn hJ hK
   have hM (j : J ⊕ K) : 0 < M j := by cases j <;> dsimp [M] <;> positivity
@@ -142,8 +142,9 @@ theorem exists_normalization_sample
 sample gives relative degree and density discrepancies on all the
 listed test cells. -/
 theorem exists_coarse_rate_sample {I K : Type*} [Fintype I]
-    (τ ε δ : ℝ) (hτ : 0 < τ) (hε : 0 < ε) (hδ : 0 < δ) :
-    ∃ N : ℕ, ∀ {V : Type*} [Fintype V], N ≤ Fintype.card V →
+    (τ ε δ : ℝ) (hτ : 0 < τ) (hε : 0 < ε) (hδ : 0 < δ)
+    (cellsMax : ℕ := Fintype.card I) (hCellsMax : Fintype.card I ≤ cellsMax := by exact le_rfl) :
+    ∀ {V : Type*} [Fintype V], coarseSamplingOrder cellsMax τ ε δ ≤ Fintype.card V →
       ∀ (G : SimpleGraph V) (A : I → Finset V)
         (owner : V → K) (parent : I → K) (rate : K → K → ℝ),
       (∀ i x, x ∈ A i → owner x = parent i) →
@@ -160,9 +161,8 @@ theorem exists_coarse_rate_sample {I K : Type*} [Fintype I]
   let η := min 1 (min (δ*τ) (δ*(τ*ε)^2))
   have hη : 0 < η := lt_min (by norm_num) (lt_min (by positivity) (by positivity))
   have hη₂ : η ≤ 2 := (min_le_left _ _).trans (by norm_num)
-  obtain ⟨N,hN⟩ := exists_normalization_sample (I := I) η hη hη₂
-  refine ⟨N,?_⟩
   intro V _ hn G A owner parent rate hParent hCells hSym hRate₀ hRate₁
+  have hN := exists_normalization_sample (I := I) η hη hη₂ cellsMax hCellsMax (V := V)
   let p : Sym2 V → ℝ :=
     Sym2.lift ⟨fun x y => rate (owner x) (owner y),fun x y => hSym (owner x) (owner y)⟩
   have hp (x y : V) : p s(x,y) = rate (owner x) (owner y) := rfl
