@@ -41,11 +41,12 @@ is known. The sampled profiles include every original core vertex. -/
 theorem exists_sampled_anchored_recut_with_transfer_margins
     (ν τ α densityCut : ℝ) (kMin f cellMin bClean bOther z : ℕ)
     (Labels T : Type*) [Fintype Labels] [Fintype T] [Nonempty Labels] [Nonempty T]
-    (κ εMax profileMax β θ₀ C degreeRate ηMax γMax weightError : ℝ)
+    (κ εMax profileMax cleanMax β θ₀ C degreeRate ηMax γMax weightError : ℝ)
     (hν : 0 < ν) (hα : 0 < α) (hαOne : α ≤ 1) (hντ : ν ≤ τ) (hτα : 64*τ ≤ α)
     (hd : 0 < densityCut) (hdν : densityCut ≤ ν/16) (hdα : densityCut ≤ α/32)
     (hf : 0 < f) (hbClean : 0 < bClean) (hbOther : 0 < bOther)
     (hκ : 0 < κ) (hκOne : κ ≤ 1) (hεMax : 0 < εMax) (hProfileMax : 0 < profileMax)
+    (hCleanMax : 0 < cleanMax)
     (hβ : 0 < β) (hβOne : β ≤ 1) (hθ : 0 < θ₀) (hθβ : θ₀ ≤ β/2)
     (hC : 0 < C) (hDegreeRate : 0 < degreeRate)
     (hηMax : 0 < ηMax) (hγMax : 0 < γMax) (hWeight : 0 < weightError) :
@@ -59,6 +60,7 @@ theorem exists_sampled_anchored_recut_with_transfer_margins
     let lower := max kMin (max ⌈16/α⌉₊ ⌈16/ν⌉₊)
     ∃ σ η εTest γ tol cleanTol profileError θMax ε δ cap : ℝ,
       0 < ε ∧ ε ≤ εMax ∧ 0 < δ ∧ 0 < cap ∧ 0 < profileError ∧ profileError ≤ profileMax ∧
+      0 < cleanTol ∧ cleanTol ≤ cleanMax ∧
       ∃ N K Nk Nnum : ℕ,
       RoutedTransferScales (Fintype.card Labels) f (Fintype.card (Fin visits × T))
         congestion (congestion+3) visits 1 (α/2-θ) μ σ ηMax γMax weightError η εTest γ tol Nnum ∧
@@ -128,10 +130,12 @@ theorem exists_sampled_anchored_recut_with_transfer_margins
   have hTol : 0 < tol := by unfold RoutedTransferScales at hScales; tauto
   have hTolUpper : tol ≤ 1/4 := by unfold RoutedTransferScales at hScales; tauto
   let θMax := min (tol/64) (α/32)
-  let cleanTol := min tol (θ/4)
+  let cleanTol := min (min tol (θ/4)) cleanMax
+  have hCleanTol₁ : cleanTol ≤ tol := (min_le_left _ _).trans (min_le_left _ _)
+  have hCleanTol₂ : cleanTol ≤ θ/4 := (min_le_left _ _).trans (min_le_right _ _)
   let profileError : ℝ := min (min θ (1/4)) profileMax
   have hθMax : 0 < θMax := lt_min (by positivity) (by positivity)
-  have hClean : 0 < cleanTol := lt_min hTol (by positivity)
+  have hClean : 0 < cleanTol := lt_min (lt_min hTol (by positivity)) hCleanMax
   have hProf : 0 < profileError := lt_min (lt_min hθPos (by norm_num)) hProfileMax
   have hProfQuarter : profileError ≤ 1/4 := (min_le_left _ _).trans (min_le_right _ _)
   have hProfθ : profileError ≤ θ := (min_le_left _ _).trans (min_le_left _ _)
@@ -158,7 +162,7 @@ theorem exists_sampled_anchored_recut_with_transfer_margins
   let B := K*(bOther*(12*K*q*visits)+6*q*visits)
   let Ninsertion := ⌈4*(B:ℝ)/α⌉₊
   refine ⟨σ,η,εTest,γ,tol,cleanTol,profileError,θMax,ε,δ,cap,hε,
-    hεCap.trans (min_le_left _ _),hδ,hcap,hProf,min_le_right _ _,
+    hεCap.trans (min_le_left _ _),hδ,hcap,hProf,min_le_right _ _,hClean,min_le_right _ _,
     max (max N Nmargin) Ninsertion,K,Nk,Nnum,hScales,?_⟩
   intro W V _ _ emb H _ M side m₀ k a special group D A profile hBig hNk ha hSide
     hCross hExp hDegree hk hHost hGroup hEven hRegular hCap hColour hOld hz
@@ -195,8 +199,7 @@ theorem exists_sampled_anchored_recut_with_transfer_margins
     have h₁ := min_le_right (densityCut/4) (θ/4)
     have h₂ := min_le_right tol (θ/4)
     have h₃ := mul_le_mul_of_nonneg_right hProfQuarter hθPos.le
-    dsimp only [μ,cleanTol]
-    nlinarith only [h₁,h₂,h₃,hθPos.le]
+    nlinarith only [h₁,hCleanTol₂,h₃,hθPos.le]
   have hEst := R.transfer_pair_margins η μ hε.le (hεCap.trans (min_le_right _ _))
     (by dsimp only [μ]; have := min_le_left (densityCut/4) (θ/4); linarith)
   have hProfiles (x : W) :
@@ -208,7 +211,7 @@ theorem exists_sampled_anchored_recut_with_transfer_margins
     linarith only [h]
   · exact le_min (hProfQuarter.trans (by norm_num)) hProfθ
   · intro lost growth hLost hLoss hTarget
-    have hc := mul_le_mul_of_nonneg_right (min_le_left tol (θ/4))
+    have hc := mul_le_mul_of_nonneg_right hCleanTol₁
       (Nat.cast_nonneg (α := ℝ) R.cell)
     obtain ⟨hCosts,_,hSizes⟩ := hMargin lost growth hLost (hLoss.trans hc) hTarget
     exact ⟨hCosts,hSizes⟩

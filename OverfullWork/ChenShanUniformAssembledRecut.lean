@@ -18,11 +18,12 @@ set_option maxHeartbeats 1400000 in
 theorem exists_sampled_anchored_recut_with_assembly
     (ν τ α densityCut : ℝ) (kMin f cellMin bClean bOther z : ℕ)
     (Labels T : Type*) [Fintype Labels] [Fintype T] [Nonempty Labels] [Nonempty T]
-    (κ εMax profileMax β θ₀ C degreeRate ηMax γMax weightError : ℝ)
+    (κ εMax profileMax cleanMax β θ₀ C degreeRate ηMax γMax weightError : ℝ)
     (hν : 0 < ν) (hα : 0 < α) (hαOne : α ≤ 1) (hντ : ν ≤ τ) (hτα : 64*τ ≤ α)
     (hd : 0 < densityCut) (hdν : densityCut ≤ ν/16) (hdα : densityCut ≤ α/32)
     (hf : 0 < f) (hbClean : 0 < bClean) (hbOther : 0 < bOther)
     (hκ : 0 < κ) (hκOne : κ ≤ 1) (hεMax : 0 < εMax) (hProfileMax : 0 < profileMax)
+    (hCleanMax : 0 < cleanMax)
     (hβ : 0 < β) (hβOne : β ≤ 1) (hθ : 0 < θ₀) (hθβ : θ₀ ≤ β/2)
     (hC : 0 < C) (hDegreeRate : 0 < degreeRate)
     (hηMax : 0 < ηMax) (hγMax : 0 < γMax) (hWeight : 0 < weightError) :
@@ -37,6 +38,7 @@ theorem exists_sampled_anchored_recut_with_assembly
     let lower := max kMin (max ⌈16/α⌉₊ ⌈16/ν⌉₊)
     ∃ σ η εTest γ tol cleanTol profileError θMax ε δ cap : ℝ,
       0 < ε ∧ ε ≤ εMax ∧ 0 < δ ∧ 0 < cap ∧ 0 < profileError ∧ profileError ≤ profileMax ∧
+      0 < cleanTol ∧ cleanTol ≤ cleanMax ∧
       ∃ N K Nk Nnum : ℕ,
       RoutedTransferScales (Fintype.card Labels) f (Fintype.card (Fin visits × T))
         congestion (congestion+3) visits 1 (α/2-θ) μ σ ηMax γMax weightError η εTest γ tol Nnum ∧
@@ -73,13 +75,13 @@ theorem exists_sampled_anchored_recut_with_assembly
   intro L q visits congestion θmin θ μ dTest lower
   have hCtor := exists_sampled_anchored_recut_with_transfer_margins.{u,v}
     ν τ α densityCut kMin f cellMin bClean bOther z Labels T
-    κ εMax profileMax β θ₀ C degreeRate ηMax γMax weightError
-    hν hα hαOne hντ hτα hd hdν hdα hf hbClean hbOther hκ hκOne hεMax hProfileMax
+    κ εMax profileMax cleanMax β θ₀ C degreeRate ηMax γMax weightError
+    hν hα hαOne hντ hτα hd hdν hdα hf hbClean hbOther hκ hκOne hεMax hProfileMax hCleanMax
     hβ hβOne hθ hθβ hC hDegreeRate hηMax hγMax hWeight
   obtain ⟨σ,η,εTest,γ,tol,cleanTol,profileError,θMax,ε,δ,cap,
-    hε,hεMax',hδ,hCap,hProfile,hProfileMax',N,K,Nk,Nnum,hScales,hHost⟩ := hCtor
+    hε,hεMax',hδ,hCap,hProfile,hProfileMax',hClean,hCleanMax',N,K,Nk,Nnum,hScales,hHost⟩ := hCtor
   refine ⟨σ,η,εTest,γ,tol,cleanTol,profileError,θMax,ε,δ,cap,
-    hε,hεMax',hδ,hCap,hProfile,hProfileMax',N,K,Nk,Nnum,hScales,?_⟩
+    hε,hεMax',hδ,hCap,hProfile,hProfileMax',hClean,hCleanMax',N,K,Nk,Nnum,hScales,?_⟩
   intro W V hW hV emb H hAdj M side m₀ k a special group D A profile
     hN hNk ha hSides hCross hExpand hMin hDegree hOrder hGroup hEven hReg hCore hColour hRows hSpecial
   obtain ⟨I,hI,minCell,hCell,R,hCert,hProfiles,hMargins⟩ := hHost

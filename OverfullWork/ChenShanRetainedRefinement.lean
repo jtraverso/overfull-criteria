@@ -1,5 +1,6 @@
 module
 
+public import OverfullWork.ChenShanLabelledCoarseChanges
 public import OverfullWork.ChenShanProductRefinementUniformity
 public import OverfullWork.InducedRegularPairs
 
@@ -66,6 +67,41 @@ theorem onSupport_host_cell (F : ProductRefinement (J := J) (K := K) P m)
   exact hP (F.cover ▸ mem_biUnion.mpr ⟨p,mem_univ _,hx⟩)
 
 end ProductRefinement
+
+/-- The final product cell occupies the reciprocal of the total number
+of product cells in a spanning refinement. -/
+theorem spanning_product_cell_scale [Fintype V] (P : I → Finset V) (m : ℕ)
+    (F : ∀ i, ProductRefinement (J := J) (K := K) (P i) m)
+    (hDis : Pairwise (fun i j => Disjoint (P i) (P j)))
+    (hCover : univ.biUnion P = univ) (τ : ℝ)
+    (hScale : τ*((Fintype.card I*Fintype.card J*Fintype.card K:ℕ):ℝ) ≤ 1) :
+    τ*(Fintype.card V:ℝ) ≤ m := by
+  have hTotal : Fintype.card V = Fintype.card I*(Fintype.card J*Fintype.card K*m) := by
+    rw [← card_univ,← hCover,card_biUnion (fun _ _ _ _ h => hDis h)]
+    simp only [fun i => (F i).parent_card,sum_const,card_univ,Nat.nsmul_eq_mul]
+  have hTotal' : Fintype.card V = (Fintype.card I*Fintype.card J*Fintype.card K)*m := by
+    rw [hTotal]
+    simp only [mul_assoc]
+  rw [hTotal',Nat.cast_mul,← mul_assoc]
+  simpa only [one_mul] using mul_le_mul_of_nonneg_right hScale (Nat.cast_nonneg (α := ℝ) m)
+
+/-- Arrivals into the restricted partition are the restrictions of the same
+arrivals in the original type. -/
+theorem coarseAdded_on_support (support : Finset V) (clean P : I → Finset V) :
+    coarseAdded (fun i => (clean i).subtype (· ∈ support)) (fun i => (P i).subtype (· ∈ support)) =
+      (coarseAdded clean P).subtype (· ∈ support) := by
+  ext x
+  simp only [coarseAdded,mem_subtype,mem_biUnion,mem_univ,true_and,mem_sdiff]
+
+/-- A neighborhood test on a restricted cell has exactly the old degree. -/
+theorem filter_card_on_support (support S : Finset V) (hS : S ⊆ support) (p : V → Prop) :
+    (((S.subtype (· ∈ support)).filter (fun x => p x.val)).card) = (S.filter p).card := by
+  have hSub : ((S.subtype (· ∈ support)).filter (fun x => p x.val)) =
+      (S.filter p).subtype (· ∈ support) := by
+    ext x
+    simp only [mem_filter,mem_subtype]
+  rw [hSub,← card_map (Function.Embedding.subtype _),
+    subtype_map_of_mem ((filter_subset p S).trans hS)]
 
 section Profiles
 
