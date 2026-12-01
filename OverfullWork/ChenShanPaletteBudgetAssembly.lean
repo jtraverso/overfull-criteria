@@ -69,7 +69,9 @@ theorem exists_staged_palette_selections_of_sampled_bounds {F C : Type*}
       ((paletteCoreRow ends role (original b) v).card:ℝ) ≤ 2*lambda b*c v) →
     (∀ b side, ((paletteSideCopies ends role (original b) side).card:ℝ) ≤
       (5/4:ℝ)*lambda b*(E side).card) →
-    (∀ side, ((boundary ∩ E side).card:ℝ) ≤ p₁^2*((E side).card:ℝ)/512 ∧
+    (∀ b side, (paletteSideCopies ends role (original b) (!side)).card <
+        (paletteSideCopies ends role (original b) side).card →
+      ((boundary ∩ E side).card:ℝ) ≤ p₁^2*((E side).card:ℝ)/512 ∧
       ((boundary ∩ E side).card:ℝ) ≤ p₂^2*((E side).card:ℝ)/1024) →
     (∀ b side,
       (paletteSideCopies ends role (original b) (!side)).card <
@@ -99,7 +101,9 @@ theorem exists_staged_palette_selections_of_sampled_bounds {F C : Type*}
   have hpLo (b : F ⊕ C) : p₁ ≤ p b := by cases b; exact le_rfl; exact hOrder
   have hLambdaNonneg (b : F ⊕ C) : 0 ≤ lambda b := by cases b; exact hl₁; exact hl₂
   have hInput (b : F ⊕ C) (used : Finset D)
-      (hLoss : ∀ side : Bool, (((boundary ∪ used) ∩ E side).card:ℝ) ≤ (p b)^2*(E side).card/512)
+      (hLoss : ∀ side : Bool, (paletteSideCopies ends role (original b) (!side)).card <
+        (paletteSideCopies ends role (original b) side).card →
+        (((boundary ∪ used) ∩ E side).card:ℝ) ≤ (p b)^2*(E side).card/512)
       (hUsed : ∀ v, (role v).preferredSign ≠ 0 →
         (paletteCopyDegree ends used v:ℝ) ≤ β*p b*c v/400) :
       Nonempty (PaletteBlockSelectionInput ends role (block b) (original b)
@@ -119,24 +123,26 @@ theorem exists_staged_palette_selections_of_sampled_bounds {F C : Type*}
     · rw [hAvailable]
       apply paletteCorrectionCapacity_after_deletions ends role (block b) (original b) _ (p b) (lambda b)
         (paletteExceptionalCap role c (lambda b)) (hp b) (hpOne b) (hLambdaNonneg b)
-      exact fun side hs => ⟨hCount b side,hLoss side,hInitial b side hs⟩
+      exact fun side hs => ⟨hCount b side,hLoss side hs,hInitial b side hs⟩
   apply exists_staged_palette_selections ends role colour block palette boundary
     hFineBlock hCoarseBlock hPalettes hWhole hOld hLow
   · intro f
-    simpa only [sdiff_empty] using hInput (.inl f) ∅ (fun side => by
-      simpa only [union_empty, p, Sum.elim_inl] using (hBoundary side).1) (fun v _ => by
+    simpa only [sdiff_empty] using hInput (.inl f) ∅ (fun side hs => by
+      simpa only [union_empty, p, Sum.elim_inl] using (hBoundary (.inl f) side hs).1) (fun v _ => by
         simp only [paletteCopyDegree, filter_empty, card_empty, Nat.cast_zero]
         exact div_nonneg (mul_nonneg (mul_nonneg hβ hp₁.le) (hc v)) (by norm_num))
   · intro fine hFine g
-    have hLoss := fine_selection_keeps_coarse_budget ends role (fun f => block (.inl f))
-      (fun f => original (.inl f)) fine boundary (univ \ boundary) p₂ lambda₁ hFine hCoarseBudget
-      (fun f => hCount (.inl f) true) (fun f => hCount (.inl f) false)
-      (hBoundary true).2 (hBoundary false).2
     apply hInput (.inr g) (univ.biUnion fine)
-    · intro side
-      cases side
-      · exact hLoss.2
-      · exact hLoss.1
+    · intro side hs
+      have hCost (f : F) : ((fine f ∩ E side).card:ℝ) ≤
+          ((paletteSideCopies ends role (original (.inl f)) side).card:ℝ) := by
+        cases side
+        · exact_mod_cast (hFine f).side_losses.2
+        · exact_mod_cast (hFine f).side_losses.1
+      have h := fine_and_boundary_deletion_budget (E side) boundary fine (fun _ => ∅) p₂ lambda₁
+        (fun _ => by simp) (fun f => (hCost f).trans (hCount (.inl f) side))
+        (hBoundary (.inr g) side hs).2 hCoarseBudget
+      simpa only [union_empty,p,Sum.elim_inr] using h
     · intro v hv
       have hV := fine_selection_exceptional_loss ends role (fun f => block (.inl f))
         (fun f => original (.inl f)) fine (univ \ boundary) k₁ v

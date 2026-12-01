@@ -176,7 +176,9 @@ theorem exists_palette_matchings_of_sampled_bounds
       ((paletteCoreRow edgeEnds role (original b) v).card:ℝ) ≤ 2*lambda b*c v) →
     (∀ b side, ((paletteSideCopies edgeEnds role (original b) side).card:ℝ) ≤
       (5/4:ℝ)*lambda b*(E side).card) →
-    (∀ side, ((boundary ∩ E side).card:ℝ) ≤ p₁^2*((E side).card:ℝ)/512 ∧
+    (∀ b side, (paletteSideCopies edgeEnds role (original b) (!side)).card <
+        (paletteSideCopies edgeEnds role (original b) side).card →
+      ((boundary ∩ E side).card:ℝ) ≤ p₁^2*((E side).card:ℝ)/512 ∧
       ((boundary ∩ E side).card:ℝ) ≤ p₂^2*((E side).card:ℝ)/1024) →
     (∀ b side,
       (paletteSideCopies edgeEnds role (original b) (!side)).card <
