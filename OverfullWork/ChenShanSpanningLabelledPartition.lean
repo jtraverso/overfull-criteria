@@ -109,7 +109,8 @@ theorem exists_spanning_labelled_product_refinement {V K L J T : Type*}
     (hLabel : ∀ l a, P l a ⊆ labels l)
     (hDis : ∀ l, Pairwise (fun i j => Disjoint (P l i) (P l j)))
     (hSize : ∀ l a, (P l a).card = Fintype.card J*(m l+u l))
-    (hSpan : univ.biUnion (labelledCell P) = univ)
+    {support : Finset V}
+    (hSpan : univ.biUnion (labelledCell P) = support)
     (hArr : ∀ l a t, (P l (a,t) \ univ.biUnion (fun j => O l (a,(j,t)))).card ≤ m l+u l) :
     let clean (a : K) := univ.biUnion (fun q : J × T => labelledCell O (a,q))
     let final (a : K) := univ.biUnion (fun t => labelledCell P (a,t))
@@ -119,7 +120,7 @@ theorem exists_spanning_labelled_product_refinement {V K L J T : Type*}
       (∀ l a j t, j ≠ mark a → C l (a,(j,t)) ⊆ clean a) ∧
       (∀ l a j t, (O l (a,(j,t)) \ C l (a,(j,t))).card ≤ (O l (a,(j,t)) \ P l (a,t)).card +
         if j = mark a then (P l (a,t) \ univ.biUnion (fun j' => O l (a,(j',t)))).card else 0) ∧
-      Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = univ ∧
+      Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = support ∧
       ∃ F : ∀ a, ProductRefinement (J := J) (K := T) (final a) (∑ l, (m l+u l)),
         (∀ a q, (F a).cells q = labelledCell C (a,q)) ∧
         ∀ a j, j ≠ mark a → (F a).row j ⊆ clean a := by
@@ -163,7 +164,7 @@ theorem exists_spanning_labelled_product_refinement {V K L J T : Type*}
     obtain ⟨t,_,ht⟩ := mem_biUnion.mp hx
     obtain ⟨v,_,hv⟩ := mem_biUnion.mp hy
     exact disjoint_left.mp (hPDis (fun h => hab (congrArg Prod.fst h))) ht hv
-  have hFinalCov : univ.biUnion final = univ := by
+  have hFinalCov : univ.biUnion final = support := by
     rw [← hSpan]
     ext x
     constructor

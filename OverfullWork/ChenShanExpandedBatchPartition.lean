@@ -28,7 +28,8 @@ theorem exists_spanning_refinement_from_expanded_routes
     (hCycle : ∀ i, R.Adj i (s i))
     (initialBase : I → Finset V)
     (labels : L → Finset V) (hLabels : Pairwise (fun l l' => Disjoint (labels l) (labels l')))
-    (hLabelsSpan : univ.biUnion labels = univ)
+    {support : Finset V}
+    (hLabelsSpan : univ.biUnion labels = support)
     (O : L → Copy W I × (J × T) → Finset V) (B : L → Copy W I × T → Finset V)
     (mark : Copy W I → J) (m u : L → ℕ) (cap : L → T → ℕ)
     (hOldDis : ∀ l, Pairwise (fun i j => Disjoint (O l i) (O l j)))
@@ -96,7 +97,7 @@ theorem exists_spanning_refinement_from_expanded_routes
       let final a := univ.biUnion (fun t => labelledCell P (a,t))
       (∀ x ∈ coarseAdded clean final, ∀ a b q, x ∈ final a → required s r start a b → ∀ j,
         ⌈d*(m j+u j)+loss j (b,q)⌉₊ ≤ ((O j (b,q)).filter (G.Adj x)).card) ∧
-      Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = univ ∧
+      Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = support ∧
       ∃ C : L → Copy W I × (J × T) → Finset V,
         (∀ l i, C l i ⊆ labels l) ∧
         (∀ l a q, (O l (a,q) \ C l (a,q)).card ≤ loss l (a,q)) ∧

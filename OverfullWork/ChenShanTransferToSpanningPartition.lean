@@ -33,8 +33,9 @@ theorem labelled_transfer_spans {V K L T : Type*}
     (hBefore : ∀ l, univ.biUnion (B l) = labels l)
     (hTransfer : ∀ l t, univ.biUnion (fun a => P l (a,t)) =
       univ.biUnion (fun a => B l (a,t)))
-    (hLabelsSpan : univ.biUnion labels = univ) :
-    (∀ l i, P l i ⊆ labels l) ∧ univ.biUnion (labelledCell P) = univ := by
+    {support : Finset V}
+    (hLabelsSpan : univ.biUnion labels = support) :
+    (∀ l i, P l i ⊆ labels l) ∧ univ.biUnion (labelledCell P) = support := by
   have hCover (l : L) : univ.biUnion (P l) = labels l := by
     rw [← hBefore l]
     ext x
@@ -94,7 +95,8 @@ theorem exists_spanning_refinement_after_transfers {V K L J T : Type*}
     [Fintype V] [Fintype K] [Fintype L] [Fintype J] [Fintype T]
     (labels : L → Finset V)
     (hLabels : Pairwise (fun l l' => Disjoint (labels l) (labels l')))
-    (hLabelsSpan : univ.biUnion labels = univ)
+    {support : Finset V}
+    (hLabelsSpan : univ.biUnion labels = support)
     (O : L → K × (J × T) → Finset V)
     (B P : L → K × T → Finset V)
     (mark : K → J) (m u : L → ℕ) (c : L → T → ℕ)
@@ -111,7 +113,7 @@ theorem exists_spanning_refinement_after_transfers {V K L J T : Type*}
     (hCap : ∀ l t, Fintype.card J*u l+c l t ≤ m l+u l) :
     let clean (a : K) := univ.biUnion (fun q : J × T => labelledCell O (a,q))
     let final (a : K) := univ.biUnion (fun t => labelledCell P (a,t))
-    Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = univ ∧
+    Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = support ∧
       ∃ C : L → K × (J × T) → Finset V,
         (∀ l i, C l i ⊆ labels l) ∧
         (∀ l a j t, (O l (a,(j,t)) \ C l (a,(j,t))).card ≤

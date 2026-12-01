@@ -19,7 +19,8 @@ theorem exists_tested_spanning_refinement_after_transfers {V K L J T : Type*}
     (G : SimpleGraph V) [DecidableRel G.Adj]
     (labels : L → Finset V)
     (hLabels : Pairwise (fun l l' => Disjoint (labels l) (labels l')))
-    (hLabelsSpan : univ.biUnion labels = univ)
+    {support : Finset V}
+    (hLabelsSpan : univ.biUnion labels = support)
     (O : L → K × (J × T) → Finset V)
     (B P : L → K × T → Finset V)
     (mark : K → J) (m u : L → ℕ) (c : L → T → ℕ)
@@ -60,7 +61,7 @@ theorem exists_tested_spanning_refinement_after_transfers {V K L J T : Type*}
       (loss l (a,q):ℝ)+1 ≤ (μ/2)*(O l (a,q)).card) ∧
     (∀ x ∈ coarseAdded clean final, ∀ a b q, x ∈ final a → required a b → ∀ j,
       ⌈d*(m j+u j)+loss j (b,q)⌉₊ ≤ ((O j (b,q)).filter (G.Adj x)).card) ∧
-    Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = univ ∧
+    Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = support ∧
       ∃ C : L → K × (J × T) → Finset V,
         (∀ l i, C l i ⊆ labels l) ∧
         (∀ l a q, (O l (a,q) \ C l (a,q)).card ≤ loss l (a,q)) ∧
