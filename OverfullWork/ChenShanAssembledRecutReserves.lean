@@ -11,6 +11,51 @@ namespace OverfullWork.ChenShan.ExpandedCycleVisit
 open Finset SimpleGraph DirectedRobustExpansion DirectedRegularPairs DirectedClusterQuotient
 open scoped Classical
 
+/-- The five reserves on the adjusted recut, together with its partition,
+side membership and both forms of the weighted boundary estimate. -/
+def AssembledRecutReserveCertificate
+    {V I J : Type*} {T : Type} [Fintype V] [Fintype I] [Fintype T]
+    {f L : ℕ} {R₁ : Digraph (Copy (Fin f) I)} {g : Equiv.Perm (Copy (Fin f) I)}
+    {src dst : J → Copy (Fin f) I} {part : J → Bool}
+    (walk : RefinedBiUniversalWalk R₁ g (L+1) src dst part)
+    (G : SimpleGraph V) (a : V → Bool) (side : I → Bool)
+    (s : Equiv.Perm I) (start : I) (support : Finset V)
+    (ω : V → ℝ) (mass share weightError εFinal d₀ : ℝ) : Prop :=
+    let _ : DecidableEq support := Classical.decEq _
+    ∃ (P : Copy (Fin f) I → Finset V) (m : ℕ)
+      (F : ∀ b, ProductRefinement (J := Fin (2*(L+1))) (K := T) (P b) m)
+      (hP : ∀ b, P b ⊆ support),
+      Pairwise (fun b c => Disjoint (P b) (P c)) ∧ univ.biUnion P = support ∧
+      (∀ b x, x ∈ P b → a x = side b.2.1) ∧
+      (∑ x ∈ (univ : Finset (Fin f)).biUnion (fun w => P (w,start,.forward)), ω x)
+        ≤ share+weightError*mass ∧
+      let G' : SimpleGraph support := G.comap Subtype.val
+      let P' k := (P k).subtype (· ∈ support)
+      let F' k := (F k).onSupport support (hP k)
+      let A' (i : Copy (Fin f) I × Fin (2*(L+1))) := (F' i.1).row i.2
+      let requiredPair := required s (finRotate f) start
+      (∑ x ∈ (univ : Finset (Fin f)).biUnion (fun w => P' (w,start,.forward)), ω x.val)
+        ≤ share+weightError*mass ∧
+      ∀ order : LinearOrder support,
+      ∃ (M : SimpleGraph support) (w : Sym2 support → Fin 5 × Bool), M ≤ G' ∧
+        let reserve := @sampledSpecialReserves support order M w
+        Pairwise (fun i j => Disjoint (unorderedReserveEdges (reserve i))
+          (unorderedReserveEdges (reserve j))) ∧
+        (∀ i, unorderedReserveEdges (reserve i) ⊆ G'.edgeSet) ∧
+        (∀ x y, M.Adj x y → (w s(x,y)).1 = 0 →
+          Xor ((reserve 0).Adj x y) ((reserve 0).Adj y x)) ∧
+        (∀ i b c, requiredPair b c → IsLowerSuperregularPair (reserve i) εFinal d₀ (P' b) (P' c)) ∧
+        (∀ i k, IsLowerSuperregularPair (reserve i) εFinal d₀
+          (A' (walk.visits k)) (A' (walk.visits (finRotate walk.length k)))) ∧
+        (∀ i b c, R₁.Adj b c → IsUniform (reserve i) εFinal (P' b) (P' c) ∧
+          d₀ ≤ density (reserve i) (P' b) (P' c)) ∧
+        (∀ i k j, UniformProfileCell (outProfile (reserve i)) (P' k)
+            ((F' k).row j) (2*(L+1)) εFinal ∧
+          UniformProfileCell (inProfile (reserve i)) (P' k) ((F' k).row j) (2*(L+1)) εFinal) ∧
+        (∀ i k t, UniformProfileCell (outProfile (reserve i)) (P' k)
+            ((F' k).column t) (Fintype.card T) εFinal ∧
+          UniformProfileCell (inProfile (reserve i)) (P' k) ((F' k).column t) (Fintype.card T) εFinal)
+
 set_option maxHeartbeats 1600000 in
 /-- Sample on the adjusted partition carried by the assembled recut.
 The retained partition and the weighted forward boundary are kept in the
@@ -79,41 +124,11 @@ theorem FixedDensityRecut.sample_assembled_recut
         (density (retainedDigraph G) (initial b) (initial c)) (clean b) (clean c)) →
     RecutSamplerGeometry R (outProfile (retainedDigraph G)) A C lost ηProfile →
     RecutAssembly G R start labels C walk.mark lost θMove γ weightError d ω mass share →
-    let _ : DecidableEq support := Classical.decEq _
-    ∃ (P : Copy (Fin f) I → Finset V) (m : ℕ)
-      (F : ∀ b, ProductRefinement (J := Fin (2*(L+1))) (K := T) (P b) m)
-      (hP : ∀ b, P b ⊆ support),
-      Pairwise (fun b c => Disjoint (P b) (P c)) ∧ univ.biUnion P = support ∧
-      (∀ b x, x ∈ P b → a x = R.side b.2.1) ∧
-      (∑ x ∈ (univ : Finset (Fin f)).biUnion (fun w => P (w,start,.forward)), ω x)
-        ≤ share+weightError*mass ∧
-      let G' : SimpleGraph support := G.comap Subtype.val
-      let P' k := (P k).subtype (· ∈ support)
-      let F' k := (F k).onSupport support (hP k)
-      let A' (i : Copy (Fin f) I × Fin (2*(L+1))) := (F' i.1).row i.2
-      let requiredPair := required s (finRotate f) start
-      (∑ x ∈ (univ : Finset (Fin f)).biUnion (fun w => P' (w,start,.forward)), ω x.val)
-        ≤ share+weightError*mass ∧
-      ∀ order : LinearOrder support,
-      ∃ (M : SimpleGraph support) (w : Sym2 support → Fin 5 × Bool), M ≤ G' ∧
-        let reserve := @sampledSpecialReserves support order M w
-        Pairwise (fun i j => Disjoint (unorderedReserveEdges (reserve i))
-          (unorderedReserveEdges (reserve j))) ∧
-        (∀ i, unorderedReserveEdges (reserve i) ⊆ G'.edgeSet) ∧
-        (∀ x y, M.Adj x y → (w s(x,y)).1 = 0 →
-          Xor ((reserve 0).Adj x y) ((reserve 0).Adj y x)) ∧
-        (∀ i b c, requiredPair b c → IsLowerSuperregularPair (reserve i) εFinal d₀ (P' b) (P' c)) ∧
-        (∀ i k, IsLowerSuperregularPair (reserve i) εFinal d₀
-          (A' (walk.visits k)) (A' (walk.visits (finRotate walk.length k)))) ∧
-        (∀ i b c, R₁.Adj b c → IsUniform (reserve i) εFinal (P' b) (P' c) ∧
-          d₀ ≤ density (reserve i) (P' b) (P' c)) ∧
-        (∀ i k j, UniformProfileCell (outProfile (reserve i)) (P' k)
-            ((F' k).row j) (2*(L+1)) εFinal ∧
-          UniformProfileCell (inProfile (reserve i)) (P' k) ((F' k).row j) (2*(L+1)) εFinal) ∧
-        (∀ i k t, UniformProfileCell (outProfile (reserve i)) (P' k)
-            ((F' k).column t) (Fintype.card T) εFinal ∧
-          UniformProfileCell (inProfile (reserve i)) (P' k) ((F' k).column t) (Fintype.card T) εFinal) := by
-  intro s τ support initial clean hg hNoLoop hReq hN hSuper hGeom hAssembly _
+    AssembledRecutReserveCertificate (T := T) walk G a R.side s start support
+      ω mass share weightError εFinal d₀ := by
+  intro s τ support initial clean hg hNoLoop hReq hN hSuper hGeom hAssembly
+  unfold AssembledRecutReserveCertificate
+  intro _
   obtain ⟨hInitial,hReg,F₀,hF₀,hProfile,_,_⟩ := hGeom
   obtain ⟨growth,hTarget,hEdit,cells,hWeight,hTests,hDis,hSpan,hSide,hLabelDis,hOldSub,
     adjusted,hAdjSub,hAdjLoss,F,hCells,hMarked⟩ := hAssembly
