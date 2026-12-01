@@ -9,6 +9,110 @@ namespace OverfullWork.ChenShan
 open Finset SimpleGraph MultiGraph.GeneralCopies UniformSubsetSampling BiUniversalWalkPadding
 open scoped Classical
 
+/-- Identify the host vertices of a sampled fine block with its two shore labels. -/
+theorem recut_sampled_fine_block
+    {V I J : Type*} [Fintype I] [Fintype J] {q c e : ℕ}
+    {base : I → Finset V} {E : Bool → Finset V}
+    (p : I → Bool)
+    (core : (Σ i : RecutPalettePart base E, ↥(recutPart base E i.1)) ↪ V)
+    (hCore : ∀ w, core w = w.2.val)
+    (seed : (Fin q × Option J) → ∀ i : I ⊕ Bool, Finset (recutPart base E i))
+    (π : ∀ i : RecutPalettePart base E, Equiv.Perm (recutPart base E i.1))
+    (s : RecutPalettePart base E → ℕ)
+    (Y : BlockParts (V := fun i => ↥(recutPart base E i.1)) s)
+    (labels : Bool → Fin q → Finset V) (l : Fin q)
+    (hFine : ∀ i, (Y i).val =
+      permutationImage (univ.biUnion (fun j : Option J => seed (l,j) i.1)) (π i))
+    (hSeedSize : ∀ z i, (seed z i).card = recutSlotSize q c e z i)
+    (hLabels : ∀ bit, labels bit l =
+      recutPermutedCell seed (extendRecutPermutations π) (l,none) (.inr bit) ∪
+      (univ.filter (fun i => p i = bit)).biUnion
+        (fun i => univ.biUnion (fun j : J =>
+          recutPermutedCell seed (extendRecutPermutations π) (l,some j) (.inl i)))) :
+    (blockPartsSelected s Y).map core = labels false l ∪ labels true l := by
+  let cell := recutPermutedCell seed (extendRecutPermutations π)
+  have hSlot (v : V) :
+      v ∈ (blockPartsSelected s Y).map core ↔
+        ∃ i : I ⊕ Bool, ∃ j : Option J, v ∈ cell (l,j) i := by
+    have hImage (i : RecutPalettePart base E) :
+        (Y i).val.map (Function.Embedding.subtype (· ∈ recutPart base E i.1)) =
+          univ.biUnion (fun j : Option J => cell (l,j) i.1) := by
+      rw [hFine i, ← extendRecutPermutations_apply π i]
+      exact recut_fine_seed_image seed _ l i.1
+    constructor
+    · intro hv
+      obtain ⟨⟨i,x⟩,hx,hv⟩ := mem_map.mp hv
+      have hx' : x ∈ (Y i).val := (mem_filter.mp hx).2
+      have hu : v ∈ (Y i).val.map (Function.Embedding.subtype (· ∈ recutPart base E i.1)) :=
+        mem_map.mpr ⟨x,hx',(hCore ⟨i,x⟩).symm.trans hv⟩
+      rw [hImage i] at hu
+      obtain ⟨j,_,hj⟩ := mem_biUnion.mp hu
+      exact ⟨i.1,j,hj⟩
+    · rintro ⟨i,j,hv⟩
+      obtain ⟨x,_,_⟩ := mem_map.mp hv
+      let b : RecutPalettePart base E := ⟨i,⟨x.val,x.property⟩⟩
+      have hu : v ∈ univ.biUnion (fun j : Option J => cell (l,j) b.1) :=
+        mem_biUnion.mpr ⟨j,mem_univ _,hv⟩
+      rw [← hImage b] at hu
+      obtain ⟨y,hy,he⟩ := mem_map.mp hu
+      exact mem_map.mpr ⟨⟨b,y⟩,mem_filter.mpr ⟨mem_univ _,hy⟩,(hCore _).trans he⟩
+  have hEmpty (i : I ⊕ Bool) (j : Option J) (hz : recutSlotSize q c e (l,j) i = 0) :
+      cell (l,j) i = ∅ := by
+    apply card_eq_zero.mp
+    simpa only [cell,recutPermutedCell,card_map,hSeedSize] using hz
+  ext v
+  rw [hSlot]
+  simp only [mem_union,hLabels,mem_biUnion,mem_filter,mem_univ,true_and]
+  constructor
+  · rintro ⟨i,j,hv⟩
+    cases i with
+    | inl i =>
+      cases j with
+      | none => simp [hEmpty (.inl i) none rfl] at hv
+      | some j =>
+        cases hb : p i
+        · exact Or.inl (Or.inr ⟨i,hb,j,hv⟩)
+        · exact Or.inr (Or.inr ⟨i,hb,j,hv⟩)
+    | inr bit =>
+      cases j with
+      | none =>
+        cases bit
+        · exact Or.inl (Or.inl hv)
+        · exact Or.inr (Or.inl hv)
+      | some j => simp [hEmpty (.inr bit) (some j) rfl] at hv
+  · rintro ((hv | ⟨i,_,j,hv⟩) | (hv | ⟨i,_,j,hv⟩))
+    · exact ⟨.inr false,none,hv⟩
+    · exact ⟨.inl i,some j,hv⟩
+    · exact ⟨.inr true,none,hv⟩
+    · exact ⟨.inl i,some j,hv⟩
+
+/-- Grouping the sampled parts commutes with taking their images in the host graph. -/
+theorem sampled_coarse_block_eq_union
+    {V I F C : Type*} [Fintype I] [Fintype F] {W : I → Type*} [∀ i, Fintype (W i)]
+    (core : (Σ i, W i) ↪ V) (group : F → C) (s : F ⊕ C → I → ℕ)
+    (Y : ∀ b, BlockParts (V := W) (s b))
+    (hCoarse : ∀ g i, (Y (.inr g) i).val =
+      (univ.filter (fun l => group l = g)).biUnion (fun l => (Y (.inl l) i).val))
+    (g : C) :
+    (blockPartsSelected (s (.inr g)) (Y (.inr g))).map core =
+      (univ.filter (fun l => group l = g)).biUnion
+        (fun l => (blockPartsSelected (s (.inl l)) (Y (.inl l))).map core) := by
+  ext v
+  constructor
+  · intro hv
+    obtain ⟨⟨i,x⟩,hx,he⟩ := mem_map.mp hv
+    have h : x ∈ (Y (.inr g) i).val := (mem_filter.mp hx).2
+    rw [hCoarse] at h
+    obtain ⟨l,hl,hy⟩ := mem_biUnion.mp h
+    exact mem_biUnion.mpr ⟨l,hl,mem_map.mpr ⟨⟨i,x⟩,mem_filter.mpr ⟨mem_univ _,hy⟩,he⟩⟩
+  · intro hv
+    obtain ⟨l,hl,hv⟩ := mem_biUnion.mp hv
+    obtain ⟨⟨i,x⟩,hx,he⟩ := mem_map.mp hv
+    refine mem_map.mpr ⟨⟨i,x⟩,mem_filter.mpr ⟨mem_univ _,?_⟩,he⟩
+    change x ∈ (Y (.inr g) i).val
+    rw [hCoarse]
+    exact mem_biUnion.mpr ⟨l,hl,(mem_filter.mp hx).2⟩
+
 /-- One boundary and one labelling satisfying all the tests for the
 previously chosen palettes. -/
 def PreparedRecutLabellingWith {V I J X : Type*} [Fintype V] [Fintype I] [Fintype J] [Fintype X]
@@ -54,6 +158,10 @@ def PreparedRecutLabellingWith {V I J X : Type*} [Fintype V] [Fintype I] [Fintyp
         (active.filter (fun x => pref x = !l.1))
       (13/8:ℝ)*fraction b*(family l.1).card ≤ A.statistic (prop b) (fraction b)
         (fun x => (d x:ℝ)) (blockPartsSelected (s b) (Y b))) ∧
+    (∀ b, (blockPartsSelected (s b) (Y b)).map core = match b with
+      | .inl l => labels false l ∪ labels true l
+      | .inr g => (univ.filter (fun l => group l = g)).biUnion
+          (fun l => labels false l ∪ labels true l)) ∧
     let O (i : I) (t : Fin q × J) :=
       recutPermutedCell seed (extendRecutPermutations π) (t.1,some t.2) (.inl i)
     let El (b : Bool) (l : Fin q) :=
@@ -83,9 +191,9 @@ theorem PreparedRecutLabelling.with_conclusion
       RecutLabelledCore profile shore E base p q c e h ε O El labels → ready start O El labels) :
     PreparedRecutLabellingWith M shore E base p q special low palette θ β ε
       profile z c e h group ready := by
-  obtain ⟨start,core,seed,π,Y,labels,hMin,hAvg,hCoreVal,hCore,hFine,hCoarse,hOrd,hSpecial,hCap,
+  obtain ⟨start,core,seed,π,Y,labels,hMin,hAvg,hCoreVal,hCore,hFine,hCoarse,hOrd,hSpecial,hCap,hBlocks,
     hLabels,_⟩ := hSample
-  exact ⟨start,core,seed,π,Y,labels,hMin,hAvg,hCoreVal,hCore,hFine,hCoarse,hOrd,hSpecial,hCap,
+  exact ⟨start,core,seed,π,Y,labels,hMin,hAvg,hCoreVal,hCore,hFine,hCoarse,hOrd,hSpecial,hCap,hBlocks,
     hLabels,hReady start _ _ _ hLabels⟩
 
 set_option maxHeartbeats 700000 in
@@ -197,7 +305,7 @@ theorem exists_boundary_and_recut_labelling_for_palettes
   have hLC : Fintype.card large ≤ 2 := by
     simpa only [Fintype.card_bool] using
       Fintype.card_le_of_injective (Subtype.val : large → Bool) Subtype.val_injective
-  obtain ⟨seed,π,Y,labels,hImage,hUnion,hPreferred,hSpecial,hCapacity,hLabels⟩ :=
+  obtain ⟨seed,π,Y,labels,hSeedSize,hImage,hUnion,hPreferred,hSpecial,hCapacity,hLabels⟩ :=
     hSample (J := J) shore E base p profile q c e h group hq hc hShore hDis hPart hBase hDiv hESize
       (fun g => by simpa only [Finset.nonempty_def,mem_filter,mem_univ,true_and] using hGroup g)
       k hk ((le_max_left _ _).trans hN) a (Nat.cast_nonneg _) (hBound _ (min_le_left _ _))
@@ -211,16 +319,34 @@ theorem exists_boundary_and_recut_labelling_for_palettes
       hCount hCellRate
       (fun o : ↥ordinary => (d o:ℝ)) _ (fun x : ↥specialActive => (d x:ℝ)) _
       (fun x => (d x:ℝ)) A ho ho' hs hs' hw hl hAdm
-  refine ⟨start,core,seed,π,Y,labels,hMin,hAvg,hCoreVal,hCore,hImage,?_,
-    fun b x hx => hPreferred b ⟨x,hx⟩,fun b x hx => hSpecial b ⟨x,hx⟩,?_,hLabels,trivial⟩
-  · intro g i
+  let s (b : Fin q ⊕ Fin 7) (i : P) := recutPaletteQuota (J := J) group c e b i.1
+  have hFineHost (l : Fin q) :
+      (blockPartsSelected (s (.inl l)) (Y (.inl l))).map core =
+        labels false l ∪ labels true l :=
+    recut_sampled_fine_block p core hCoreVal seed π (s (.inl l)) (Y (.inl l)) labels l
+      (hImage l) hSeedSize (fun bit => hLabels.2.2.2.2.1 bit l)
+  have hUnion' (g : Fin 7) (i : P) : (Y (.inr g) i).val =
+      (univ.filter (fun l => group l = g)).biUnion (fun l => (Y (.inl l) i).val) := by
     ext x
     simpa only [mem_biUnion,mem_filter,mem_univ,true_and] using
       (Finset.ext_iff.mp (hUnion g i) x)
+  refine ⟨start,core,seed,π,Y,labels,hMin,hAvg,hCoreVal,hCore,hImage,hUnion',
+    fun b x hx => hPreferred b ⟨x,hx⟩,fun b x hx => hSpecial b ⟨x,hx⟩,?_,?_,hLabels,trivial⟩
   · intro b l
     change (13/8:ℝ)*fraction b*(family l.1).card ≤
       (A l).statistic (prop b) (fraction b) (fun x => (d x:ℝ))
         (blockPartsSelected (fun i => recutPaletteQuota (J := J) group c e b i.1) (Y b))
     simpa only [←hMass l] using hCapacity b l
+  · intro b
+    cases b with
+    | inl l => exact hFineHost l
+    | inr g =>
+      have h := sampled_coarse_block_eq_union core group s Y (fun g i => by
+        ext x
+        simpa only [mem_biUnion,mem_filter,mem_univ,true_and] using
+          (Finset.ext_iff.mp (hUnion' g i) x)) g
+      simp only [hFineHost] at h
+      ext v
+      simpa only [s,mem_biUnion,mem_filter,mem_univ,true_and] using Finset.ext_iff.mp h v
 
 end OverfullWork.ChenShan

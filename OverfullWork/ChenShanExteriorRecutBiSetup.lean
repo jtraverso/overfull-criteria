@@ -13,17 +13,53 @@ open scoped Classical
 
 universe u v
 
+/-- Recover the sampled fine and coarse blocks from the final cells
+of the bi-setup, with the same grouping as in the palette sampler. -/
+theorem RecutPaletteCells.sampled_blocks
+    {W V I Q J T G : Type*} [Fintype I] [Fintype Q] [Fintype J] [Fintype T] {f : ℕ}
+    {side : I → Bool} {labels : Bool → Fin (Fintype.card (Q × Fin f × T)) → Finset W}
+    {cells : Copy (Fin f) I → J × T → Finset W}
+    (hCells : RecutPaletteCells side labels cells)
+    (emb : W ↪ V) (hostLabels : Bool → Fin (Fintype.card (Q × Fin f × T)) → Finset V)
+    (group : Fin (Fintype.card (Q × Fin f × T)) → G)
+    (blocks : Fin (Fintype.card (Q × Fin f × T)) ⊕ G → Finset V)
+    (hMap : ∀ bit l, (labels bit l).map emb = hostLabels bit l)
+    (hBlocks : ∀ b, blocks b = match b with
+      | .inl l => hostLabels false l ∪ hostLabels true l
+      | .inr g => (univ.filter (fun l => group l = g)).biUnion
+          (fun l => hostLabels false l ∪ hostLabels true l)) :
+    ∃ C : Q → Copy (Fin f) I × (J × T) → Finset W,
+      (∀ b z, cells b z = labelledCell C (b,z)) ∧
+      let shoreBlock (bit : Bool) (l : Fin (Fintype.card (Q × Fin f × T))) :=
+        let tag := (recutLabelIndex Q T f).symm l
+        ((univ.filter (fun b : Copy (Fin f) I => b.1 = tag.2.1 ∧ side b.2.1 = bit)).biUnion
+          (fun b => univ.biUnion fun j => C tag.1 (b,(j,tag.2.2)))).map emb
+      ∀ b, blocks b = match b with
+        | .inl l => shoreBlock false l ∪ shoreBlock true l
+        | .inr g => (univ.filter (fun l => group l = g)).biUnion
+            (fun l => shoreBlock false l ∪ shoreBlock true l) := by
+  obtain ⟨C,hRefinement,hCover⟩ := hCells
+  refine ⟨C,hRefinement,?_⟩
+  intro shoreBlock b
+  have hShore (bit : Bool) (l : Fin (Fintype.card (Q × Fin f × T))) :
+      shoreBlock bit l = hostLabels bit l := by
+    obtain ⟨⟨q,w,t⟩,rfl⟩ := (recutLabelIndex Q T f).surjective l
+    simp only [shoreBlock,Equiv.symm_apply_apply,hCover,hMap]
+  simpa only [hShore] using hBlocks b
+
 /-- The BST conclusion using exactly the large families and the active
 special rows charged in the sampled exterior weight. -/
 def ExteriorRecutBiSetup
-    {W V I : Type*} {T : Type} [Fintype W] [Fintype V] [Fintype I] [Fintype T]
+    {W V I Q : Type*} {T : Type} [Fintype W] [Fintype V] [Fintype I] [Fintype Q] [Fintype T]
     {side : W → Bool} {ν τ α d ε θMax : ℝ}
-    {kMin K f q L cellMin bOther m₀ : ℕ}
+    {kMin K f L cellMin bOther m₀ : ℕ}
     {H : SimpleGraph V} {emb : W ↪ V}
     (R : FixedDensityRecut (I := I) (retainedDigraph (H.comap emb)) side ν τ α d ε θMax
-      kMin K f q L cellMin bOther m₀)
+      kMin K f (Fintype.card (Q × Fin f × T)) L cellMin bOther m₀)
     (N : MultiGraph V) (special low : Finset V) (start : I)
+    (labels : Bool → Fin (Fintype.card (Q × Fin f × T)) → Finset W)
     (θ θmin β εFinal d₀ : ℝ) (k : ℕ) : Prop :=
+  let q := Fintype.card (Q × Fin f × T)
   let shore b := (R.shore b).map emb
   let role := exteriorPaletteRole (shore false) (shore true) low (rextPreferredSide N shore)
   let cutoff := ⌈θ*k/2^16⌉₊
@@ -42,8 +78,8 @@ def ExteriorRecutBiSetup
     (walk : RefinedBiUniversalWalk R₁ g (L+1) (chordSource g tail) (chordTarget tail)
       (fun j => R.side (proj j.1))),
     (∀ b, g b = next s (finRotate f) start b) ∧
-    RecutBiSetupCertificate (T := T) s start R.side tail walk (H.comap emb)
-      (R.shore false ∪ R.shore true) emb large endsInCore active
+    RecutBiSetupCertificate (T := T) (Q := Q) s start R.side tail walk (H.comap emb)
+      (R.shore false ∪ R.shore true) emb labels large endsInCore active
       (paletteCoreRow (ends N) role univ) rep εFinal d₀ β (1/(q:ℝ)) (1/7) θmin k R.m
 
 /-- Keep the palettes and their prepared labelling with BST on the very
@@ -79,7 +115,7 @@ def SampledRecutBiSetup
         (∀ i t, (O₀ i t).map emb = O i t) ∧
         (∀ b l, (El₀ b l).map emb = El b l) ∧
         (∀ b l, (labels₀ b l).map emb = labels b l) ∧
-        ExteriorRecutBiSetup (T := T) R M' special low start θ θmin (β/2) εFinal d₀ k)
+        ExteriorRecutBiSetup (T := T) (Q := Labels) R M' special low start labels₀ θ θmin (β/2) εFinal d₀ k)
 
 
 set_option maxHeartbeats 1900000 in
@@ -140,10 +176,10 @@ theorem FixedDensityRecut.finalize_sampled_biSetup
   have hDegree' : α*(R.m:ℝ) ≤ k :=
     (mul_le_mul_of_nonneg_left (by exact_mod_cast hm) hα.le).trans hDegree
   obtain ⟨palTheta,low,balanced,colour,k₁,k₂,P,hPalette,hNonneg,hMass,
-    start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,hOrd,hSpecial,hCap,hLabels,
+    start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,hOrd,hSpecial,hCap,hBlocks,hLabels,
     hShare,O₀,El₀,labels₀,hO,hEl,hLabelMap,hAnchored⟩ := hSample
   refine ⟨palTheta,low,balanced,colour,k₁,k₂,P,hPalette,hNonneg,hMass,
-    start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,hOrd,hSpecial,hCap,hLabels,
+    start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,hOrd,hSpecial,hCap,hBlocks,hLabels,
     hShare,O₀,El₀,labels₀,hO,hEl,hLabelMap,?_⟩
   let M' := M.addCopies (MultiGraph.ofSimpleGraph
     (restoredCoreEdges H ((R.del false ∪ R.del true).map emb)))
@@ -157,10 +193,10 @@ theorem FixedDensityRecut.finalize_sampled_biSetup
       θMove μ σ ηMove εTest cleanTol profileError weightError hp hf hγ hγMax hαOne
       hSides hCross hMargins hη hDensity hProfile hProfMax hCleanMax hN hAnchored
   unfold ExteriorRecutBiSetup
-  intro shore₀ role₀ cutoff E large endsInCore active rep s R₀ proj R₁
+  intro q₀ shore₀ role₀ cutoff E large endsInCore active rep s R₀ proj R₁
   refine ⟨g,tail,walk,hNext,?_⟩
   exact hReserves.to_biSetup s start R.side tail walk (H.comap emb) side
-    (R.shore false ∪ R.shore true) emb ω (4+(z:ℝ)) ((4+(z:ℝ))/R.h) weightError εFinal d₀
+    (R.shore false ∪ R.shore true) emb labels₀ ω (4+(z:ℝ)) ((4+(z:ℝ))/R.h) weightError εFinal d₀
     hSide hBip hSame hNext hReq hRoute hCross large endsInCore active
     (paletteCoreRow (ends M') role univ) rep α (β/2) p₁ p₂ θmin hα R.h k R.m R.h_pos
     hBase hAmbient hDegree' hOrder (fun _ => rfl) hBudget

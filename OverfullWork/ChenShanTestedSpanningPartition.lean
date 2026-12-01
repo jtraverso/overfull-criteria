@@ -63,6 +63,7 @@ theorem exists_tested_spanning_refinement_after_transfers {V K L J T : Type*}
       ⌈d*(m j+u j)+loss j (b,q)⌉₊ ≤ ((O j (b,q)).filter (G.Adj x)).card) ∧
     Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = support ∧
       ∃ C : L → K × (J × T) → Finset V,
+        (∀ l a t, univ.biUnion (fun j => C l (a,(j,t))) = P l (a,t)) ∧
         (∀ l i, C l i ⊆ labels l) ∧
         (∀ l a q, (O l (a,q) \ C l (a,q)).card ≤ loss l (a,q)) ∧
         ∃ F : ∀ a, ProductRefinement (J := J) (K := T) (final a) (∑ l, (m l+u l)),
@@ -72,7 +73,7 @@ theorem exists_tested_spanning_refinement_after_transfers {V K L J T : Type*}
   have hCosts (l : L) (t : T) :=
     marked_capacity_and_rounded_margin_of_edit_budget (m l) (u l) (c l t)
       (Fintype.card J) γ μ hγ hγOne hγSmall (hRound l) (hEdit l t)
-  obtain ⟨hDis,hCover,C,hC,hLoss,F,hCells,hMarked⟩ :=
+  obtain ⟨hDis,hCover,C,hCovers,hC,hLoss,F,hCells,hMarked⟩ :=
     exists_spanning_refinement_after_transfers labels hLabels hLabelsSpan O B P mark m u c
       hOldDis hOldSize hBefore hSub hTransfer hBeforeDis hBatchDis hSize hDepart
       (fun l t => (hCosts l t).1)
@@ -80,7 +81,7 @@ theorem exists_tested_spanning_refinement_after_transfers {V K L J T : Type*}
     intro x hx
     obtain ⟨j,_,hj⟩ := mem_biUnion.mp hx
     exact mem_biUnion.mpr ⟨(j,t),mem_univ _,mem_biUnion.mpr ⟨l,mem_univ _,hj⟩⟩
-  refine ⟨?_,?_,hDis,hCover,C,hC,fun l a q => hLoss l a q.1 q.2,F,hCells,hMarked⟩
+  refine ⟨?_,?_,hDis,hCover,C,hCovers,hC,fun l a q => hLoss l a q.1 q.2,F,hCells,hMarked⟩
   · rintro l a ⟨j,t⟩
     rw [hOldSize]
     have hBound : loss l (a,(j,t)) ≤ Fintype.card J*u l+2*c l t := by

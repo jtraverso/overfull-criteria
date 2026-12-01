@@ -115,6 +115,7 @@ theorem exists_spanning_refinement_after_transfers {V K L J T : Type*}
     let final (a : K) := univ.biUnion (fun t => labelledCell P (a,t))
     Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = support ∧
       ∃ C : L → K × (J × T) → Finset V,
+        (∀ l a t, univ.biUnion (fun j => C l (a,(j,t))) = P l (a,t)) ∧
         (∀ l i, C l i ⊆ labels l) ∧
         (∀ l a j t, (O l (a,(j,t)) \ C l (a,(j,t))).card ≤
           c l t + if j = mark a then Fintype.card J*u l+c l t else 0) ∧
@@ -131,10 +132,10 @@ theorem exists_spanning_refinement_after_transfers {V K L J T : Type*}
     rw [coarse_arrival_card_of_growth _ _ _ _ (hLocalDis l a t) (fun j => hOldSize l (a,(j,t))) (hSize l _)]
     exact Nat.add_le_add_left
       ((card_le_card (sdiff_subset_sdiff (hSub l a t) Subset.rfl)).trans (hDepart l a t)) _
-  obtain ⟨C,_,hCLabel,_,hLoss,hFinalDis,hFinalCov,F,hCells,hRows⟩ :=
+  obtain ⟨C,hCovers,hCLabel,_,hLoss,hFinalDis,hFinalCov,F,hCells,hRows⟩ :=
     exists_spanning_labelled_product_refinement labels hLabels O P mark m u
       hOldDis hOldSize hLabel (labelled_transfer_disjoint B P hBeforeDis hTransfer hBatchDis) hSize hSpan (fun l a t => (hArr l a t).trans (hCap l t))
-  refine ⟨hFinalDis,hFinalCov,C,hCLabel,?_,F,hCells,hRows⟩
+  refine ⟨hFinalDis,hFinalCov,C,hCovers,hCLabel,?_,F,hCells,hRows⟩
   intro l a j t
   have hSubcell : O l (a,(j,t)) ⊆ B l (a,t) :=
     (subset_biUnion_of_mem (fun k => O l (a,(k,t))) (mem_univ j)).trans (hSub l a t)
@@ -172,6 +173,7 @@ theorem exists_spanning_refinement_after_three_cell_transfers {V I L J T : Type*
     let final (a : I × Fin 3) := univ.biUnion (fun t => labelledCell P (a,t))
     Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = univ ∧
       ∃ C : L → (I × Fin 3) × (J × T) → Finset V,
+        (∀ l a t, univ.biUnion (fun j => C l (a,(j,t))) = P l (a,t)) ∧
         (∀ l i, C l i ⊆ labels l) ∧
         (∀ l a j t, (O l (a,(j,t)) \ C l (a,(j,t))).card ≤
           c l t + if j = mark a then Fintype.card J*u l+c l t else 0) ∧

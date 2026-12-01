@@ -62,6 +62,7 @@ theorem exists_joint_palette_labelling_of_recut
       (π : ∀ i : P, Equiv.Perm (W i))
       (Y : (b : Fin q ⊕ G) → BlockParts (V := W) (s b))
       (labels : Bool → Fin q → Finset V),
+      (∀ z i, (seed z i).card = recutSlotSize q c e z i) ∧
       (∀ l i, (Y (.inl l) i).val =
         permutationImage (univ.biUnion (fun j : Option J => seed (l,j) i.1)) (π i)) ∧
       (∀ g i, (Y (.inr g) i).val =
@@ -111,7 +112,7 @@ theorem exists_joint_palette_labelling_of_recut
       extra (blockMean_le_of_fintype hExtra)
   obtain ⟨labels,hLabels⟩ := recut_labels_of_part_permutations profile shore E base p q c e h ε
     seed (extendRecutPermutations π) hShore hDis hPart hSeedDis hSeedCover hSeedSize hε.le hBase hProfile
-  refine ⟨seed,π,Y,labels,hImage,?_,hOrd,hSpecial,hCapacity,hLabels⟩
+  refine ⟨seed,π,Y,labels,hSeedSize,hImage,?_,hOrd,hSpecial,hCapacity,hLabels⟩
   intro g i
   ext x
   simpa only [mem_biUnion] using (Finset.ext_iff.mp (hUnion g i) x)

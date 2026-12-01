@@ -32,6 +32,62 @@ noncomputable def packedRecutLabels {V Labels T : Type*} [Fintype Labels] [Finty
   (univ : Finset (T × (Fin f × Bool))).biUnion
     (fun j => labels j.2.2 (recutLabelIndex Labels T f (l,j.2.1,j.1)))
 
+/-- The cells of a fine label still cover that label, with each piece
+recorded at its final cluster and visit. -/
+theorem recut_fine_label_cover
+    {V I Q J T : Type*} [Fintype I] [Fintype Q] [Fintype J] [Fintype T] {f : ℕ}
+    (side : I → Bool)
+    (labels : Bool → Fin (Fintype.card (Q × Fin f × T)) → Finset V)
+    (C : Q → Copy (Fin f) I × (J × T) → Finset V) (support : Finset V)
+    (hLabels : Pairwise (fun i j : Bool × Fin (Fintype.card (Q × Fin f × T)) =>
+      Disjoint (labels i.1 i.2) (labels j.1 j.2)))
+    (hSupport : ∀ bit i, labels bit i ⊆ support)
+    (hSub : ∀ l b j t, C l (b,(j,t)) ⊆
+      labels (side b.2.1) (recutLabelIndex Q T f (l,b.1,t)))
+    (hSpan : (univ : Finset (Copy (Fin f) I)).biUnion (fun b =>
+      (univ : Finset (J × T)).biUnion (fun z => labelledCell C (b,z))) = support)
+    (bit : Bool) (l : Q) (w : Fin f) (t : T) :
+    (univ.filter (fun b : Copy (Fin f) I => b.1 = w ∧ side b.2.1 = bit)).biUnion
+        (fun b => univ.biUnion fun j => C l (b,(j,t))) =
+      labels bit (recutLabelIndex Q T f (l,w,t)) := by
+  ext x
+  constructor
+  · intro hx
+    obtain ⟨b,hb,hx⟩ := mem_biUnion.mp hx
+    obtain ⟨j,_,hj⟩ := mem_biUnion.mp hx
+    obtain ⟨hw,hbit⟩ := (mem_filter.mp hb).2
+    simpa only [hw,hbit] using hSub l b j t hj
+  · intro hx
+    have hs := hSupport bit _ hx
+    rw [← hSpan] at hs
+    obtain ⟨b,_,hb⟩ := mem_biUnion.mp hs
+    obtain ⟨⟨j,t'⟩,_,hz⟩ := mem_biUnion.mp hb
+    obtain ⟨l',_,hC⟩ := mem_biUnion.mp hz
+    have he : (side b.2.1,recutLabelIndex Q T f (l',b.1,t')) =
+        (bit,recutLabelIndex Q T f (l,w,t)) := by
+      by_contra hne
+      exact disjoint_left.mp (hLabels hne) (hSub l' b j t' hC) hx
+    have hbit := congrArg Prod.fst he
+    have htag := (recutLabelIndex Q T f).injective (congrArg Prod.snd he)
+    obtain ⟨rfl,hrest⟩ := Prod.mk.inj htag
+    obtain ⟨hw,rfl⟩ := Prod.mk.inj hrest
+    exact mem_biUnion.mpr ⟨b,mem_filter.mpr ⟨mem_univ _,hw,hbit⟩,
+      mem_biUnion.mpr ⟨j,mem_univ _,hC⟩⟩
+
+/-- The final cells decompose into pieces which recover each original
+fine label by reuniting the pieces within its shore and interval. -/
+def RecutPaletteCells
+    {V I Q J T : Type*} [Fintype I] [Fintype Q] [Fintype J] [Fintype T] {f : ℕ}
+    (side : I → Bool)
+    (labels : Bool → Fin (Fintype.card (Q × Fin f × T)) → Finset V)
+    (cells : Copy (Fin f) I → J × T → Finset V) : Prop :=
+  ∃ C : Q → Copy (Fin f) I × (J × T) → Finset V,
+    (∀ b z, cells b z = labelledCell C (b,z)) ∧
+    ∀ bit l w t,
+      (univ.filter (fun b : Copy (Fin f) I => b.1 = w ∧ side b.2.1 = bit)).biUnion
+          (fun b => univ.biUnion fun j => C l (b,(j,t))) =
+        labels bit (recutLabelIndex Q T f (l,w,t))
+
 /-- The final weighted partition with its degree tests, labelled
 cells, and common refinement of visits and blocks. -/
 def RecutAssembly
@@ -68,6 +124,10 @@ def RecutAssembly
     Pairwise (fun l l' => Disjoint (packedRecutLabels labels l) (packedRecutLabels labels l')) ∧
     (∀ l i, O l i ⊆ packedRecutLabels labels l) ∧
     ∃ adjusted : Labels → Copy (Fin f) I × (Fin visits × T) → Finset V,
+      (∀ bit l w t,
+        (univ.filter (fun b : Copy (Fin f) I => b.1 = w ∧ R.side b.2.1 = bit)).biUnion
+            (fun b => univ.biUnion fun j => adjusted l (b,(j,t))) =
+          labels bit (recutLabelIndex Labels T f (l,w,t))) ∧
       (∀ l b z, adjusted l (b,z) ⊆ packedRecutLabels labels l) ∧
       (∀ l b z, (O l (b,z) \ adjusted l (b,z)).card ≤ loss b z) ∧
     ∃ F : ∀ b, ProductRefinement (J := Fin visits) (K := T) (final b)
@@ -294,7 +354,7 @@ theorem FixedDensityRecut.assemble_cleaned_batches
     intro i j hn
     exact hDis (i := (i.1,(l,i.2.1,i.2.2))) (j := (j.1,(l,j.2.1,j.2.2))) (fun he => hn
       (congrArg (fun p : Copy (Fin f) I × (Labels × (Fin visits × T)) => (p.1,p.2.2)) he))
-  obtain ⟨P,hLocalFinal,hBoundary,hTestFinal,hFinalDis,hFinalCover,adjusted,hAdjSub,hAdjLoss,F,hCells,hRows⟩ :=
+  obtain ⟨P,hLocalFinal,hBoundary,hTestFinal,hFinalDis,hFinalCover,adjusted,hAdjCover,hAdjSub,hAdjLoss,F,hCells,hRows⟩ :=
     exists_spanning_refinement_of_certified_batches G packed hPacked hSupport O B mark
       (fun _ => m) (fun _ => growth) (fun _ _ => cap)
       hODis (fun l i => hSize _ _)
@@ -351,21 +411,36 @@ theorem FixedDensityRecut.assemble_cleaned_batches
     rw [← hBCover]
     exact mem_biUnion.mpr ⟨(i.1,i.2.2),mem_univ _,
       hInitial l i.1 i.2.2 (mem_biUnion.mpr ⟨i.2.1,mem_univ _,hx⟩)⟩
-  refine ⟨growth,hTarget,hEdit,P,hWeightFinal,?_,hFinalDis,hFinalCover,?_,hPacked,hOSub,adjusted,
-    fun l b z => hAdjSub l (b,z),?_,F,hCells,hRows⟩
+  have hFineSub (l : Labels) (b : Copy (Fin f) I) (t : T) :
+      P l (b,t) ⊆ labels (R.side b.2.1) (recutLabelIndex Labels T f (l,b.1,t)) := by
+    intro x hx
+    obtain ⟨⟨e,i⟩,rfl⟩ := index.surjective b
+    obtain ⟨j,_,hj⟩ := mem_biUnion.mp (hLocalFinal l t e i hx)
+    rw [hBAt] at hj
+    rw [hIndex]
+    change x ∈ labels (R.side i.1.val) (recutLabelIndex Labels T f (l,e.1,t))
+    rw [i.1.property]
+    exact hLocalSub l t e j hj
+  refine ⟨growth,hTarget,hEdit,P,hWeightFinal,?_,hFinalDis,hFinalCover,?_,hPacked,hOSub,
+    adjusted,?_,fun l b z => hAdjSub l (b,z),?_,F,hCells,hRows⟩
   · simpa only [Fintype.card_fin,m,Nat.cast_sub hLost] using hTestFinal
   · intro b x hx
     obtain ⟨t,_,ht⟩ := mem_biUnion.mp hx
     obtain ⟨l,_,hl⟩ := mem_biUnion.mp ht
-    obtain ⟨⟨e,i⟩,rfl⟩ := index.surjective b
-    have hIn := hLocalFinal l t e i hl
-    obtain ⟨j,_,hj⟩ := mem_biUnion.mp hIn
-    rw [hBAt] at hj
-    have hx' : x ∈ R.shore e.2 := by
+    have hx' : x ∈ R.shore (R.side b.2.1) := by
       rw [← hLabelCover]
-      exact mem_biUnion.mpr ⟨_,mem_univ _,hLocalSub l t e j hj⟩
-    rw [hIndex,i.1.property]
+      exact mem_biUnion.mpr ⟨_,mem_univ _,hFineSub l b t hl⟩
     exact (mem_filter.mp (mem_sdiff.mp hx').1).2
+  · apply recut_fine_label_cover R.side labels adjusted support hLabelDis
+    · intro bit i x hx
+      have hx' : x ∈ R.shore bit := hLabelCover bit ▸ mem_biUnion.mpr ⟨i,mem_univ _,hx⟩
+      cases bit
+      · exact mem_union_left _ hx'
+      · exact mem_union_right _ hx'
+    · intro l b j t
+      exact (subset_biUnion_of_mem _ (mem_univ j)).trans
+        ((hAdjCover l b t).le.trans (hFineSub l b t))
+    · simpa only [← hCells,(F _).cover] using hFinalCover
   · simpa only [Fintype.card_fin] using hAdjLoss
 
 end OverfullWork.ChenShan.ExpandedCycleVisit

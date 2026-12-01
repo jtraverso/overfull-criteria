@@ -115,7 +115,7 @@ theorem exists_spanning_refinement_from_expanded_routes
     apply disjoint_left.mp (hBeforeDis l (show (index ⟨a,(i,0)⟩,t) ≠ (index ⟨b,(j,0)⟩,t) from
       fun h => hab (congrArg (fun p : Σ a : W × Bool, S a.2 × Fin 3 => p.1)
         (index.injective (congrArg Prod.fst h))))) (hSub l _ _ hi) (hSub l _ _ hj)
-  obtain ⟨P,hLocal,hWeight,hFinal⟩ :=
+  obtain ⟨P,hLocal,hWeight,hQuota,hDis,hCover,C,_,hC,hLoss,F,hF,hMarked⟩ :=
     exists_spanning_refinement_of_certified_batches G labels hLabels hLabelsSpan O B mark m u cap
       hOldDis hOldSize hBefore hSub hBeforeDis γ μ d hγ hγOne hγSmall hRound hEdit
       (required s r start) index sources ω hSourceDis (fun l t a => by
@@ -147,7 +147,7 @@ theorem exists_spanning_refinement_from_expanded_routes
           hParent hFrac hReg hNonempty hOld
           (fun j b q => (mul_le_mul_of_nonneg_left hεσ (Nat.cast_nonneg _)).trans (hFraction j b q))
           (fun j b q => hOldSize j (b,q)) γ hγ hγOne hγSmall hRound hEdit ω hω) hInserted
-  refine ⟨P,hLocal,?_,hFinal⟩
+  refine ⟨P,hLocal,?_,hQuota,hDis,hCover,C,hC,hLoss,F,hF,hMarked⟩
   intro boundary original core mass share shift hShift hOriginal hCore hMass hShare hRatio
   refine hWeight boundary original core mass share shift hω hShift
     hOriginal hCore ?_ hMass hShare hRatio

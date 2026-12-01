@@ -14,17 +14,19 @@ open scoped Classical
 /-- The five reserves on the adjusted recut, together with its partition,
 side membership and both forms of the weighted boundary estimate. -/
 def AssembledRecutReserveCertificate
-    {V I J : Type*} {T : Type} [Fintype V] [Fintype I] [Fintype T]
+    {V I J Q : Type*} {T : Type} [Fintype V] [Fintype I] [Fintype Q] [Fintype T]
     {f L : ℕ} {R₁ : Digraph (Copy (Fin f) I)} {g : Equiv.Perm (Copy (Fin f) I)}
     {src dst : J → Copy (Fin f) I} {part : J → Bool}
     (walk : RefinedBiUniversalWalk R₁ g (L+1) src dst part)
     (G : SimpleGraph V) (a : V → Bool) (side : I → Bool)
     (s : Equiv.Perm I) (start : I) (support : Finset V)
+    (labels : Bool → Fin (Fintype.card (Q × Fin f × T)) → Finset V)
     (ω : V → ℝ) (mass share weightError εFinal d₀ : ℝ) : Prop :=
     let _ : DecidableEq support := Classical.decEq _
     ∃ (P : Copy (Fin f) I → Finset V) (m : ℕ)
       (F : ∀ b, ProductRefinement (J := Fin (2*(L+1))) (K := T) (P b) m)
       (hP : ∀ b, P b ⊆ support),
+      RecutPaletteCells side labels (fun b => (F b).cells) ∧
       Pairwise (fun b c => Disjoint (P b) (P c)) ∧ univ.biUnion P = support ∧
       (∀ b x, x ∈ P b → a x = side b.2.1) ∧
       (∑ x ∈ (univ : Finset (Fin f)).biUnion (fun w => P (w,start,.forward)), ω x)
@@ -124,14 +126,14 @@ theorem FixedDensityRecut.sample_assembled_recut
         (density (retainedDigraph G) (initial b) (initial c)) (clean b) (clean c)) →
     RecutSamplerGeometry R (outProfile (retainedDigraph G)) A C lost ηProfile →
     RecutAssembly G R start labels C walk.mark lost θMove γ weightError d ω mass share →
-    AssembledRecutReserveCertificate (T := T) walk G a R.side s start support
+    AssembledRecutReserveCertificate (T := T) (Q := Q) walk G a R.side s start support labels
       ω mass share weightError εFinal d₀ := by
   intro s τ support initial clean hg hNoLoop hReq hN hSuper hGeom hAssembly
   unfold AssembledRecutReserveCertificate
   intro _
   obtain ⟨hInitial,hReg,F₀,hF₀,hProfile,_,_⟩ := hGeom
   obtain ⟨growth,hTarget,hEdit,cells,hWeight,hTests,hDis,hSpan,hSide,hLabelDis,hOldSub,
-    adjusted,hAdjSub,hAdjLoss,F,hCells,hMarked⟩ := hAssembly
+    adjusted,hFineCover,hAdjSub,hAdjLoss,F,hCells,hMarked⟩ := hAssembly
   let old (l : Q) (p : Copy (Fin f) I × (Fin (2*(L+1)) × T)) := C p.1 (l,p.2)
   let P (b : Copy (Fin f) I) := univ.biUnion (fun t => labelledCell cells (b,t))
   let boxed (b : Copy (Fin f) I) := univ.biUnion (fun z => labelledCell old (b,z))
@@ -177,7 +179,7 @@ theorem FixedDensityRecut.sample_assembled_recut
     simpa only [sum_const,card_univ,Nat.nsmul_eq_mul,mul_assoc] using
       recut_initial_cell_scale (Fintype.card Q) (2*(L+1)*Fintype.card T)
         R.cell lost growth η ε₀ γ hLost hHalfLoss hη hCellScale
-  refine ⟨P,_,F,hP,hDis,hSpan,hSide,hWeight,?_⟩
+  refine ⟨P,_,F,hP,⟨adjusted,hCells,hFineCover⟩,hDis,hSpan,hSide,hWeight,?_⟩
   intro G' P' F' A' requiredPair
   have hBoundarySub :
       ((univ : Finset (Fin f)).biUnion (fun w => P' (w,start,.forward))) =

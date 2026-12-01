@@ -60,7 +60,7 @@ theorem FixedDensityRecut.sample_assembled_recut_with_tolerances
         (density (retainedDigraph G) (initial b) (initial c)) (clean b) (clean c)) →
     RecutSamplerGeometry R (outProfile (retainedDigraph G)) A C lost p.ηProfile →
     RecutAssembly G R start labels C walk.mark lost θMove γ weightError d ω mass share →
-    AssembledRecutReserveCertificate (T := T) walk G a R.side s start support
+    AssembledRecutReserveCertificate (T := T) (Q := Q) walk G a R.side s start support labels
       ω mass share weightError εFinal d₀ := by
   obtain ⟨hDegree,hRequired,hAdjust,hCenter,hWalk,hInitial,hEdit,hCombined,hSize⟩ :=
     hp.transfer_budgets γ hγ hγMax
@@ -127,7 +127,7 @@ theorem FixedDensityRecut.sample_anchored_recut_with_schedule
       (∀ x y, required s (finRotate f) start x y → R₁.Adj x y) ∧
       (∀ j, DirectedListRoutes.Route (reindexSources R₁ g.symm) j (g (g j)) (tail j) ∧
         4*(tail j).length*(tail j).length ≤ 2*(L+1)) ∧
-      AssembledRecutReserveCertificate (T := T) walk G a R.side s start support
+      AssembledRecutReserveCertificate (T := T) (Q := Q) walk G a R.side s start support labels
         ω mass share weightError εFinal d₀ := by
   intro s τ proj R₀ R₁ support hN hAnchored
   obtain ⟨hHalf,hThreshold,hPay⟩ := hp.cleaned_profiles profileError cleanTol hProfMax hCleanMax

@@ -146,7 +146,7 @@ theorem exists_sampled_anchored_recut
   have hWithPools := FixedDensityRecut.clean_sampled_palette_labelling (Labels := Labels) (T := T)
     κ tol profileError emb profile _ special low θ (β/2) R P group (hClean _) hSample hq
   obtain ⟨start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,
-    hOrd,hSpecial,hCapacity,hLabels,hPools⟩ := hWithPools
+    hOrd,hSpecial,hCapacity,hBlocks,hLabels,hPools⟩ := hWithPools
   let M' := M.addCopies (MultiGraph.ofSimpleGraph
     (restoredCoreEdges H ((R.del false ∪ R.del true).map emb)))
   let shore (b : Bool) := (R.shore b).map emb
@@ -167,6 +167,6 @@ theorem exists_sampled_anchored_recut
     simpa only [sum_map,R.side_card false] using hAmbient
   exact ⟨I,hI,minCell,(le_max_right _ _).trans hMin,R,θ,low,balanced,colour,k₁,k₂,P,hCertificate,
     hNonneg,hMass,start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,
-      hOrd,hSpecial,hCapacity,hLabels,hBoundary,hPools⟩
+      hOrd,hSpecial,hCapacity,hBlocks,hLabels,hBoundary,hPools⟩
 
 end OverfullWork.ChenShan.ExpandedCycleVisit

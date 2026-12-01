@@ -100,6 +100,7 @@ theorem exists_spanning_refinement_of_certified_batches {V K L J T : Type*} {A :
         ⌈d*(m j+u j)+loss j (b,q)⌉₊ ≤ ((O j (b,q)).filter (G.Adj x)).card) ∧
       Pairwise (fun a b => Disjoint (final a) (final b)) ∧ univ.biUnion final = support ∧
       ∃ C : L → K × (J × T) → Finset V,
+        (∀ l a t, univ.biUnion (fun j => C l (a,(j,t))) = P l (a,t)) ∧
         (∀ l i, C l i ⊆ labels l) ∧
         (∀ l a q, (O l (a,q) \ C l (a,q)).card ≤ loss l (a,q)) ∧
         ∃ F : ∀ a, ProductRefinement (J := J) (K := T) (final a) (∑ l, (m l+u l)),
@@ -134,7 +135,7 @@ theorem exists_spanning_refinement_of_certified_batches {V K L J T : Type*} {A :
     change a = b at hSide
     subst b
     exact congrArg (Sigma.mk a) ((batch l t a).injective he)
-  obtain ⟨_,hQuota,hFinalDis,hSpan,C,hC,hLoss,F,hF,hMark⟩ :=
+  obtain ⟨_,hQuota,hFinalDis,hSpan,C,hCovers,hC,hLoss,F,hF,hMark⟩ :=
     exists_tested_spanning_refinement_after_transfers G labels hLabels hLabelsSpan O B P
       mark m u c hOldDis hOldSize hBefore hSub hCover hBeforeDis hDis (fun l p => hSize l p.1 p.2) hDepart
       γ μ d hγ hγOne hγSmall hRound hEdit required dest moved hArrive source tests
@@ -150,7 +151,7 @@ theorem exists_spanning_refinement_of_certified_batches {V K L J T : Type*} {A :
     let := instLocal l t
     exact weight_bound_of_assembled_transfers (fun a => (batch l t a).moved)
       (sources l t) ω (factor l t) (hSources l t) (fun a => (batch l t a).weight)
-  refine ⟨P,?_,?_,hQuota,hFinalDis,hSpan,C,hC,hLoss,F,hF,hMark⟩
+  refine ⟨P,?_,?_,hQuota,hFinalDis,hSpan,C,hCovers,hC,hLoss,F,hF,hMark⟩
   · intro l t a i
     rw [hCell,← (batch l t a).cover]
     exact subset_biUnion_of_mem _ (mem_univ i)
