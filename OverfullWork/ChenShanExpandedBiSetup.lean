@@ -221,8 +221,9 @@ theorem exists_sampled_bi_setup_with_palette_exclusions
     spanning_bi_setup_with_boundary s start (fun a => (base.symm a).1) hs tail walk
     hRoute hCycleOrder hg (fun a => hReq a (g a) (Or.inl (hg a))) hRBip final _ F hDis hCover
     (@sampledSpecialReserves V order M w 0) εFinal d₀ (hCross 0) (hRed 0)
-    (hRequired 0) (hWalk 0) (hRows 0) (hCols 0) E support active rows rep α β p₁ p₂ κBoundary
-    hαPos h k sideSize hh hBaseSize hAmbient hDegree hOrder (hBoundary.trans hTol)
-  exact ⟨hParts,hRedFinal,hHamilton,hCycFinal,hChord,hRowFinal,hRefined,hColFinal,hOrd,hSpec,hSmall⟩
+    (hRequired 0) (hWalk 0) (hRows 0) (hCols 0) (Function.Embedding.refl V) E support active rows rep α β p₁ p₂ κBoundary
+    hαPos h k sideSize hh hBaseSize hAmbient hDegree hOrder (by simpa only [Finset.map_refl] using hBoundary.trans hTol)
+  exact ⟨hParts,hRedFinal,hHamilton,hCycFinal,hChord,hRowFinal,hRefined,hColFinal,by simpa only [Finset.map_refl] using hOrd,
+    by simpa only [Finset.map_refl] using hSpec,hSmall⟩
 
 end OverfullWork.ChenShan.ExpandedCycleVisit

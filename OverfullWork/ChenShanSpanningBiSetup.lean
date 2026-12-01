@@ -93,10 +93,45 @@ theorem added_rows_use_required_pairs
     exact (walk.unmarked_off_cycle prev h').2 (by rwa [hRot])
   exact ⟨Or.inl (hIn.trans (hg _)),Or.inl (hOut.trans (hg _))⟩
 
+/-- Geometry of the oriented reserve and the three boundary conclusions.
+Exterior incidences are measured on the image of the forward boundary. -/
+def SpanningBiSetupBoundaryCertificate
+    {V Y I T D X : Type*} [Fintype V] [Fintype T] {f L : ℕ}
+    {R : Digraph (Copy (Fin f) I)} {g : Equiv.Perm (Copy (Fin f) I)}
+    (s : Equiv.Perm I) (start : I) (side : I → Bool)
+    (tail : Copy (Fin f) I → List (Copy (Fin f) I))
+    (walk : RefinedBiUniversalWalk R g L (chordSource g tail) (chordTarget tail)
+      (fun j => side j.1.2.1))
+    (P : Copy (Fin f) I → Finset V) (m : ℕ)
+    (F : ∀ a, ProductRefinement (J := Fin (2*L)) (K := T) (P a) m)
+    (G : Digraph V) (ε d : ℝ) (emb : V ↪ Y)
+    (E : Bool → Finset D) (support : D → Finset Y) (active : Finset X)
+    (rows : X → Finset D) (rep : D → Y) (β p₁ p₂ θ : ℝ) (k sideSize : ℕ) : Prop :=
+    let boundary := (univ : Finset (Fin f)).biUnion (fun w => P (w,start,.forward))
+    (∃ A B : Finset V,
+        Disjoint A B ∧ A ∪ B = univ ∧ A.card = sideSize ∧ B.card = sideSize ∧
+        (∀ a, (P a).card = (2*L)*Fintype.card T*m ∧ (if side a.2.1 then P a ⊆ A else P a ⊆ B)) ∧
+        (∀ x y, G.Adj x y → (x ∈ A ∧ y ∈ B) ∨ (x ∈ B ∧ y ∈ A))) ∧
+      (∀ a b, R.Adj a b → side b.2.1 = !side a.2.1 ∧
+        IsUniform G ε (P a) (P b) ∧ d ≤ density G (P a) (P b)) ∧
+      (∀ a b, g.SameCycle a b) ∧ (∀ a, R.Adj a (g a) ∧ IsLowerSuperregularPair G ε d (P a) (P (g a))) ∧
+      (∀ j, DirectedListRoutes.Route (reindexSources R g.symm) j (g (g j)) (tail j) ∧
+        4*(tail j).length*(tail j).length ≤ 2*L) ∧
+      (∀ a j, UniformProfileCell (outProfile G) (P a) ((F a).row j) (2*L) ε ∧
+        UniformProfileCell (inProfile G) (P a) ((F a).row j) (2*L) ε) ∧
+      (∀ i, let a := walk.visits i; let b := walk.visits (finRotate walk.length i)
+        IsLowerSuperregularPair G ε d ((F a.1).row a.2) ((F b.1).row b.2)) ∧
+      (∀ a t, UniformProfileCell (outProfile G) (P a) ((F a).column t) (Fintype.card T) ε ∧
+        UniformProfileCell (inProfile G) (P a) ((F a).column t) (Fintype.card T) ε) ∧
+      (∀ b, ((E b).filter (fun e => (support e ∩ boundary.map emb).Nonempty)).card ≤
+        min (p₁^2/512) (p₂^2/1024) * ((E b).card:ℝ)) ∧
+      (∀ x ∈ active, ((rows x).filter (fun e => rep e ∈ boundary.map emb)).card ≤ (p₁/12) * ((rows x).card:ℝ)) ∧
+      (boundary.card:ℝ) ≤ β*p₁*θ*k/32
+
 /-- The spanning setup and the palette exclusions share the same
 coarse clusters, product refinement and canonical interval heads. -/
 theorem spanning_bi_setup_with_boundary
-    {V I T D X : Type*} [Fintype V] [Fintype I] [Fintype T] {f L : ℕ}
+    {V Y I T D X : Type*} [Fintype V] [Fintype I] [Fintype T] {f L : ℕ}
     {R : Digraph (Copy (Fin f) I)} {g : Equiv.Perm (Copy (Fin f) I)}
     (s : Equiv.Perm I) (start : I) (side : I → Bool) (hs : ∀ x, side (s x) = !side x)
     (tail : Copy (Fin f) I → List (Copy (Fin f) I))
@@ -119,34 +154,19 @@ theorem spanning_bi_setup_with_boundary
       UniformProfileCell (inProfile G) (P a) ((F a).row j) (2*L) ε)
     (hCols : ∀ a t, UniformProfileCell (outProfile G) (P a) ((F a).column t) (Fintype.card T) ε ∧
       UniformProfileCell (inProfile G) (P a) ((F a).column t) (Fintype.card T) ε)
-    (E : Bool → Finset D) (support : D → Finset V) (active : Finset X)
-    (rows : X → Finset D) (rep : D → V) (α β p₁ p₂ θ : ℝ) (hα : 0 < α)
+    (emb : V ↪ Y) (E : Bool → Finset D) (support : D → Finset Y) (active : Finset X)
+    (rows : X → Finset D) (rep : D → Y) (α β p₁ p₂ θ : ℝ) (hα : 0 < α)
     (h k sideSize : ℕ) (hh : 0 < h)
     (hBaseSize : Fintype.card I = 2*h) (hAmbient : Fintype.card V = 2*sideSize)
     (hDegree : α*sideSize ≤ (k:ℝ)) (hOrder : 32 ≤ (3*h:ℝ)*α*β*p₁*θ) :
     let boundary := (univ : Finset (Fin f)).biUnion (fun w => P (w,start,.forward))
-    (∑ v ∈ boundary, boundaryWeight E support active rows rep v) ≤
+    (∑ v ∈ boundary.map emb, boundaryWeight E support active rows rep v) ≤
       min (min (p₁^2/512) (p₂^2/1024)) (p₁/12) →
-    (∃ A B : Finset V,
-        Disjoint A B ∧ A ∪ B = univ ∧ A.card = sideSize ∧ B.card = sideSize ∧
-        (∀ a, (P a).card = (2*L)*Fintype.card T*m ∧ (if side a.2.1 then P a ⊆ A else P a ⊆ B)) ∧
-        (∀ x y, G.Adj x y → (x ∈ A ∧ y ∈ B) ∨ (x ∈ B ∧ y ∈ A))) ∧
-      (∀ a b, R.Adj a b → side b.2.1 = !side a.2.1 ∧
-        IsUniform G ε (P a) (P b) ∧ d ≤ density G (P a) (P b)) ∧
-      (∀ a b, g.SameCycle a b) ∧ (∀ a, R.Adj a (g a) ∧ IsLowerSuperregularPair G ε d (P a) (P (g a))) ∧
-      (∀ j, DirectedListRoutes.Route (reindexSources R g.symm) j (g (g j)) (tail j) ∧
-        4*(tail j).length*(tail j).length ≤ 2*L) ∧
-      (∀ a j, UniformProfileCell (outProfile G) (P a) ((F a).row j) (2*L) ε ∧
-        UniformProfileCell (inProfile G) (P a) ((F a).row j) (2*L) ε) ∧
-      (∀ i, let a := walk.visits i; let b := walk.visits (finRotate walk.length i)
-        IsLowerSuperregularPair G ε d ((F a.1).row a.2) ((F b.1).row b.2)) ∧
-      (∀ a t, UniformProfileCell (outProfile G) (P a) ((F a).column t) (Fintype.card T) ε ∧
-        UniformProfileCell (inProfile G) (P a) ((F a).column t) (Fintype.card T) ε) ∧
-      (∀ b, ((E b).filter (fun e => (support e ∩ boundary).Nonempty)).card ≤
-        min (p₁^2/512) (p₂^2/1024) * ((E b).card:ℝ)) ∧
-      (∀ x ∈ active, ((rows x).filter (fun e => rep e ∈ boundary)).card ≤ (p₁/12) * ((rows x).card:ℝ)) ∧
-      (boundary.card:ℝ) ≤ β*p₁*θ*k/32 := by
-  intro boundary hWeight
+    SpanningBiSetupBoundaryCertificate s start side tail walk P m F G ε d emb
+      E support active rows rep β p₁ p₂ θ k sideSize := by
+  intro boundary₀ hWeight
+  unfold SpanningBiSetupBoundaryCertificate
+  intro boundary
   obtain ⟨A,B,hAB,hAll,hBal,hP⟩ := balanced_spanning_product_partition s side hs P m F hDis hCover
   have hP' (a : Copy (Fin f) I) :
       (P a).card = (2*L)*Fintype.card T*m ∧ (if side a.2.1 then P a ⊆ A else P a ⊆ B) := by
@@ -182,7 +202,7 @@ theorem spanning_bi_setup_with_boundary
     · have ht : side b.2.1 = false := by simpa [he] using hab
       exact Or.inl ⟨(by simpa [he] using (hP' a).2 : P a ⊆ A) ha,
         (by simpa [ht] using (hP' b).2 : P b ⊆ B) hb⟩
-  obtain ⟨hSigns,hSpecial⟩ := boundary_palette_exclusions_of_weight E support active rows rep boundary p₁ p₂
+  obtain ⟨hSigns,hSpecial⟩ := boundary_palette_exclusions_of_weight E support active rows rep (boundary.map emb) p₁ p₂
     (hWeight.trans (min_le_left _ _)) (hWeight.trans (min_le_right _ _))
   refine ⟨⟨A,B,hAB,hAll,hSideCounts.1,hSideCounts.2,hP',hBip⟩,fun a b hab => ⟨hRBip a b hab,hReduced a b hab⟩,
     hCycle,fun a => ⟨hCycleR a,hRequired _ _ (Or.inl (hg a))⟩,
