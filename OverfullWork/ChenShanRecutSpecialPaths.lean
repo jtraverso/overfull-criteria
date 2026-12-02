@@ -20,6 +20,40 @@ private theorem factor_graph_of_size_cast {V : Type*} [Fintype V] [DecidableEq V
   subst n'
   rfl
 
+private theorem factor_clusters_of_size_cast {V : Type*} [Fintype V] [DecidableEq V]
+    {r f ℓ rounds n n' : ℕ} {core A B : Finset V} {D G : Digraph V}
+    (I : PaletteSpecialFactorInput r f ℓ rounds n core A B D G) (h : n = n') :
+    (h ▸ I : PaletteSpecialFactorInput r f ℓ rounds n' core A B D G).clusters = I.clusters := by
+  subst n'
+  rfl
+
+/-- The lifted absorber reserve and both path partitions refer to the
+same spanning bi-setup, with the fine partition given by its columns. -/
+def RecutPathsAbsorber
+    {W V I : Type*} {T : Type} [Fintype W] [Fintype V] [Fintype I] [Fintype T]
+    (emb : W ↪ V)
+    {D : Digraph W} {side : W → Bool}
+    {ν τ α d ε θMax : ℝ} {kMin K f q L cellMin bOther m₀ ℓF ℓC : ℕ}
+    (R : FixedDensityRecut (I := I) D side ν τ α d ε θMax kMin K f q L cellMin bOther m₀)
+    (fine : Fin (Fintype.card T) × Fin (f*(2*ℓF)) → Finset V)
+    (coarse : Fin 1 × Fin (7*(2*ℓC)) → Finset V)
+    (reserve : Digraph V) (εFinal d₀ : ℝ) : Prop :=
+  let h := Fintype.card I
+  let s := R.order.permCongr (finRotate h)
+  let core := R.shore false ∪ R.shore true
+  let inc := (Function.Embedding.subtype (· ∈ core)).trans emb
+  ∃ (hh : 0 < h) (base : Fin h ≃ I) (start : I)
+    (parts : Copy (Fin f) I → Finset core) (m : ℕ)
+    (F : ∀ b, ProductRefinement (J := Fin (2*(L+1))) (K := T) (parts b) m)
+    (G : Digraph core)
+    (hFine : f*(2*ℓF) = f*(h*3)) (hCoarse : 7*(2*ℓC) = f*(h*3)),
+    base ⟨0,hh⟩ = start ∧ (∀ i, base (finRotate h i) = s (base i)) ∧
+    Pairwise (fun b c => Disjoint (parts b) (parts c)) ∧
+    reserve = liftDirectedPair inc inc G ∧ RecutAbsorberGeometry R start parts m F G εFinal d₀ ∧
+    (∀ j, fine j = ((F (cycleOrder base s (finCongr hFine j.2))).column
+      ((Fintype.equivFin T).symm j.1)).map inc) ∧
+    ∀ j, coarse j = (parts (cycleOrder base s (finCongr hCoarse j.2))).map inc
+
 /-- Special paths on the host, tied to the selected palette copies
 and to the coloring of the exterior remainder. -/
 def RecutSpecialPaths
@@ -29,7 +63,7 @@ def RecutSpecialPaths
     {kMin K f L cellMin bOther m₀ k : ℕ}
     (R : FixedDensityRecut (I := I) (retainedDigraph (H.comap emb)) side ν τ α d ε θMax
       kMin K f (Fintype.card (Unit × Fin f × T)) L cellMin bOther m₀)
-    (roundsF roundsC : ℕ) : Prop :=
+    (roundsF roundsC : ℕ) (εFinal d₀ : ℝ) : Prop :=
   let q := Fintype.card (Unit × Fin f × T)
   let t := Fintype.card (Copy (Fin f) I)
   let mcl := R.m/(3*R.h*f)
@@ -53,7 +87,8 @@ def RecutSpecialPaths
         PaletteMatchingBounds C A B (A.card*cap)) ∧
       Disjoint P.realEdges Q.realEdges ∧
       Disjoint (P.realEdges ∪ Q.realEdges) (unorderedReserveEdges (reserve 0)) ∧
-      P.realEdges ∪ Q.realEdges ⊆ H.edgeSet
+      P.realEdges ∪ Q.realEdges ⊆ H.edgeSet ∧
+      RecutPathsAbsorber (T := T) emb R fine.clusters coarse.clusters (reserve 0) εFinal d₀
 
 set_option maxHeartbeats 1200000 in
 /-- Build both systems of special paths on the sampled recut. All fine
@@ -87,7 +122,7 @@ theorem SampledRecutMatchingIntervals.exists_special_paths
     (∃ bF bC,
       SpecialFactorTargetBounds (t/(2*f)) roundsF n (R.m/q*cap) bF d₀ ∧
       SpecialFactorTargetBounds (t/14) roundsC mcl (R.m/7*cap) bC d₀) →
-    RecutSpecialPaths (T := T) emb H M R (k := k) roundsF roundsC := by
+    RecutSpecialPaths (T := T) emb H M R (k := k) roundsF roundsC εFinal d₀ := by
   intro q t mcl n A B N cap hTargets
   obtain ⟨bF,bC,hTargetF,hTargetC⟩ := hTargets
   obtain ⟨hh,base,start,parts,m,F,labels,P,block,S,hRoot,hStep,hStartSide,hAlt,hDis,hCover,
@@ -179,7 +214,7 @@ theorem SampledRecutMatchingIntervals.exists_special_paths
     exact ⟨b,⟨x,hx⟩,hb,rfl⟩
   let order : LinearOrder core :=
     LinearOrder.lift' (Fintype.equivFin core) (Fintype.equivFin core).injective
-  obtain ⟨G,w,_,hSep,hHost,_,hReq,hReqCols⟩ := hReserves order
+  obtain ⟨G,w,_,hSep,hHost,_,hReq,hReqCols,hGeometry⟩ := hReserves order
   let D := @sampledSpecialReserves core order G w
   let reserve (i : Fin 5) := liftDirectedPair inc inc (D i)
   obtain ⟨hSep',hHost'⟩ := lift_special_reserve_edges inc D H hSep (fun i x y hxy =>
@@ -307,7 +342,7 @@ theorem SampledRecutMatchingIntervals.exists_special_paths
       (reserve 1) (reserve 2) := hNSize ▸ fine
   obtain ⟨P',Q',hApart',hAbs,hBoth⟩ := exists_fine_and_coarse_special_factors t f cardT mcl
     roundsF roundsC (A ∪ B) A B reserve H.edgeSet hSep' hHost' fine' coarse
-  refine ⟨reserve,fine',coarse,P',Q',S,hSelected,?_,fun _ => rfl,?_,hApart',hAbs,hBoth⟩
+  refine ⟨reserve,fine',coarse,P',Q',S,hSelected,?_,fun _ => rfl,?_,hApart',hAbs,hBoth,?_⟩
   · intro c
     exact congrFun (factor_graph_of_size_cast fine hNSize) c
   · have hSum : (∑ i, (P i).card) = q*(2*roundsF)+7*(2*roundsC) := by
@@ -317,6 +352,9 @@ theorem SampledRecutMatchingIntervals.exists_special_paths
       PaletteMatchingBounds C A B (A.card*cap) at hRemainder
     rw [hSum] at hRemainder
     exact hRemainder
+  · refine ⟨hh,base,start,parts,m,F,D 0,hTotF,hTotC,hRoot,hStep,hDis,rfl,hGeometry,?_,fun _ => rfl⟩
+    intro c
+    exact congrFun (factor_clusters_of_size_cast fine hNSize) c
 
 /-- Choose the quantitative thresholds uniformly and then build the
 two actual path systems from the rounded palettes on the retained recut. -/
@@ -347,7 +385,7 @@ theorem exists_uniform_recut_special_paths
         ∀ rounds : SpecialFactorRounds t f q (2*(L+1)) g mcl ρ ξ,
           SampledRecutMatchingIntervals (T := T) (Labels := Unit) emb H M R group
             εFinal d₀ hf hSeven (k := k) (fun a b => a = 2*rounds.r₃ ∧ b = 2*rounds.rDiamond) →
-          RecutSpecialPaths (T := T) emb H M R (k := k) rounds.r₃ rounds.rDiamond := by
+          RecutSpecialPaths (T := T) emb H M R (k := k) rounds.r₃ rounds.rDiamond εFinal d₀ := by
   obtain ⟨δ,N,hδ,hN,hTargets⟩ := exists_uniform_recut_special_path_targets
     K f (Fintype.card T) L g d₀ ρ ξ hK hf Fintype.card_pos hSeven hd₀ hρ hξ hρSmall
   refine ⟨δ,N,hδ,hN,?_⟩

@@ -55,6 +55,55 @@ theorem FixedDensityRecut.special_factor_partition_scales
     (dvd_mul_right f refinement)
   exact ⟨ht,hFine,hCoarse,hCluster,hCore,by rw [hFine,hh]; ring,by rw [hCoarse,hh]; ring⟩
 
+/-- The modulus of the retained recut and the choice of f give the
+seven divisibilities required by the bipartite absorber theorem. -/
+theorem FixedDensityRecut.absorber_divisibilities
+    {V I : Type*} [Fintype V] [Fintype I] {D : Digraph V} {a : V → Bool}
+    {ν τ α d ε θMax : ℝ} {kMin K f q L cellMin bOther m₀ g refinement : ℕ}
+    (R : FixedDensityRecut (I := I) D a ν τ α d ε θMax kMin K f q L cellMin bOther m₀)
+    (hf : 0 < f) (hq : q = f*refinement) (hDiv : 7*g*(g-1) ∣ f) :
+    let t := Fintype.card (Copy (Fin f) I)
+    let mcl := R.m/(3*R.h*f)
+    14 ∣ t ∧ f ∣ t ∧ g ∣ t ∧ f ∣ q ∧
+      4*(L+1) ∣ mcl ∧ refinement ∣ mcl ∧ 3*g*(g-1) ∣ 2*f*t := by
+  intro t mcl
+  have hh : Fintype.card I = 2*R.h := by
+    have h := side_card_add R.side
+    rw [R.side_card false,R.side_card true] at h
+    omega
+  have ht : t = 6*f*R.h := by
+    simp only [t,Fintype.card_prod,Fintype.card_fin,hh,
+      show Fintype.card ExpandedCycleVisit = 3 by decide]
+    ring
+  have hSeven : 7 ∣ f := (dvd_mul_right 7 g).trans ((dvd_mul_right (7*g) (g-1)).trans hDiv)
+  have hg : g ∣ f := (dvd_mul_left g 7).trans ((dvd_mul_right (7*g) (g-1)).trans hDiv)
+  have hft : f ∣ t := ⟨6*R.h,by rw [ht]; ring⟩
+  have h14 : 14 ∣ t := by
+    obtain ⟨w,hw⟩ := hSeven
+    refine ⟨3*w*R.h,?_⟩
+    rw [ht]
+    exact (congrArg (fun x => 6*x*R.h) hw).trans (by ring)
+  obtain ⟨j,hj⟩ := R.modulus
+  have hMass : R.m = (3*R.h*f)*(8*(L+1)*refinement*(bOther*j)) := by
+    calc
+      R.m = bOther*(12*R.h*q*(2*(L+1)))*j := hj
+      _ = bOther*(12*R.h*(f*refinement)*(2*(L+1)))*j :=
+        congrArg (fun x => bOther*(12*R.h*x*(2*(L+1)))*j) hq
+      _ = _ := by ring
+  have hmcl : mcl = 8*(L+1)*refinement*(bOther*j) := by
+    dsimp only [mcl]
+    rw [hMass,Nat.mul_div_cancel_left _ (by have := R.h_pos; positivity)]
+  have hLast : 3*g*(g-1) ∣ 2*f*t := by
+    obtain ⟨w,hw⟩ := hDiv
+    refine ⟨28*f*R.h*w,?_⟩
+    calc
+      2*f*t = (12*f*R.h)*f := by rw [ht]; ring
+      _ = (12*f*R.h)*(7*g*(g-1)*w) := congrArg (fun x => (12*f*R.h)*x) hw
+      _ = _ := by ring
+  refine ⟨h14,hft,hg.trans hft,⟨refinement,hq⟩,?_,?_,hLast⟩
+  · exact ⟨2*refinement*(bOther*j),hmcl.trans (by ring)⟩
+  · exact ⟨8*(L+1)*(bOther*j),hmcl.trans (by ring)⟩
+
 /-- A column of the actual matching partition has the fine size
 used in (5.12) when all the refinement labels are column indices. -/
 theorem FixedDensityRecut.special_factor_column_size

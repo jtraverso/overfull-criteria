@@ -109,7 +109,8 @@ theorem exists_sampled_anchored_recut_with_absorber_rounds
     (hκ : 0 < κ) (hκOne : κ ≤ 1) (htol : 0 < tol) (hεMax : 0 < εMax)
     (hProfile : 0 < profileError) (hProfileOne : profileError ≤ 1)
     (hβ : 0 < β) (hβOne : β ≤ 1) (hθ : 0 < θ₀) (hθβ : θ₀ ≤ β/2)
-    (hC : 0 < C) (hDegreeRate : 0 < degreeRate) (hProfileRate : 0 ≤ profileRate) :
+    (hC : 0 < C) (hDegreeRate : 0 < degreeRate) (hProfileRate : 0 ≤ profileRate)
+    (extraCell : ℕ → ℝ → ℕ := fun _ _ => 0) :
     let L := ⌈72/(ν/4)^4⌉₊
     let q := Fintype.card (Labels × Fin f × T)
     let θmin := θ₀/(2^16*((z:ℝ)+1))^z
@@ -138,7 +139,7 @@ theorem exists_sampled_anchored_recut_with_absorber_rounds
             ((M.neighboursInto (A true) x).card:ℝ))) →
       special.card ≤ z →
       ∃ (I : Type u) (hI : Fintype I), letI := hI
-        ∃ minCell ≥ cellMin,
+        ∃ minCell ≥ max cellMin (extraCell K ξ),
         ∃ R : FixedDensityRecut (I := I) D side ν τ α (densityCut/2) ε θMax
           (max kMin (coarsePaletteClusterThreshold ρ α (β/2) θmin)) K f q L minCell bOther m₀,
         SampledAnchoredRecutWithRounds (Labels := Labels) (T := T) R emb H M special
@@ -163,7 +164,7 @@ theorem exists_sampled_anchored_recut_with_absorber_rounds
   obtain ⟨cap,hCap,Nk,hPalette⟩ := exists_ambient_anchored_recut_with_sizes
     K f L bOther z hK Labels T hq κ tol β θ₀ C degreeRate profileRate profileError δ hδ
     hβ hβOne hθ hθβ hC hDegreeRate hProfileRate hProfile hProfileOne
-  let needed := max 2 (max cellMin Nround)
+  let needed := max 2 (max (max cellMin (extraCell K ξ)) Nround)
   obtain ⟨N,hHost⟩ := hRecut needed
   let deleted := 2*(bOther*(12*K*q*(2*(L+1))))
   refine ⟨ε,ξ,δ,min cap (1/4),hε,hεUpper,hξ,hδ,lt_min hCap (by norm_num),

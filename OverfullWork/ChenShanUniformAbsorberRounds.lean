@@ -27,7 +27,8 @@ theorem exists_sampled_anchored_recut_with_rounds_and_transfer_margins
     (hCleanMax : 0 < cleanMax)
     (hβ : 0 < β) (hβOne : β ≤ 1) (hθ : 0 < θ₀) (hθβ : θ₀ ≤ β/2)
     (hC : 0 < C) (hDegreeRate : 0 < degreeRate)
-    (hηMax : 0 < ηMax) (hγMax : 0 < γMax) (hWeight : 0 < weightError) :
+    (hηMax : 0 < ηMax) (hγMax : 0 < γMax) (hWeight : 0 < weightError)
+    (extraCell : ℕ → ℝ → ℕ := fun _ _ => 0) :
     let L := ⌈72/(ν/4)^4⌉₊
     let q := Fintype.card (Labels × Fin f × T)
     let visits := 2*(L+1)
@@ -40,6 +41,7 @@ theorem exists_sampled_anchored_recut_with_rounds_and_transfer_margins
       0 < ε ∧ ε ≤ εMax ∧ 0 < ξ ∧ 0 < δ ∧ 0 < cap ∧ 0 < profileError ∧ profileError ≤ profileMax ∧
       0 < cleanTol ∧ cleanTol ≤ cleanMax ∧
       ∃ N K Nk Nnum : ℕ,
+      0 < K ∧
       RoutedTransferScales (Fintype.card Labels) f (Fintype.card (Fin visits × T))
         congestion (congestion+3) visits 1 (α/2-θ) μ σ ηMax γMax weightError η εTest γ tol Nnum ∧
       ∀ {W : Type u} {V : Type v} [Fintype W] [Fintype V]
@@ -65,7 +67,7 @@ theorem exists_sampled_anchored_recut_with_rounds_and_transfer_margins
               ((M.neighboursInto (A true) x).card:ℝ))) →
         special.card ≤ z →
         ∃ (I : Type u) (hI : Fintype I), letI := hI
-          ∃ minCell ≥ cellMin,
+          ∃ minCell ≥ max cellMin (extraCell K ξ),
           ∃ R : FixedDensityRecut (I := I) D side ν τ α (densityCut/2) ε θMax
             (max lower (coarsePaletteClusterThreshold ρ α (β/2) θmin)) K f q L minCell bOther m₀,
           SampledAnchoredRecutWithRounds (Labels := Labels) (T := T) R emb H M special profile group
@@ -123,7 +125,7 @@ theorem exists_sampled_anchored_recut_with_rounds_and_transfer_margins
     ν τ α densityCut θMax lower f cellMin bClean bOther z g Labels T
     κ cleanTol regCap profileError β θ₀ C degreeRate C ρ hρ
     hν hα hαOne hντ hτα hd hdν hdα hθMax hf hbClean hbOther hκ hκOne hClean hRegCap
-    hProf (hProfQuarter.trans (by norm_num)) hβ hβOne hθ hθβ hC hDegreeRate hC.le
+    hProf (hProfQuarter.trans (by norm_num)) hβ hβOne hθ hθβ hC hDegreeRate hC.le (extraCell := extraCell)
   dsimp only at hSampleCtor
   obtain ⟨ε,ξ,δ,cap,hε,hεCap,hξ,hδ,hcap,N,K,Nk,hK,hSample⟩ := hSampleCtor
   have hθQuarter : 8*θMax ≤ 1/4 := by
@@ -141,7 +143,7 @@ theorem exists_sampled_anchored_recut_with_rounds_and_transfer_margins
   let Ninsertion := ⌈4*(B:ℝ)/α⌉₊
   refine ⟨σ,η,εTest,γ,tol,cleanTol,profileError,θMax,ε,ξ,δ,cap,hε,
     hεCap.trans (min_le_left _ _),hξ,hδ,hcap,hProf,min_le_right _ _,hClean,min_le_right _ _,
-    max (max N Nmargin) Ninsertion,K,Nk,Nnum,hScales,?_⟩
+    max (max N Nmargin) Ninsertion,K,Nk,Nnum,hK,hScales,?_⟩
   intro W V _ _ emb H _ M side m₀ k a special group D A profile hBig hNk ha hSide
     hCross hExp hDegree hk hHost hGroup hEven hRegular hCap hColour hOld hz
   have hProfileCount : (Fintype.card W:ℝ) ≤ C*k :=
@@ -209,7 +211,8 @@ theorem exists_sampled_recut_matching_families_with_rounds
     (hηMax : 0 < ηMax)
     (hFinal : 0 < εFinal) (hFinalOne : εFinal ≤ 1)
     (hSeven : 7 ∣ f)
-    (hFloor : d₀ ≤ (min (densityCut/4) ((α/4)/4)/4)/40) :
+    (hFloor : d₀ ≤ (min (densityCut/4) ((α/4)/4)/4)/40)
+    (extraCell : ℕ → ℝ → ℕ := fun _ _ => 0) :
     let L := ⌈72/(ν/4)^4⌉₊
     let q := Fintype.card (Labels × Fin f × T)
     let θmin := θ₀/(2^16*((z:ℝ)+1))^z
@@ -218,6 +221,7 @@ theorem exists_sampled_recut_matching_families_with_rounds
       ∃ θMax ε ξ cap : ℝ,
         0 < ε ∧ 0 < ξ ∧ 0 < cap ∧
         ∃ (N K Nk : ℕ) (group : Fin q → Fin 7),
+        0 < K ∧
         (∀ l w t, (group (recutLabelIndex Labels T f (l,w,t))).val = w.val/(f/7)) ∧
         ∀ {W : Type u} {V : Type v} [Fintype W] [Fintype V]
           (emb : W ↪ V) (H : SimpleGraph V) [DecidableRel H.Adj]
@@ -240,7 +244,7 @@ theorem exists_sampled_recut_matching_families_with_rounds
                 ((M.neighboursInto (A true) x).card:ℝ))) →
           special.card ≤ z →
           ∃ (I : Type u) (hI : Fintype I), letI := hI
-            ∃ minCell ≥ cellMin,
+            ∃ minCell ≥ max cellMin (extraCell K ξ),
             ∃ R : FixedDensityRecut (I := I) D side ν τ α (densityCut/2) ε θMax
               (max lower (coarsePaletteClusterThreshold ρ α (β/2) θmin)) K f q L minCell bOther m₀,
             SampledRecutMatchingFamiliesWithRounds (Labels := Labels) (T := T) emb H M special R group
@@ -281,9 +285,9 @@ theorem exists_sampled_recut_matching_families_with_rounds
     p.κ p.η p.profileMax p.cleanMax β θ₀ C degreeRate ηMax p.γMax weightError ρ hρ
     hν hα hαOne hντ hτα hd hdν hdα hf hbClean hbOther
     hp.cleaning_pos hp.cleaning_le_one hp.regularity_pos hp.profile_cap_pos hp.clean_cap_pos
-    hβ hβOne hθ hθβ hC hDegreeRate hηMax hp.edit_cap_pos hWeight
+    hβ hβOne hθ hθβ hC hDegreeRate hηMax hp.edit_cap_pos hWeight (extraCell := extraCell)
   obtain ⟨σ,η,εTest,γ,tol,cleanTol,profileError,θMax,ε,ξ,δ,cap,
-    hε,hεMax,hξ,hδ,hCap,hProf,hProfMax,hClean,hCleanMax,N,K,Nk,Nnum,hScales,hHost⟩ := hCtor
+    hε,hεMax,hξ,hδ,hCap,hProf,hProfMax,hClean,hCleanMax,N,K,Nk,Nnum,hK,hScales,hHost⟩ := hCtor
   have hTestDensity : dTest ≤ densityCut/2 := by
     have h := min_le_left (densityCut/4) (θ/4)
     dsimp only [dTest,μ]
@@ -293,7 +297,7 @@ theorem exists_sampled_recut_matching_families_with_rounds
     tauto
   let cutoff := biSetupReserveSamplingOrder (3*f*K) visits (Fintype.card T)
     (recutReserveFraction K f L (Fintype.card T)) p.θ p.ε p.δ εFinal p.δReserve
-  refine ⟨Hmin,hHmin,θMax,ε,ξ,cap,hε,hξ,hCap,max N cutoff,K,Nk,group,hCanonical,?_⟩
+  refine ⟨Hmin,hHmin,θMax,ε,ξ,cap,hε,hξ,hCap,max N cutoff,K,Nk,group,hK,hCanonical,?_⟩
   intro W V _ _ emb H _ M side m₀ k a special D A
     hN hNk ha hSides hCross hExp hMin hDegree hOrder hEven hReg hCore hColour hRows hSpecial
   obtain ⟨I,hI,minCell,hCell,R,hCert,hProfiles,hMargins⟩ := hHost

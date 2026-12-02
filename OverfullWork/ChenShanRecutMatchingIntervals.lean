@@ -9,10 +9,30 @@ import Mathlib.Tactic
 namespace OverfullWork.ChenShan.ExpandedCycleVisit
 
 open Finset SimpleGraph MultiGraph.GeneralCopies DirectedRobustExpansion BiUniversalWalkPadding
+open DirectedClusterQuotient
 open scoped Classical
 
 noncomputable local instance (priority := high) {V : Type*} {N : MultiGraph V} :
     DecidableEq (Copies N) := Classical.decEq _
+
+/-- The walks and regular pairs for the oriented reserve on the
+particular partition and refinement used in the path systems. -/
+def RecutAbsorberGeometry
+    {W I : Type*} {T : Type} [Fintype W] [Fintype I] [Fintype T]
+    {D : Digraph W} {side : W → Bool}
+    {ν τ α d ε θMax : ℝ} {kMin K f q L cellMin bOther m₀ : ℕ}
+    (R : FixedDensityRecut (I := I) D side ν τ α d ε θMax kMin K f q L cellMin bOther m₀)
+    (start : I) (parts : Copy (Fin f) I → Finset (R.shore false ∪ R.shore true : Finset W))
+    (m : ℕ) (F : ∀ b, ProductRefinement (J := Fin (2*(L+1))) (K := T) (parts b) m)
+    (G : Digraph (R.shore false ∪ R.shore true : Finset W)) (εFinal d₀ : ℝ) : Prop :=
+  let proj (b : Copy (Fin f) I) := b.2.1
+  let R₁ := fibrePullback (quotient R.pure R.retained) proj proj
+  let s := R.order.permCongr (finRotate (Fintype.card I))
+  ∃ (g : Equiv.Perm (Copy (Fin f) I)) (tail : Copy (Fin f) I → List (Copy (Fin f) I))
+    (walk : RefinedBiUniversalWalk R₁ g (L+1) (chordSource g tail) (chordTarget tail)
+      (fun j => R.side (proj j.1))),
+    (∀ b, g b = next s (finRotate f) start b) ∧
+    SpanningBiSetupGeometry R.side tail walk parts m F G εFinal d₀ R.m
 
 /-- The selected color classes together with their physical Hamilton
 interval support and the reserves on the same retained partition. -/
@@ -82,10 +102,11 @@ def SampledRecutMatchingIntervals
           Xor ((reserve 0).Adj x y) ((reserve 0).Adj y x)) ∧
         (∀ i b c, required s (finRotate f) start b c →
           IsLowerSuperregularPair (reserve i) εFinal d₀ (parts b) (parts c)) ∧
-        ∀ i b c t t' εFine, required s (finRotate f) start b c →
+        (∀ i b c t t' εFine, required s (finRotate f) start b c →
           0 ≤ εFinal → 2*εFinal ≤ d₀ →
           max (2*εFinal) ((Fintype.card T:ℝ)*εFinal) ≤ εFine → εFine ≤ 1 →
-          IsLowerSuperregularPair (reserve i) εFine d₀ ((F b).column t) ((F c).column t')
+          IsLowerSuperregularPair (reserve i) εFine d₀ ((F b).column t) ((F c).column t')) ∧
+        RecutAbsorberGeometry R start parts m F (reserve 0) εFinal d₀
 
 /-- The normalized product columns inherit the reserve's density floor.
 The loss in regularity is at most the larger of twice the parent error
@@ -142,7 +163,7 @@ theorem SampledRecutMatchingFamilies.exists_matching_intervals
   unfold SampledRecutMatchingFamilies at hMatch
   intro h q s A B core _ inc N
   let _ : DecidableEq core := Classical.decEq _
-  obtain ⟨P,block,start,labels,low,θ,cap,hCap,hSize,hBlock,hBlockCard,g,tail,walk,hStart,_,parts,m,F,
+  obtain ⟨P,block,start,labels,low,θ,cap,hCap,hSize,hBlock,hBlockCard,g,tail,walk,hStart,hNext,parts,m,F,
     hDis,hCover,hSide,hPartSize,hCells,⟨S,hSelected,hColours,hRem⟩,hReserve⟩ := hMatch
   obtain ⟨base,hRoot,hStep,hAlt⟩ := R.exists_anchored_special_interval_order start
   have hh : 0 < h := Fintype.card_pos_iff.mpr ⟨start⟩
@@ -201,8 +222,8 @@ theorem SampledRecutMatchingFamilies.exists_matching_intervals
       exact mem_map.mpr ⟨u,hu,hv⟩
   · simpa only [hCap] using hRem
   · intro order
-    obtain ⟨G,w,hG,hDisjoint,hHost,hOrientation,hRequired,hColumns,_⟩ := hReserve order
-    refine ⟨G,w,hG,hDisjoint,hHost,hOrientation,hRequired,?_⟩
+    obtain ⟨G,w,hG,hDisjoint,hHost,hOrientation,hRequired,hColumns,hGeometry⟩ := hReserve order
+    refine ⟨G,w,hG,hDisjoint,hHost,hOrientation,hRequired,?_,g,tail,walk,hNext,hGeometry.1⟩
     intro i b c t t' εFine hReq hε hDensity hFine hFineOne
     exact IsLowerSuperregularPair.on_product_columns (F b) (F c) t t' (hRequired i b c hReq)
       (hColumns i b t).2 (hColumns i c t').1 hε hDensity hFine hFineOne

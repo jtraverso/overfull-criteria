@@ -93,21 +93,17 @@ theorem added_rows_use_required_pairs
     exact (walk.unmarked_off_cycle prev h').2 (by rwa [hRot])
   exact ⟨Or.inl (hIn.trans (hg _)),Or.inl (hOut.trans (hg _))⟩
 
-/-- Geometry of the oriented reserve and the three boundary conclusions.
-Exterior incidences are measured on the image of the forward boundary. -/
-def SpanningBiSetupBoundaryCertificate
-    {V Y I T D X : Type*} [Fintype V] [Fintype T] {f L : ℕ}
+/-- Structural properties of the oriented reserve on the spanning partition. -/
+def SpanningBiSetupGeometry
+    {V I T : Type*} [Fintype V] [Fintype T] {f L : ℕ}
     {R : Digraph (Copy (Fin f) I)} {g : Equiv.Perm (Copy (Fin f) I)}
-    (s : Equiv.Perm I) (start : I) (side : I → Bool)
+    (side : I → Bool)
     (tail : Copy (Fin f) I → List (Copy (Fin f) I))
     (walk : RefinedBiUniversalWalk R g L (chordSource g tail) (chordTarget tail)
       (fun j => side j.1.2.1))
     (P : Copy (Fin f) I → Finset V) (m : ℕ)
     (F : ∀ a, ProductRefinement (J := Fin (2*L)) (K := T) (P a) m)
-    (G : Digraph V) (ε d : ℝ) (emb : V ↪ Y)
-    (E : Bool → Finset D) (support : D → Finset Y) (active : Finset X)
-    (rows : X → Finset D) (rep : D → Y) (β p₁ p₂ θ : ℝ) (k sideSize : ℕ) : Prop :=
-    let boundary := (univ : Finset (Fin f)).biUnion (fun w => P (w,start,.forward))
+    (G : Digraph V) (ε d : ℝ) (sideSize : ℕ) : Prop :=
     (∃ A B : Finset V,
         Disjoint A B ∧ A ∪ B = univ ∧ A.card = sideSize ∧ B.card = sideSize ∧
         (∀ a, (P a).card = (2*L)*Fintype.card T*m ∧ (if side a.2.1 then P a ⊆ A else P a ⊆ B)) ∧
@@ -122,7 +118,23 @@ def SpanningBiSetupBoundaryCertificate
       (∀ i, let a := walk.visits i; let b := walk.visits (finRotate walk.length i)
         IsLowerSuperregularPair G ε d ((F a.1).row a.2) ((F b.1).row b.2)) ∧
       (∀ a t, UniformProfileCell (outProfile G) (P a) ((F a).column t) (Fintype.card T) ε ∧
-        UniformProfileCell (inProfile G) (P a) ((F a).column t) (Fintype.card T) ε) ∧
+        UniformProfileCell (inProfile G) (P a) ((F a).column t) (Fintype.card T) ε)
+
+/-- The spanning geometry and the three exterior boundary estimates. -/
+def SpanningBiSetupBoundaryCertificate
+    {V Y I T D X : Type*} [Fintype V] [Fintype T] {f L : ℕ}
+    {R : Digraph (Copy (Fin f) I)} {g : Equiv.Perm (Copy (Fin f) I)}
+    (s : Equiv.Perm I) (start : I) (side : I → Bool)
+    (tail : Copy (Fin f) I → List (Copy (Fin f) I))
+    (walk : RefinedBiUniversalWalk R g L (chordSource g tail) (chordTarget tail)
+      (fun j => side j.1.2.1))
+    (P : Copy (Fin f) I → Finset V) (m : ℕ)
+    (F : ∀ a, ProductRefinement (J := Fin (2*L)) (K := T) (P a) m)
+    (G : Digraph V) (ε d : ℝ) (emb : V ↪ Y)
+    (E : Bool → Finset D) (support : D → Finset Y) (active : Finset X)
+    (rows : X → Finset D) (rep : D → Y) (β p₁ p₂ θ : ℝ) (k sideSize : ℕ) : Prop :=
+    let boundary := (univ : Finset (Fin f)).biUnion (fun w => P (w,start,.forward))
+    SpanningBiSetupGeometry side tail walk P m F G ε d sideSize ∧
       (∀ b, ((E b).filter (fun e => (support e ∩ boundary.map emb).Nonempty)).card ≤
         min (p₁^2/512) (p₂^2/1024) * ((E b).card:ℝ)) ∧
       (∀ x ∈ active, ((rows x).filter (fun e => rep e ∈ boundary.map emb)).card ≤ (p₁/12) * ((rows x).card:ℝ)) ∧
@@ -204,11 +216,13 @@ theorem spanning_bi_setup_with_boundary
         (by simpa [ht] using (hP' b).2 : P b ⊆ B) hb⟩
   obtain ⟨hSigns,hSpecial⟩ := boundary_palette_exclusions_of_weight E support active rows rep (boundary.map emb) p₁ p₂
     (hWeight.trans (min_le_left _ _)) (hWeight.trans (min_le_right _ _))
-  refine ⟨⟨A,B,hAB,hAll,hSideCounts.1,hSideCounts.2,hP',hBip⟩,fun a b hab => ⟨hRBip a b hab,hReduced a b hab⟩,
-    hCycle,fun a => ⟨hCycleR a,hRequired _ _ (Or.inl (hg a))⟩,
-    hRoute,hRows,hRefined,hCols,hSigns,hSpecial,?_⟩
-  exact forward_boundary_palette_size P start ((2*L)*Fintype.card T*m) h sideSize k α β p₁ θ
-    hα hh hDis (fun a => (hP' a).1) hSideSize hDegree hOrder
+  refine ⟨?_,hSigns,hSpecial,?_⟩
+  · exact ⟨⟨A,B,hAB,hAll,hSideCounts.1,hSideCounts.2,hP',hBip⟩,
+      fun a b hab => ⟨hRBip a b hab,hReduced a b hab⟩,
+      hCycle,fun a => ⟨hCycleR a,hRequired _ _ (Or.inl (hg a))⟩,
+      hRoute,hRows,hRefined,hCols⟩
+  · exact forward_boundary_palette_size P start ((2*L)*Fintype.card T*m) h sideSize k α β p₁ θ
+      hα hh hDis (fun a => (hP' a).1) hSideSize hDegree hOrder
 
 end ExpandedCycleVisit
 end OverfullWork.ChenShan

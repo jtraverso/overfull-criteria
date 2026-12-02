@@ -829,7 +829,7 @@ theorem SpanningBiSetupBoundaryCertificate.palette_selection_boundary
     (∀ v ∈ active, ((row v).filter (fun e => rep e ∈ boundary)).card ≤ (p₁/12) * ((row v).card:ℝ)) ∧
     (boundary.card:ℝ) ≤ β*p₁*θmin*k/32 := by
   intro role E large endsInCore active row rep boundary hBST
-  obtain ⟨_,_,_,_,_,_,_,_,hOrd,hSpecial,hSize⟩ := hBST
+  obtain ⟨_,hOrd,hSpecial,hSize⟩ := hBST
   have hSub : boundary ⊆ A ∪ B := by
     intro v hv
     obtain ⟨x,_,rfl⟩ := mem_map.mp hv
