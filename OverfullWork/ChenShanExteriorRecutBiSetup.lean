@@ -14,6 +14,37 @@ open scoped Classical
 
 universe u v
 
+/-- Group physical fine labels by consecutive intervals of the
+expanded cycle. Each coarse group has the same number of labels. -/
+theorem exists_canonical_recut_palette_groups
+    (Labels T : Type*) [Fintype Labels] [Fintype T] [Nonempty Labels] [Nonempty T]
+    (f : ℕ) (hf : 0 < f) (hSeven : 7 ∣ f) :
+    let q := Fintype.card (Labels × Fin f × T)
+    ∃ group : Fin q → Fin 7, Function.Surjective group ∧
+      (∀ g, recutPaletteProportion group (.inr g) = 1/7) ∧
+      ∀ l w t, (group (recutLabelIndex Labels T f (l,w,t))).val = w.val/(f/7) := by
+  intro q
+  have hWidth : 7*(f/7) = f := Nat.mul_div_cancel' hSeven
+  have hPos : 0 < f/7 := by omega
+  let _ : Nonempty (Fin (f/7)) := ⟨⟨0,hPos⟩⟩
+  let index : Fin f ≃ Fin 7 × Fin (f/7) := (finCongr hWidth.symm).trans finProdFinEquiv.symm
+  let reorder : (Labels × Fin f × T) ≃ Fin 7 × (Labels × Fin (f/7) × T) :=
+    ⟨fun x => ((index x.2.1).1,x.1,(index x.2.1).2,x.2.2),
+     fun x => (x.2.1,index.symm (x.1,x.2.2.1),x.2.2.2),
+     by rintro ⟨l,w,t⟩; simp, by rintro ⟨i,l,w,t⟩; simp⟩
+  let e := (recutLabelIndex Labels T f).symm.trans reorder
+  have hq : 0 < q := by
+    dsimp only [q]
+    simp only [Fintype.card_prod,Fintype.card_fin]
+    exact Nat.mul_pos Fintype.card_pos (Nat.mul_pos hf Fintype.card_pos)
+  obtain ⟨hSurj,_,hProp⟩ := recut_palette_groups_of_equiv hq e
+  refine ⟨fun l => (e l).1,hSurj,hProp,?_⟩
+  intro l w t
+  change ((reorder ((recutLabelIndex Labels T f).symm
+    (recutLabelIndex Labels T f (l,w,t)))).1).val = _
+  rw [Equiv.symm_apply_apply]
+  rfl
+
 /-- Recover the sampled fine and coarse blocks from the final cells
 of the bi-setup, with the same grouping as in the palette sampler. -/
 theorem RecutPaletteCells.sampled_blocks
@@ -95,7 +126,8 @@ def SampledRecutBiSetup
     (R : FixedDensityRecut (I := I) (retainedDigraph (H.comap emb)) side ν τ α d ε θMax kMin K f
       (Fintype.card (Labels × Fin f × T)) L cellMin bOther m₀)
     (profile : W → Finset V) (group : Fin (Fintype.card (Labels × Fin f × T)) → Fin 7)
-    (profileError β θmin θ₀ δ εFinal d₀ : ℝ) : Prop :=
+    (profileError β θmin θ₀ δ εFinal d₀ : ℝ)
+    (paletteSizes : ℕ → ℕ → Prop := fun _ _ => True) : Prop :=
   let q := Fintype.card (Labels × Fin f × T)
   let J := ExpandedCycleVisit × Fin (2*(L+1))
   let shore (b : Bool) := (R.shore b).map emb
@@ -106,6 +138,7 @@ def SampledRecutBiSetup
   ExteriorMatchingDegrees M' (shore false) (shore true) k θmin δ ∧
   ∃ (θ : ℝ) (low : Finset V) (balanced : M'.EdgeColoring k)
     (colour : Copies M' → Fin k) (k₁ k₂ : ℕ) (P : Fin q ⊕ Fin 7 → Finset (Fin k)),
+    paletteSizes k₁ k₂ ∧
     ExteriorPaletteCertificate q z k (β/2) θmin θ₀ δ M'
       (shore false) (shore true) θ low balanced colour k₁ k₂ P ∧
     let role := exteriorPaletteRole (shore false) (shore true) low (rextPreferredSide M' shore)
@@ -146,7 +179,8 @@ theorem FixedDensityRecut.finalize_sampled_biSetup
     (hCleanMax : cleanTol ≤ p.cleanMax)
     (hProfiles : ∀ x, ((univ : Finset W).filter (fun y => emb y ∈ profile x)) =
       outProfile (retainedDigraph (H.comap emb)) x)
-    (hMargins : SampledRecutTransferMargins R θMove μ σ ηMove εTest γ cleanTol profileError weightError) :
+    (hMargins : SampledRecutTransferMargins R θMove μ σ ηMove εTest γ cleanTol profileError weightError)
+    (paletteSizes : ℕ → ℕ → Prop := fun _ _ => True) :
     let q := Fintype.card (Labels × Fin f × T)
     let p₁ := 1/(q:ℝ)
     let p₂ : ℝ := 1/7
@@ -155,9 +189,9 @@ theorem FixedDensityRecut.finalize_sampled_biSetup
     (4+(z:ℝ))/R.h+weightError*(4+(z:ℝ)) ≤ min (min (p₁^2/512) (p₂^2/1024)) (p₁/12) →
     32 ≤ (3*R.h:ℝ)*α*(β/2)*p₁*θmin →
     SampledRecutAssembly (Labels := Labels) (T := T) emb H M special R profile group
-      p.κ cleanTol profileError β θmin θ₀ δ θMove γ weightError dTest (k := k) (z := z) →
+      p.κ cleanTol profileError β θmin θ₀ δ θMove γ weightError dTest (k := k) (z := z) (paletteSizes := paletteSizes) →
     SampledRecutBiSetup (Labels := Labels) (T := T) emb H M special R profile group
-      profileError β θmin θ₀ δ εFinal d₀ (k := k) (z := z) := by
+      profileError β θmin θ₀ δ εFinal d₀ (k := k) (z := z) (paletteSizes := paletteSizes) := by
   intro q p₁ p₂ hN hBudget hOrder hSample
   have hProfileEq : (fun x => (univ : Finset W).filter (fun y => emb y ∈ profile x)) =
       outProfile (retainedDigraph (H.comap emb)) := funext hProfiles
@@ -178,10 +212,10 @@ theorem FixedDensityRecut.finalize_sampled_biSetup
       _ = m₀ := hSides false
   have hDegree' : α*(R.m:ℝ) ≤ k :=
     (mul_le_mul_of_nonneg_left (by exact_mod_cast hm) hα.le).trans hDegree
-  obtain ⟨hDegrees,palTheta,low,balanced,colour,k₁,k₂,P,hPalette,hNonneg,hMass,
+  obtain ⟨hDegrees,palTheta,low,balanced,colour,k₁,k₂,P,hSizes,hPalette,hNonneg,hMass,
     start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,hOrd,hSpecial,hCap,hBlocks,hLabels,
     hShare,O₀,El₀,labels₀,hO,hEl,hLabelMap,hAnchored⟩ := hSample
-  refine ⟨hDegrees,palTheta,low,balanced,colour,k₁,k₂,P,hPalette,hNonneg,hMass,
+  refine ⟨hDegrees,palTheta,low,balanced,colour,k₁,k₂,P,hSizes,hPalette,hNonneg,hMass,
     start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,hOrd,hSpecial,hCap,hBlocks,hLabels,
     hShare,O₀,El₀,labels₀,hO,hEl,hLabelMap,?_⟩
   let M' := M.addCopies (MultiGraph.ofSimpleGraph
@@ -327,7 +361,7 @@ theorem exists_sampled_recut_biSetup
     β θmin θ₀ δ θ μ σ η εTest γ weightError dTest εFinal d₀
     hp hf hα hαOne hγ hγMax hSides hCross' hDeg hεMax
     (hTestDensity.trans (le_add_of_nonneg_right hε.le))
-    hProf.le hProfMax hCleanMax hProfiles hMargins (hCutoff.trans hN) hBudget hBoundaryOrder hCert
+    hProf.le hProfMax hCleanMax hProfiles hMargins (paletteSizes := fun _ _ => True) (hCutoff.trans hN) hBudget hBoundaryOrder hCert
 
 noncomputable local instance (priority := high) {V : Type*} {N : MultiGraph V} :
     DecidableEq (Copies N) := Classical.decEq _
@@ -343,7 +377,8 @@ def SampledRecutMatchingFamilies
     (R : FixedDensityRecut (I := I) (retainedDigraph (H.comap emb)) side ν τ α d ε θMax
       kMin K f (Fintype.card (Labels × Fin f × T)) L cellMin bOther m₀)
     (group : Fin (Fintype.card (Labels × Fin f × T)) → Fin 7)
-    (β θmin εFinal d₀ : ℝ) : Prop :=
+    (β θmin εFinal d₀ : ℝ)
+    (paletteSizes : ℕ → ℕ → Prop := fun _ _ => True) : Prop :=
   let q := Fintype.card (Labels × Fin f × T)
   let A := (R.shore false).map emb
   let B := (R.shore true).map emb
@@ -351,6 +386,8 @@ def SampledRecutMatchingFamilies
     (restoredCoreEdges H ((R.del false ∪ R.del true).map emb)))
     ∃ (P : Fin q ⊕ Fin 7 → Finset (Fin k)) (block : Fin q ⊕ Fin 7 → Finset V)
       (start : I) (labels : Bool → Fin q → Finset W) (low : Finset V) (θ : ℝ) (cap : ℕ),
+      (∃ k₁ k₂, paletteSizes k₁ k₂ ∧
+        ∀ i, (P i).card = Sum.elim (fun _ => k₁) (fun _ => k₂) i) ∧
       (∀ i, block i = match i with
         | .inl l => (labels false l).map emb ∪ (labels true l).map emb
         | .inr g => (univ.filter (fun l => group l = g)).biUnion
@@ -379,17 +416,18 @@ theorem SampledRecutBiSetup.exists_matching_families
       (Fintype.card (Labels × Fin f × T)) L cellMin bOther m₀)
     (profile : W → Finset V) (group : Fin (Fintype.card (Labels × Fin f × T)) → Fin 7)
     (profileError β θmin θ₀ δ εFinal d₀ : ℝ)
+    {paletteSizes : ℕ → ℕ → Prop}
     (hSetup : SampledRecutBiSetup (Labels := Labels) (T := T) emb H M special R profile group
-      profileError β θmin θ₀ δ εFinal d₀ (k := k) (z := z))
+      profileError β θmin θ₀ δ εFinal d₀ (k := k) (z := z) (paletteSizes := paletteSizes))
     (hβ : 0 ≤ β) (hβOne : β ≤ 1) (hθmin : 0 < θmin) (hθ₀ : θ₀ ≤ 1) (hδ : 0 < δ) :
     7 ≤ Fintype.card (Labels × Fin f × T) →
     (∀ g, recutPaletteProportion group (.inr g) = 1/7) →
     SampledRecutMatchingFamilies (T := T) (Labels := Labels) emb H M special R group
-      β θmin εFinal d₀ (k := k) := by
+      β θmin εFinal d₀ (k := k) (paletteSizes := paletteSizes) := by
   intro hq hGroup
   unfold SampledRecutMatchingFamilies
   intro q A B N
-  obtain ⟨hDegrees,θ,low,balanced,colour,k₁,k₂,P,hPalette,_,_,
+  obtain ⟨hDegrees,θ,low,balanced,colour,k₁,k₂,P,hSizes,hPalette,_,_,
     start,core,seed,π,blocks,labels,_,_,_,hSpan,_,_,hOrd,hSpecial,hCapacity,hBlocks,hLabels,
     _,O₀,El₀,labels₀,_,_,hLabelMap,hExterior⟩ := hSetup
   have hDegrees' : ExteriorMatchingDegrees N A B k θmin δ := hDegrees
@@ -465,7 +503,10 @@ theorem SampledRecutBiSetup.exists_matching_families
     rintro rfl
     exact hij ((mem_filter.mp hl).2.symm.trans (mem_filter.mp hl').2)
   obtain ⟨hSmall,hRem⟩ := ExteriorPaletteCertificate.matching_degree_margins hPalette' hk hθmin hδ hCap
-  refine ⟨P,block,start,labels₀,low,θ,cap,?_,g,tail,walk,hNext,parts,m,F,hCells,?_,hReserves⟩
+  have hCard : ∀ i, (P i).card = Sum.elim (fun _ => k₁) (fun _ => k₂) i := by
+    obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,hSizes',_⟩ := hPalette
+    exact fun i => (hSizes' i).2
+  refine ⟨P,block,start,labels₀,low,θ,cap,⟨k₁,k₂,hSizes,hCard⟩,?_,g,tail,walk,hNext,parts,m,F,hCells,?_,hReserves⟩
   · intro i
     simpa only [hLabelMap] using hBlock i
   change ∃ S : Fin q ⊕ Fin 7 → Finset (Copies N),
@@ -529,6 +570,65 @@ theorem SampledRecutBiSetup.exists_matching_families
       have h := hSpecial i v (mem_inter.mpr ⟨hv',hvS⟩)
       rw [hp,hShoreFn] at h
       exact h
+
+/-- Carry the selected palette sizes from the anchored sample into the
+matching families and the five reserves on its final recut. -/
+theorem FixedDensityRecut.complete_anchored_matching_families
+    {W V I Labels : Type*} {T : Type}
+    [Fintype W] [Fintype V] [Fintype I] [Fintype Labels] [Fintype T]
+    [Nonempty Labels] [Nonempty T]
+    (emb : W ↪ V) (H : SimpleGraph V) [DecidableRel H.Adj]
+    (M : MultiGraph V) (special : Finset V)
+    {side : W → Bool} {ν τ α d ε θMax : ℝ} {kMin K f L cellMin bOther m₀ k z : ℕ}
+    (R : FixedDensityRecut (I := I) (retainedDigraph (H.comap emb)) side ν τ α d ε θMax
+      kMin K f (Fintype.card (Labels × Fin f × T)) L cellMin bOther m₀)
+    (profile : W → Finset V) (group : Fin (Fintype.card (Labels × Fin f × T)) → Fin 7)
+    (p : RecutReserveTolerances)
+    (cleanTol profileError β θmin θ₀ δ θMove μ σ ηMove εTest γ weightError dTest εFinal d₀ : ℝ)
+    (hp : p.Valid f (2*(L+1)*Fintype.card T) dTest d₀ εFinal)
+    (hf : 0 < f) (hα : 0 < α) (hαOne : α ≤ 1) (hγ : 0 ≤ γ) (hγMax : γ ≤ p.γMax)
+    (hSides : ∀ b, Fintype.card (Side side b) = m₀)
+    (hCross : ∀ x y, H.Adj (emb x) (emb y) → side y = !side x)
+    (hDegree : α*(m₀:ℝ) ≤ k)
+    (hη : ε ≤ p.η) (hDensity : dTest ≤ d+ε)
+    (hProfile : 0 ≤ profileError) (hProfMax : profileError ≤ p.profileMax)
+    (hCleanMax : cleanTol ≤ p.cleanMax)
+    (hProfiles : ∀ x, ((univ : Finset W).filter (fun y => emb y ∈ profile x)) =
+      outProfile (retainedDigraph (H.comap emb)) x)
+    (hMargins : SampledRecutTransferMargins R θMove μ σ ηMove εTest γ cleanTol profileError weightError)
+    (hν : 0 < ν) (hMove : 0 ≤ θMove) (hdTest : 0 ≤ dTest) (hdTestUpper : dTest ≤ μ/4)
+    (hWeight : 0 ≤ weightError) (hβ : 0 ≤ β) (hβOne : β ≤ 1) (hθmin : 0 < θmin)
+    (hθ₀ : θ₀ ≤ 1) (hδ : 0 < δ)
+    (ηMax γMax tol : ℝ) (Nnum : ℕ)
+    (hMin : ∀ x, α*(m₀:ℝ) ≤ (inDegree (retainedDigraph (H.comap emb)) x:ℝ))
+    {paletteSizes : ℕ → ℕ → Prop} :
+    let q := Fintype.card (Labels × Fin f × T)
+    let p₁ := 1/(q:ℝ)
+    let p₂ : ℝ := 1/7
+    biSetupReserveSamplingOrder (3*f*K) (2*(L+1)) (Fintype.card T)
+      (recutReserveFraction K f L (Fintype.card T)) p.θ p.ε p.δ εFinal p.δReserve ≤ m₀ →
+    (4+(z:ℝ))/R.h+weightError*(4+(z:ℝ)) ≤ min (min (p₁^2/512) (p₂^2/1024)) (p₁/12) →
+    32 ≤ (3*R.h:ℝ)*α*(β/2)*p₁*θmin →
+    7 ≤ q → (∀ g, recutPaletteProportion group (.inr g) = 1/7) →
+    RoutedTransferScales (Fintype.card Labels) f (Fintype.card (Fin (2*(L+1)) × T))
+      ⌈3/(ν/4)⌉₊ (⌈3/(ν/4)⌉₊+3) (2*(L+1)) 1
+      (α/2-θMove) μ σ ηMax γMax weightError ηMove εTest γ tol Nnum →
+    SampledAnchoredRecut (Labels := Labels) (T := T) R emb H M special profile group
+      p.κ cleanTol profileError β θmin θ₀ δ (k := k) (z := z) (paletteSizes := paletteSizes) →
+    SampledRecutMatchingFamilies (Labels := Labels) (T := T) emb H M special R group
+      β θmin εFinal d₀ (k := k) (paletteSizes := paletteSizes) := by
+  intro q p₁ p₂ hOrder hBudget hBoundary hq hGroup hScales hSample
+  have hAssembled := R.assemble_sampled_anchored_recut emb H M special profile group
+    p.κ cleanTol profileError β θmin θ₀ δ θMove μ σ ηMove εTest γ weightError
+    ηMax γMax tol dTest Nnum hν hα.le hMove hdTest hdTestUpper hWeight
+    hSides hCross hMin hProfiles hMargins (paletteSizes := paletteSizes)
+    (by omega : 0 < q) hScales hSample
+  have hSetup := R.finalize_sampled_biSetup emb H M special profile group p
+    cleanTol profileError β θmin θ₀ δ θMove μ σ ηMove εTest γ weightError dTest εFinal d₀
+    hp hf hα hαOne hγ hγMax hSides hCross hDegree hη hDensity hProfile hProfMax hCleanMax
+    hProfiles hMargins (paletteSizes := paletteSizes) hOrder hBudget hBoundary hAssembled
+  exact SampledRecutBiSetup.exists_matching_families emb H M special R profile group
+    profileError β θmin θ₀ δ εFinal d₀ hSetup hβ hβOne hθmin hθ₀ hδ hq hGroup
 
 set_option maxHeartbeats 750000 in
 /-- Choose equal coarse groups and construct the two matching families

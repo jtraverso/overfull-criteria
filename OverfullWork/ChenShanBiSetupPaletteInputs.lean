@@ -496,21 +496,18 @@ theorem sampled_preferred_copy_bounds
         false β p₁ θ k c hβ hp₁ hvCore hvBoundary hActive hSize (fun _ => hDistinct h) (by simp)
       exact ht
 
-/-- Choose equally sized coarse blocks when the fine block count is a
-positive multiple of seven, as in the paper's two palette families. -/
-theorem exists_equal_recut_palette_groups (q : ℕ) (hq : 0 < q) (hSeven : 7 ∣ q) :
-    ∃ group : Fin q → Fin 7, Function.Surjective group ∧
-      (∀ g, (univ.filter (fun l => group l = g)).card = q/7) ∧
+/-- A common fiber type gives the exact coarse proportions. -/
+theorem recut_palette_groups_of_equiv {A : Type*} [Fintype A] [Nonempty A]
+    {q : ℕ} (hq : 0 < q) (e : Fin q ≃ Fin 7 × A) :
+    let group (l : Fin q) := (e l).1
+    Function.Surjective group ∧
+      (∀ g, (univ.filter (fun l => group l = g)).card = Fintype.card A) ∧
       ∀ g, recutPaletteProportion group (.inr g) = 1/7 := by
-  have hqSeven : 7*(q/7) = q := Nat.mul_div_cancel' hSeven
-  have hPos : 0 < q/7 := by omega
-  let e : Fin q ≃ Fin 7 × Fin (q/7) := Fintype.equivOfCardEq (by
-    simpa only [Fintype.card_prod,Fintype.card_fin] using hqSeven.symm)
-  let group (l : Fin q) := (e l).1
+  intro group
   have hSurj : Function.Surjective group :=
-    fun g => ⟨e.symm (g,⟨0,hPos⟩),by simp [group]⟩
-  have hCard (g : Fin 7) : (univ.filter (fun l => group l = g)).card = q/7 := by
-    let f : Fin (q/7) ↪ Fin q := ⟨fun j => e.symm (g,j),fun x y h =>
+    fun g => ⟨e.symm (g,Classical.choice ‹Nonempty A›),by simp [group]⟩
+  have hCard (g : Fin 7) : (univ.filter (fun l => group l = g)).card = Fintype.card A := by
+    let f : A ↪ Fin q := ⟨fun j => e.symm (g,j),fun x y h =>
       congrArg Prod.snd (e.symm.injective h)⟩
     have hEq : (univ.filter (fun l => group l = g)) = univ.map f := by
       ext l
@@ -525,9 +522,9 @@ theorem exists_equal_recut_palette_groups (q : ℕ) (hq : 0 < q) (hSeven : 7 ∣
         exact mem_filter.mpr ⟨mem_univ _,by
           change (e (e.symm (g,j))).1 = g
           rw [e.apply_symm_apply]⟩
-    rw [hEq,card_map,card_univ,Fintype.card_fin]
-  refine ⟨group,hSurj,hCard,fun g => ?_⟩
-  have hP : recutPaletteProportion group (.inr g) = ((q/7:ℕ):ℝ)/q := by
+    rw [hEq,card_map,card_univ]
+  refine ⟨hSurj,hCard,fun g => ?_⟩
+  have hP : recutPaletteProportion group (.inr g) = (Fintype.card A:ℝ)/q := by
     simp only [recutPaletteProportion,Sum.elim_inr]
     have hEq : @Finset.filter (Fin q) (fun l => group l = g)
         (fun l => Classical.propDecidable (group l = g)) univ =
@@ -537,9 +534,25 @@ theorem exists_equal_recut_palette_groups (q : ℕ) (hq : 0 < q) (hSeven : 7 ∣
     rw [hEq,hCard]
   rw [hP]
   apply (div_eq_iff (by exact_mod_cast (ne_of_gt hq))).mpr
+  have hqSeven : 7*Fintype.card A = q := by
+    simpa only [Fintype.card_fin,Fintype.card_prod] using (Fintype.card_congr e).symm
   have h := congrArg (fun n : ℕ => (n:ℝ)) hqSeven
   push_cast at h
   linarith only [h]
+
+/-- Choose equally sized coarse blocks when the fine block count is a
+positive multiple of seven, as in the paper's two palette families. -/
+theorem exists_equal_recut_palette_groups (q : ℕ) (hq : 0 < q) (hSeven : 7 ∣ q) :
+    ∃ group : Fin q → Fin 7, Function.Surjective group ∧
+      (∀ g, (univ.filter (fun l => group l = g)).card = q/7) ∧
+      ∀ g, recutPaletteProportion group (.inr g) = 1/7 := by
+  have hqSeven : 7*(q/7) = q := Nat.mul_div_cancel' hSeven
+  have hPos : 0 < q/7 := by omega
+  let e : Fin q ≃ Fin 7 × Fin (q/7) := Fintype.equivOfCardEq (by
+    simpa only [Fintype.card_prod,Fintype.card_fin] using hqSeven.symm)
+  let _ : Nonempty (Fin (q/7)) := ⟨⟨0,hPos⟩⟩
+  obtain ⟨hSurj,hCard,hProp⟩ := recut_palette_groups_of_equiv hq e
+  exact ⟨fun l => (e l).1,hSurj,(by simpa only [Fintype.card_fin] using hCard),hProp⟩
 
 /-- Fine blocks are the unions of the two labels with the same index.
 Disjoint coarse groups inherit that disjointness. -/

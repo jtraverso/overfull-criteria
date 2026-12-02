@@ -20,10 +20,11 @@ def SampledRecutAssembly
     (R : FixedDensityRecut (I := I) (retainedDigraph (H.comap emb)) side ν τ α d ε θMax
       kMin K f (Fintype.card (Labels × Fin f × T)) L cellMin bOther m₀)
     (profile : W → Finset V) (group : Fin (Fintype.card (Labels × Fin f × T)) → Fin 7)
-    (κ cleanTol profileError β θmin θ₀ δ θ γ weightError dTest : ℝ) : Prop :=
+    (κ cleanTol profileError β θmin θ₀ δ θ γ weightError dTest : ℝ)
+    (paletteSizes : ℕ → ℕ → Prop := fun _ _ => True) : Prop :=
   SampledAnchoredRecut (Labels := Labels) (T := T) R emb H M special profile group
     κ cleanTol profileError β θmin θ₀ δ (k := k) (z := z)
-    (assembled := fun start labels ω mark C lost =>
+    (paletteSizes := paletteSizes) (assembled := fun start labels ω mark C lost =>
       RecutInsertionPools R.side R.cell R.h (R.m/(3*R.h*Fintype.card (Labels × Fin f × T)))
         labels C lost ∧
       RecutAssembly (H.comap emb) R start labels C mark lost θ γ weightError dTest ω
@@ -49,7 +50,8 @@ theorem FixedDensityRecut.assemble_sampled_anchored_recut
     (hMin : ∀ x, α*(m₀:ℝ) ≤ (inDegree (retainedDigraph (H.comap emb)) x:ℝ))
     (hProfiles : ∀ x, ((univ : Finset W).filter (fun y => emb y ∈ profile x)) =
       outProfile (retainedDigraph (H.comap emb)) x)
-    (hMargins : SampledRecutTransferMargins R θ μ σ η εTest γ cleanTol profileError weightError) :
+    (hMargins : SampledRecutTransferMargins R θ μ σ η εTest γ cleanTol profileError weightError)
+    (paletteSizes : ℕ → ℕ → Prop := fun _ _ => True) :
     let visits := 2*(L+1)
     let q := Fintype.card (Labels × Fin f × T)
     let congestion := ⌈3/(ν/4)⌉₊
@@ -57,14 +59,14 @@ theorem FixedDensityRecut.assemble_sampled_anchored_recut
     RoutedTransferScales (Fintype.card Labels) f (Fintype.card (Fin visits × T))
       congestion (congestion+3) visits 1 (α/2-θ) μ σ ηMax γMax weightError η εTest γ tol Nnum →
     SampledAnchoredRecut (Labels := Labels) (T := T) R emb H M special profile group
-      κ cleanTol profileError β θmin θ₀ δ (k := k) (z := z) →
+      κ cleanTol profileError β θmin θ₀ δ (k := k) (z := z) (paletteSizes := paletteSizes) →
     SampledRecutAssembly (Labels := Labels) (T := T) emb H M special R profile group
-      κ cleanTol profileError β θmin θ₀ δ θ γ weightError dTest (k := k) (z := z) := by
+      κ cleanTol profileError β θmin θ₀ δ θ γ weightError dTest (k := k) (z := z) (paletteSizes := paletteSizes) := by
   intro visits q congestion hq hScales hSample
   unfold SampledRecutAssembly
   have hProfileEq : (fun x => (univ : Finset W).filter (fun y => emb y ∈ profile x)) =
       outProfile (retainedDigraph (H.comap emb)) := funext hProfiles
-  obtain ⟨hDegrees,palTheta,low,balanced,colour,k₁,k₂,P,hPalette,hNonneg,hMass,
+  obtain ⟨hDegrees,palTheta,low,balanced,colour,k₁,k₂,P,hSizes,hPalette,hNonneg,hMass,
     start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,hOrd,hSpecial,hCap,hBlocks,hLabels,
     hShare,O₀,El₀,labels₀,hO,hEl,hLabelMap,hAnchored⟩ := hSample
   have hMargins₀ := hMargins
@@ -90,7 +92,7 @@ theorem FixedDensityRecut.assemble_sampled_anchored_recut
     hNonneg hCoreMass hShare hCover hLabelDis hSep
     (fun b z => (hSub b z).1.trans (hCell b z).2.1)
     (fun b z => (hSub b z).2.1) hPools hPlacement
-  refine ⟨hDegrees,palTheta,low,balanced,colour,k₁,k₂,P,hPalette,hNonneg,hMass,
+  refine ⟨hDegrees,palTheta,low,balanced,colour,k₁,k₂,P,hSizes,hPalette,hNonneg,hMass,
     start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,hOrd,hSpecial,hCap,hBlocks,hLabels,
     hShare,O₀,El₀,labels₀,hO,hEl,hLabelMap,?_⟩
   rw [hProfileEq]

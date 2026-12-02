@@ -106,6 +106,6 @@ theorem exists_sampled_anchored_recut_with_assembly
   refine ⟨I,hI,minCell,hCell,R,?_,hProfiles,hMargins⟩
   exact R.assemble_sampled_anchored_recut emb H M special profile group
     κ cleanTol profileError β θmin θ₀ δ θ μ σ η εTest γ weightError ηMax γMax tol dTest
-    Nnum hν hα.le hθ' hdTest le_rfl hWeight.le hSides hCross' hMin hProfiles hMargins hq hScales hCert
+    Nnum hν hα.le hθ' hdTest le_rfl hWeight.le hSides hCross' hMin hProfiles hMargins (paletteSizes := fun _ _ => True) hq hScales hCert
 
 end OverfullWork.ChenShan.ExpandedCycleVisit
