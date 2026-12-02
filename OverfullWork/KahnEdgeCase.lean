@@ -39,6 +39,7 @@ private theorem exp_window_transfer {ξ p q : ℝ}
 of the queried edge. The radius and tolerances are fixed before the host. -/
 theorem remoteSurvivingStatisticMean_near_one (K θ : ℝ) (hK : 0 < K) (hθ : 0 < θ) :
     ∃ ξ > (0:ℝ), ∃ D₀ > (0:ℝ), ∃ r R₀ : ℕ, r+2 ≤ R₀ ∧
+    (1+K*(K/(1+K))^r)^2 ≤ Real.exp θ ∧
     ∀ (V : Type u) [DecidableEq V] (G : SimpleGraph V)
       (S : Finset G.edgeSet) (R : Finset ↥S) (n : ℕ) (Q : Finset (Fin n))
       (U F : Fin n → Finset G.edgeSet) (a : Fin n → G.edgeSet → ℝ)
@@ -68,7 +69,11 @@ theorem remoteSurvivingStatisticMean_near_one (K θ : ℝ) (hK : 0 < K) (hθ : 0
   obtain ⟨r,hr⟩ := exists_spatial_mixing_radius K ζ hK hζ
   obtain ⟨rₘ,hMix⟩ := remote_static_round_marginalMass_comparison.{u} K ξ hK hξ
   let R₀ := max (r+2) ((r₆+2)+(rₘ+2))
-  refine ⟨ξ,hξ,D₀,hD₀,r,R₀,le_max_left ..,?_⟩
+  have hFactor : (1+K*(K/(1+K))^r)^2 ≤ Real.exp θ := by
+    apply hr.trans (Real.exp_le_exp.mpr ?_)
+    dsimp [ζ]
+    linarith
+  refine ⟨ξ,hξ,D₀,hD₀,r,R₀,le_max_left ..,hFactor,?_⟩
   intro V _ G S R n Q U F a e v hv t D hD hDegree hU ha haCap hOrig he hQ hRemote hSub hF hWeight hTie μ
   let B := fun c => remoteEdges G S R \ F c
   let W := fun c => residual (edgeConflict G) (U c \ B c) (F c)
@@ -169,6 +174,7 @@ independent of the host and of the fixed remote pattern. -/
 theorem remoteSurvivingStatistic_bad_event (K L β : ℝ)
     (hK : 0 < K) (hL : 0 ≤ L) (hβ : 0 < β) (hβ₂ : β ≤ 2) :
     ∃ ξ > (0:ℝ), ∃ D₀ > (0:ℝ), ∃ r R₀ : ℕ, r+2 ≤ R₀ ∧
+    (1+K*(K/(1+K))^r)^2 ≤ 1+β ∧
     ∀ (V : Type u) [DecidableEq V] (G : SimpleGraph V)
       (S : Finset G.edgeSet) (R : Finset ↥S) (n m : ℕ)
       (U F : Fin n → Finset G.edgeSet) (a : Fin n → G.edgeSet → ℝ)
@@ -189,9 +195,10 @@ theorem remoteSurvivingStatistic_bad_event (K L β : ℝ)
       remoteSurvivingStatisticMean G S R Q U F a r e v t
         (fun x => if 2*β ≤ |x-1| then 1 else 0) ≤ 2*Real.exp (-β^2*D/(4*C)) := by
   have hlog : 0 < Real.log (1+β) := Real.log_pos (by linarith)
-  obtain ⟨ξ,hξ,D₀,hD₀,r,R₀,hR,hMean⟩ :=
+  obtain ⟨ξ,hξ,D₀,hD₀,r,R₀,hR,hTrunc,hMean⟩ :=
     remoteSurvivingStatisticMean_near_one.{u} K (Real.log (1+β)) hK hlog
-  refine ⟨ξ,hξ,D₀,hD₀,r,R₀,hR,?_⟩
+  rw [Real.exp_log (by positivity : 0 < 1+β)] at hTrunc
+  refine ⟨ξ,hξ,D₀,hD₀,r,R₀,hR,hTrunc,?_⟩
   intro V _ G S R n m U F a e v hv t D hD hDeg hm hU ha hPos hOrig he hAvail hRemote hSub hF hWeight hTie Q C
   let μ := remoteSurvivingStatisticMean G S R Q U F a r e v t id
   have hQ (c : Fin n) : c ∈ Q ↔ e ∈ U c := by simpa [Q] using hAvail c
@@ -222,5 +229,137 @@ theorem remoteSurvivingStatistic_bad_event (K L β : ℝ)
     simp [hx,hx']
   · simp only [ite_eq_right hx]
     split <;> norm_num
+
+/-- A relative truncation factor of at most one plus the tolerance
+turns an additive error of twice the tolerance into at most four times it. -/
+theorem exact_edge_deviation_imp_truncated {x y F β : ℝ}
+    (hβ : 0 < β) (hβ₂ : β ≤ 1/2) (hF : 0 < F) (hFβ : F ≤ 1+β)
+    (hxy : x ≤ F*y) (hyx : y ≤ F*x)
+    (hy : 4*β ≤ |y-1|) : 2*β ≤ |x-1| := by
+  by_contra! hx
+  have hxL : 1-2*β < x := by linarith [(abs_lt.mp hx).1]
+  have hxU : x < 1+2*β := by linarith [(abs_lt.mp hx).2]
+  have hyU : y < 1+4*β := by
+    calc
+      y ≤ F*x := hyx
+      _ < F*(1+2*β) := mul_lt_mul_of_pos_left hxU hF
+      _ ≤ (1+β)*(1+2*β) := mul_le_mul_of_nonneg_right hFβ (by positivity)
+      _ ≤ 1+4*β := by nlinarith [mul_nonneg hβ.le (show 0 ≤ 1-2*β by linarith)]
+  have hyL : 1-4*β < y := by
+    by_contra! hz
+    have hxy' : x ≤ F*(1-4*β) := hxy.trans (mul_le_mul_of_nonneg_left hz hF.le)
+    by_cases hb : 0 ≤ 1-4*β
+    · have h := hxy'.trans (mul_le_mul_of_nonneg_right hFβ hb)
+      nlinarith [sq_nonneg β]
+    · have h := hxy'.trans (mul_nonpos_of_nonneg_of_nonpos hF.le (le_of_not_ge hb))
+      linarith
+  exact (not_lt_of_ge hy) (abs_lt.mpr ⟨by linarith,by linarith⟩)
+
+/-- Conditional probability of a deviation of the exact residual marginal sum. -/
+noncomputable def remoteExactEdgeBadEvent
+    [DecidableEq V] (G : SimpleGraph V) (S : Finset G.edgeSet)
+    (R : Finset ↥S) {n : ℕ} (Q : Finset (Fin n))
+    (U F : Fin n → Finset G.edgeSet) (a : Fin n → G.edgeSet → ℝ)
+    (e : G.edgeSet) (t : ↥S → Option (Fin n)) (ε : ℝ) : ℝ :=
+  let A := fun j => ↥(matchings (edgeConflict G) (U j))
+  let Evt (x : ∀ j, A j) (y : ↥S → Option (Fin n)) :=
+    (∀ j, F j ⊆ (x j).val ∧ Disjoint (remoteEdges G S R \ F j) (x j).val ∧ e ∉ (x j).val) ∧
+      (∀ d ∈ R, y d = t d)
+  let mass (x : ∀ j, A j) (y : ↥S → Option (Fin n)) :=
+    (∏ j, weight (a j) (x j).val) *
+      ∏ d, uniformAssignmentMass (univ.filter fun j => d.val ∈ (x j).val) (y d)
+  (∑ x, ∑ y, if Evt x y then mass x y *
+    (if ε ≤ |(∑ j ∈ Q, fullAssignedRoundMarginal G S U (fun c => (x c).val) a j e y)-1|
+      then 1 else 0) else 0) /
+    (∑ x, ∑ y, if Evt x y then mass x y else 0)
+
+theorem remoteExactEdgeBadEvent_le_truncated
+    [DecidableEq V] (G : SimpleGraph V) (S : Finset G.edgeSet)
+    (R : Finset ↥S) {n : ℕ} (Q : Finset (Fin n))
+    (U F : Fin n → Finset G.edgeSet) (a : Fin n → G.edgeSet → ℝ)
+    (ha : ∀ j f, 0 ≤ a j f) (r : ℕ) (e : G.edgeSet) (v : V) (hv : v ∈ e.val)
+    (t : ↥S → Option (Fin n)) (K β : ℝ) (hK : 0 ≤ K)
+    (hβ : 0 < β) (hβ₂ : β ≤ 1/2)
+    (hCap : ∀ j ∈ Q, IncidentActivityBound G (a j) (U j) K)
+    (hFactor : (1+K*(K/(1+K))^r)^2 ≤ 1+β) :
+    remoteExactEdgeBadEvent G S R Q U F a e t (4*β) ≤
+      remoteSurvivingStatisticMean G S R Q U F a r e v t
+        (fun x => if 2*β ≤ |x-1| then 1 else 0) := by
+  unfold remoteExactEdgeBadEvent remoteSurvivingStatisticMean
+  dsimp only
+  have hWeight (j : Fin n) (M : Finset G.edgeSet) : 0 ≤ weight (a j) M :=
+    prod_nonneg fun d _ => ha j d
+  have hAssign (P : Finset (Fin n)) (c : Option (Fin n)) : 0 ≤ uniformAssignmentMass P c := by
+    cases c <;> simp only [uniformAssignmentMass] <;> split <;> positivity
+  apply div_le_div_of_nonneg_right
+  · refine sum_le_sum fun x _ => sum_le_sum fun y _ => ?_
+    split
+    next =>
+      let P (d : ↥S) := univ.filter fun j => d.val ∈ (x j).val
+      let mass := (∏ j, weight (a j) (x j).val) * ∏ d, uniformAssignmentMass (P d) (y d)
+      change mass * _ ≤ mass * _
+      by_cases hZero : mass = 0
+      · simp [hZero]
+      have hAssigned (j : Fin n) : assignedEdges G S y j ⊆ (x j).val := by
+        intro d hd
+        obtain ⟨hS,hy⟩ := (mem_assignedEdges G S y j d).mp hd
+        by_contra hn
+        have hNo : j ∉ P ⟨d,hS⟩ := by simpa [P] using hn
+        have hMass : uniformAssignmentMass (P ⟨d,hS⟩) (y ⟨d,hS⟩) = 0 := by
+          rw [hy,uniformAssignmentMass,ite_eq_right hNo]
+        have hz : (∏ f : ↥S, uniformAssignmentMass (P f) (y f)) = 0 :=
+          prod_eq_zero (mem_univ ⟨d,hS⟩) hMass
+        exact hZero (by unfold mass; rw [hz,mul_zero])
+      obtain ⟨h₁,h₂⟩ := uniformTruncatedMarginalMass_comparison G S Q U
+        (fun j => (x j).val) a ha K hK hCap r e v hv y hAssigned
+      apply mul_le_mul_of_nonneg_left _ (mul_nonneg (prod_nonneg fun j _ => hWeight j _)
+        (prod_nonneg fun d _ => hAssign _ _))
+      split
+      next h =>
+        have hTrunc := exact_edge_deviation_imp_truncated hβ hβ₂ (by positivity) hFactor h₁ h₂ h
+        simp [hTrunc]
+      next =>
+        split <;> norm_num
+    next =>
+      exact le_rfl
+  · refine sum_nonneg fun x _ => sum_nonneg fun y _ => ?_
+    split
+    · exact mul_nonneg (prod_nonneg fun j _ => hWeight j _) (prod_nonneg fun d _ => hAssign _ _)
+    · exact le_rfl
+
+/-- The edge part of the conditional bad-event estimate for the exact
+residual marginal mass, with a linear bound on the query's list size. -/
+theorem remoteExactEdge_bad_event (K L β : ℝ)
+    (hK : 0 < K) (hL : 0 ≤ L) (hβ : 0 < β) (hβ₂ : β ≤ 1/2) :
+    ∃ ξ > (0:ℝ), ∃ D₀ > (0:ℝ), ∃ r R₀ : ℕ, r+2 ≤ R₀ ∧
+    ∀ (V : Type u) [DecidableEq V] (G : SimpleGraph V)
+      (S : Finset G.edgeSet) (R : Finset ↥S) (n m : ℕ)
+      (U F : Fin n → Finset G.edgeSet) (a : Fin n → G.edgeSet → ℝ)
+      (e : G.edgeSet) (v : V) (_hv : v ∈ e.val) (t : ↥S → Option (Fin n)) (D : ℝ),
+      D₀ < D → (∀ z, residualDegree G S z ≤ D) → (m : ℝ) ≤ L*D →
+      (∀ c, U c ⊆ S) → (∀ c f, 0 ≤ a c f ∧ a c f ≤ K/D) →
+      (∀ c f, f ∈ U c → 0 < a c f) →
+      (∀ f ∈ S, let p := ∑ c, marginal (edgeConflict G) (a c) (U c) f
+        Real.exp (-ξ) ≤ p ∧ p ≤ Real.exp ξ) →
+      e ∈ S → (∀ c : Fin n, c.val < m ↔ e ∈ U c) →
+      (∀ z ∈ e.val, RemoteFrom G z R₀ (remoteEdges G S R)) →
+      (∀ c, F c ⊆ remoteEdges G S R) →
+      (∀ c, F c ∈ matchings (edgeConflict G) (U c \ (remoteEdges G S R \ F c))) →
+      (∀ c, 0 < weight (a c) (F c)) →
+      (∏ d ∈ R, uniformAssignmentMass (univ.filter fun c => d.val ∈ F c) (t d)) ≠ 0 →
+      let Q := univ.filter (fun c : Fin n => c.val < m)
+      let C := priorityRoundMomentConstant K L ((1+K)^2*Real.exp ξ) r
+      remoteExactEdgeBadEvent G S R Q U F a e t (4*β) ≤ 2*Real.exp (-β^2*D/(4*C)) := by
+  obtain ⟨ξ,hξ,D₀,hD₀,r,R₀,hR,hFactor,hTail⟩ :=
+    remoteSurvivingStatistic_bad_event.{u} K L β hK hL hβ (by linarith)
+  refine ⟨ξ,hξ,D₀,hD₀,r,R₀,hR,?_⟩
+  intro V _ G S R n m U F a e v hv t D hD hDeg hm hU ha hPos hOrig he hAvail hRemote hSub hF hWeight hTie Q C
+  have hCap (j : Fin n) : IncidentActivityBound G (a j) (U j) K := by
+    apply incidentActivityBound_of_round_caps G (a j) (U j) K D hK.le (hD₀.trans hD)
+      (fun f _ => (ha j f).2)
+    exact fun z => (Nat.cast_le.mpr (card_le_card (filter_subset_filter _ (hU j)))).trans (hDeg z)
+  exact (remoteExactEdgeBadEvent_le_truncated G S R Q U F a (fun j f => (ha j f).1)
+    r e v hv t K β hK.le hβ hβ₂ (fun j _ => hCap j) hFactor).trans
+    (hTail V G S R n m U F a e v hv t D hD hDeg hm hU ha hPos hOrig he hAvail hRemote hSub hF hWeight hTie)
 
 end OverfullWork.Kahn

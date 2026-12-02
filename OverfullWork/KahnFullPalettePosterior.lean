@@ -279,6 +279,28 @@ theorem simple_fullUniform_expected_marginal (K ζ : ℝ) (hK : 0 < K) (hζ : 0 
   rw [← hEq,hi] at h
   exact h
 
+/-- For a feasible assignment, the truncated and exact sums differ
+by at most the common spatial mixing factor in either direction. -/
+theorem uniformTruncatedMarginalMass_comparison (G : SimpleGraph V)
+    (S : Finset G.edgeSet) (Q : Finset (Fin k)) (U M : Fin k → Finset G.edgeSet)
+    (a : Fin k → G.edgeSet → ℝ) (ha : ∀ c d, 0 ≤ a c d) (K : ℝ) (hK : 0 ≤ K)
+    (hCap : ∀ c ∈ Q, IncidentActivityBound G (a c) (U c) K)
+    (r : ℕ) (e : G.edgeSet) (v : V) (hv : v ∈ e.val) (t : ↥S → Option (Fin k))
+    (hAssigned : ∀ c, assignedEdges G S t c ⊆ M c) :
+    let x := uniformTruncatedMarginalMass G S Q U M a r e v t
+    let y := ∑ c ∈ Q, fullAssignedRoundMarginal G S U M a c e t
+    let factor := (1+K*(K/(1+K))^r)^2
+    x ≤ factor*y ∧ y ≤ factor*x := by
+  have hRel (c : Fin k) (hc : c ∈ Q) :=
+    truncatedMarginal_relative G (a c) (ha c) K hK r
+      (filteredRoundSupport G (U c) (univ.biUnion M) (blockedBy G (assignedEdges G S t c)))
+      (incidentActivityBound_mono G (a c) (ha c) _ _ K (hCap c hc) (filter_subset _ _)) e v hv
+  dsimp only
+  unfold uniformTruncatedMarginalMass fullAssignedRoundMarginal assignedRoundMarginal
+  simp_rw [inter_eq_right.mpr (hAssigned _),mul_sum]
+  exact ⟨sum_le_sum fun c hc => (hRel c hc).1,
+    sum_le_sum fun c hc => (hRel c hc).2⟩
+
 /-- Relative comparison of the sum of truncated marginals with the
 sum of exact conditional marginals under the surviving sample law. -/
 theorem uniformTruncatedMean_comparison (G : SimpleGraph V)
@@ -329,15 +351,9 @@ theorem uniformTruncatedMean_comparison (G : SimpleGraph V)
       have hMass : uniformAssignmentMass (s x ⟨d,hS⟩) (t ⟨d,hS⟩) = 0 := by
         rw [ht,uniformAssignmentMass,ite_eq_right hNo]
       exact hZero (by unfold ρ; rw [prod_eq_zero (mem_univ ⟨d,hS⟩) hMass,mul_zero])
-    have hRel (c : Fin k) (hc : c ∈ Q) :=
-      truncatedMarginal_relative G (a c) (ha c) K hK r
-        (filteredRoundSupport G (U c) (univ.biUnion (M x)) (blockedBy G (assignedEdges G S t c)))
-        (incidentActivityBound_mono G (a c) (ha c) _ _ K (hCap c hc) (filter_subset _ _)) e v hv
-    change _ ≤ _ ∧ _ ≤ _
-    unfold x₀ y₀ uniformTruncatedMarginalMass fullAssignedRoundMarginal assignedRoundMarginal
-    simp_rw [inter_eq_right.mpr (hAssigned _),mul_sum]
-    exact ⟨sum_le_sum fun c hc => mul_le_mul_of_nonneg_left (hRel c hc).1 (hρ x t),
-      sum_le_sum fun c hc => mul_le_mul_of_nonneg_left (hRel c hc).2 (hρ x t)⟩
+    obtain ⟨h₁,h₂⟩ := uniformTruncatedMarginalMass_comparison G S Q U (M x) a ha K hK
+      hCap r e v hv t hAssigned
+    exact ⟨mul_le_mul_of_nonneg_left h₁ (hρ x t),mul_le_mul_of_nonneg_left h₂ (hρ x t)⟩
   have hSum (X : (∀ c, A c) → (↥S → Option (Fin k)) → ℝ) :
       uniformRoundMean w s X = ∑ x, ∑ t, ρ x t*X x t := by
     unfold uniformRoundMean productMean
