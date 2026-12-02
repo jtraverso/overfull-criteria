@@ -508,13 +508,18 @@ theorem SpecialFactorRounds.exterior_palette_sizes
       _ ≤ _ := by linarith only [hPaid]
   · exact (mul_le_mul_of_nonneg_left hfup (by positivity)).trans hLoss
 
+/-- Minimum number of clusters imposed by the inequalities for the coarse palette. -/
+noncomputable def coarsePaletteClusterThreshold (ρ α β θmin : ℝ) : ℕ :=
+  ⌈9*ρ/(α*min (β*(1/7:ℝ)^2*θmin/2^18) (β*θmin/(800*7)))⌉₊
+
 /-- Below a given upper bound on the cluster count, one lower palette
 fraction and one cluster-size threshold work for both families.
 The lower bound on the cluster count pays for the coarse palette. -/
 theorem exists_special_factor_rounds_with_palette_sizes
     (T f q visits g : ℕ) (hT : 0 < T) (hf : 0 < f) (hq : 0 < q)
     (ρ α β θmin : ℝ) (hρ : 0 < ρ) (hα : 0 < α) (hβ : 0 < β) (hθ : 0 < θmin) :
-    ∃ ξ δ : ℝ, 0 < ξ ∧ 0 < δ ∧ ∃ tMin N : ℕ,
+    let tMin := coarsePaletteClusterThreshold ρ α β θmin
+    ∃ ξ δ : ℝ, 0 < ξ ∧ 0 < δ ∧ ∃ N : ℕ,
       ∀ t mcl m k : ℕ, 0 < t → tMin ≤ t → t ≤ T → N ≤ mcl →
         2*m = t*mcl → 0 < k → α*m ≤ (k:ℝ) → k ≤ 2*m →
         ∃ R : SpecialFactorRounds t f q visits g mcl ρ ξ,
@@ -529,11 +534,11 @@ theorem exists_special_factor_rounds_with_palette_sizes
     (lt_min (by positivity) (lt_min (by positivity) (by positivity)))
   have hC : 0 < C := lt_min (by positivity) (by positivity)
   let ξMax := F*(α*q)/(8*f)
-  let tMin := ⌈9*ρ/(α*C)⌉₊
+  intro tMin
   obtain ⟨ξ,hξ,hξMax,N,hRounds⟩ := exists_special_factor_rounds T f q visits g
     hT hf hq ρ ξMax hρ (by dsimp [ξMax]; positivity)
   let δ := min (2*ξ*f/q) (ρ/T)
-  refine ⟨ξ,δ,hξ,lt_min (by positivity) (by positivity),tMin,max N ⌈1/ρ⌉₊,?_⟩
+  refine ⟨ξ,δ,hξ,lt_min (by positivity) (by positivity),max N ⌈1/ρ⌉₊,?_⟩
   intro t mcl m k ht hMin hMax hN hOrder hk hDegree hUpper
   obtain ⟨R⟩ := hRounds t ht hMax mcl ((le_max_left _ _).trans hN)
   have htR : (0:ℝ) < t := by exact_mod_cast ht
@@ -582,7 +587,8 @@ recut. The thresholds are chosen before the retained order is known. -/
 theorem exists_recut_special_factor_palettes
     (K f q L g : ℕ) (hK : 0 < K) (hf : 0 < f) (hq : 0 < q) (hDiv : f ∣ q)
     (ρ α β θmin : ℝ) (hρ : 0 < ρ) (hα : 0 < α) (hβ : 0 < β) (hθ : 0 < θmin) :
-    ∃ ξ δ : ℝ, 0 < ξ ∧ 0 < δ ∧ ∃ tMin N : ℕ,
+    let tMin := coarsePaletteClusterThreshold ρ α β θmin
+    ∃ ξ δ : ℝ, 0 < ξ ∧ 0 < δ ∧ ∃ N : ℕ,
       ∀ {V I : Type*} [Fintype V] [Fintype I] {D : Digraph V}
         {a : V → Bool} {ν τ d ε θMax : ℝ} {kMin cellMin bOther m₀ k : ℕ}
         (R : FixedDensityRecut (I := I) D a ν τ α d ε θMax kMin K f q L cellMin bOther m₀),
@@ -592,9 +598,10 @@ theorem exists_recut_special_factor_palettes
         tMin ≤ t →
         ∃ rounds : SpecialFactorRounds t f q (2*(L+1)) g mcl ρ ξ,
           ExteriorPaletteSizes q k (2*rounds.r₃) (2*rounds.rDiamond) β θmin δ := by
-  obtain ⟨ξ,δ,hξ,hδ,tMin,N,hChoose⟩ := exists_special_factor_rounds_with_palette_sizes
+  intro tMin
+  obtain ⟨ξ,δ,hξ,hδ,N,hChoose⟩ := exists_special_factor_rounds_with_palette_sizes
     (3*f*K) f q (2*(L+1)) g (by positivity) hf hq ρ α β θmin hρ hα hβ hθ
-  refine ⟨ξ,δ,hξ,hδ,tMin,N,?_⟩
+  refine ⟨ξ,δ,hξ,hδ,N,?_⟩
   intro V I _ _ D a ν τ d ε θMax kMin cellMin bOther m₀ k R hSize hk hDegree hDegreeUpper t mcl hMin
   obtain ⟨ht,hBound,hCell,hMass⟩ := R.special_factor_dimensions hf hq hDiv
   exact hChoose t mcl R.m k ht hMin hBound (hSize.trans hCell) hMass hk hDegree hDegreeUpper

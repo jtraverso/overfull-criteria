@@ -81,14 +81,14 @@ structure FixedDensityRecut {V I : Type*} [Fintype V] [Fintype I]
 
 /-- Uniform fixed-density recut, leaving the choice of labelling to
 the exterior palette construction. -/
-theorem exists_unlabelled_recut_at_fixed_density
-    (ν τ α densityCut θMax ε : ℝ) (kMin f refinement cellMin bOther : ℕ)
+theorem exists_unlabelled_recut_with_cell_threshold
+    (ν τ α densityCut θMax ε : ℝ) (kMin f refinement bOther : ℕ)
     (hν : 0 < ν) (hα : 0 < α) (hαOne : α ≤ 1) (hντ : ν ≤ τ) (hτα : 64*τ ≤ α)
     (hd : 0 < densityCut) (hdν : densityCut ≤ ν/16) (hdα : densityCut ≤ α/32)
     (hθMax : 0 < θMax) (hf : 0 < f) (hRef : 0 < refinement) (hbOther : 0 < bOther)
     (hε : 0 < ε) (hεd : ε ≤ densityCut/4) :
     let L := ⌈72/(ν/4)^4⌉₊
-    ∃ N K : ℕ, 0 < K ∧ ∀ {V : Type u} [Fintype V] (D : Digraph V) (a : V → Bool) (m₀ : ℕ),
+    ∃ K : ℕ, 0 < K ∧ ∀ cellMin : ℕ, ∃ N : ℕ, ∀ {V : Type u} [Fintype V] (D : Digraph V) (a : V → Bool) (m₀ : ℕ),
       N ≤ m₀ → (∀ bit, Fintype.card (Side a bit) = m₀) →
       (∀ x y, D.Adj x y → a y = !a x) → (∀ x y, D.Adj x y → D.Adj y x) →
       BipartiteExpandsAt D a ⌈ν*(m₀:ℝ)⌉₊ ⌈τ*(m₀:ℝ)⌉₊ →
@@ -108,10 +108,12 @@ theorem exists_unlabelled_recut_at_fixed_density
       ν τ α densityCut θMax regularity kMin hν hα hαOne hντ hτα hd hdν hdα hθMax hRegPos
   let K := max Kpart 1
   have hK : 0 < K := lt_of_lt_of_le Nat.zero_lt_one (le_max_right _ _)
+  refine ⟨K,hK,?_⟩
+  intro cellMin
   let capMax := bOther*(12*K*q*visits)+6*q*visits
   let needed := q*(3*visits)*cellMin
   let Nrecut := 2*K*max (2*capMax) (max needed (3*f*0)+capMax)
-  refine ⟨max Npart Nrecut,K,hK,?_⟩
+  refine ⟨max Npart Nrecut,?_⟩
   intro V _ D a m₀ hN hSides hCross hSym hExp hDeg
   obtain ⟨I,hI,owner,p,H,M,h,base,_,hMin,hUpper,hSize,hMap,hSide,hExc,_,hHSym,_,
     hReduced,hReducedDeg,hCycle,hWalk,hPairs⟩ :=
@@ -226,6 +228,29 @@ theorem exists_unlabelled_recut_at_fixed_density
     density_room := hDensity
     pairs := hReg
   }⟩⟩
+/-- Specialize the recut to a previously fixed cell threshold. -/
+theorem exists_unlabelled_recut_at_fixed_density
+    (ν τ α densityCut θMax ε : ℝ) (kMin f refinement cellMin bOther : ℕ)
+    (hν : 0 < ν) (hα : 0 < α) (hαOne : α ≤ 1) (hντ : ν ≤ τ) (hτα : 64*τ ≤ α)
+    (hd : 0 < densityCut) (hdν : densityCut ≤ ν/16) (hdα : densityCut ≤ α/32)
+    (hθMax : 0 < θMax) (hf : 0 < f) (hRef : 0 < refinement) (hbOther : 0 < bOther)
+    (hε : 0 < ε) (hεd : ε ≤ densityCut/4) :
+    let L := ⌈72/(ν/4)^4⌉₊
+    ∃ N K : ℕ, 0 < K ∧ ∀ {V : Type u} [Fintype V] (D : Digraph V) (a : V → Bool) (m₀ : ℕ),
+      N ≤ m₀ → (∀ bit, Fintype.card (Side a bit) = m₀) →
+      (∀ x y, D.Adj x y → a y = !a x) → (∀ x y, D.Adj x y → D.Adj y x) →
+      BipartiteExpandsAt D a ⌈ν*(m₀:ℝ)⌉₊ ⌈τ*(m₀:ℝ)⌉₊ →
+      (∀ x, α*(m₀:ℝ) ≤ (inDegree D x:ℝ)) →
+      ∃ (I : Type u) (hI : Fintype I), letI := hI
+        Nonempty (FixedDensityRecut (I := I) D a ν τ α (densityCut/2) ε θMax
+          kMin K f (f*refinement) L cellMin bOther m₀) := by
+  intro L
+  obtain ⟨K,hK,hRecut⟩ := exists_unlabelled_recut_with_cell_threshold.{u}
+    ν τ α densityCut θMax ε kMin f refinement bOther
+    hν hα hαOne hντ hτα hd hdν hdα hθMax hf hRef hbOther hε hεd
+  obtain ⟨N,hHost⟩ := hRecut cellMin
+  exact ⟨N,K,hK,hHost⟩
+
 
 /-- The physical shores of the recut. -/
 noncomputable def FixedDensityRecut.shore
@@ -390,6 +415,79 @@ theorem FixedDensityRecut.profile_test_count
 /-- The regularity and size choices are made before the physical recut.
 A labelling certificate on its retained shores can then be passed directly
 to the anchored cleaner. The same certificate is returned with the walk. -/
+theorem exists_labelled_cleaned_recut_with_cell_threshold
+    (ν τ α densityCut θMax : ℝ) (kMin f bClean bOther : ℕ)
+    (Labels T : Type*) [Fintype Labels] [Fintype T] [Nonempty Labels] [Nonempty T]
+    (κ tol εMax profileError : ℝ)
+    (hν : 0 < ν) (hα : 0 < α) (hαOne : α ≤ 1) (hντ : ν ≤ τ) (hτα : 64*τ ≤ α)
+    (hd : 0 < densityCut) (hdν : densityCut ≤ ν/16) (hdα : densityCut ≤ α/32)
+    (hθMax : 0 < θMax) (hf : 0 < f) (hbClean : 0 < bClean) (hbOther : 0 < bOther)
+    (hκ : 0 < κ) (hκOne : κ ≤ 1) (htol : 0 < tol) (hεMax : 0 < εMax) :
+    let L := ⌈72/(ν/4)^4⌉₊
+    let visits := 2*(L+1)
+    let q := Fintype.card (Labels × Fin f × T)
+    ∃ ε : ℝ, 0 < ε ∧ ε ≤ εMax ∧ ∃ K : ℕ, 0 < K ∧ ∀ cellMin : ℕ, ∃ N : ℕ,
+    ∀ {V : Type u} [Fintype V] (D : Digraph V) (a : V → Bool) (m₀ : ℕ),
+      N ≤ m₀ → (∀ bit, Fintype.card (Side a bit) = m₀) →
+      (∀ x y, D.Adj x y → a y = !a x) → (∀ x y, D.Adj x y → D.Adj y x) →
+      BipartiteExpandsAt D a ⌈ν*(m₀:ℝ)⌉₊ ⌈τ*(m₀:ℝ)⌉₊ →
+      (∀ x, α*(m₀:ℝ) ≤ (inDegree D x:ℝ)) →
+      ∃ (I : Type u) (hI : Fintype I), letI := hI
+        ∃ minCell ≥ cellMin,
+        ∃ R : FixedDensityRecut (I := I) D a ν τ α (densityCut/2) ε θMax
+          kMin K f q L minCell bOther m₀,
+        ∀ {X : Type v} [Fintype X] (profiles : X → Finset V)
+          (ready : Side R.side false → (I → Fin q × (ExpandedCycleVisit × Fin visits) → Finset V) →
+            (Bool → Fin q → Finset V) → (Bool → Fin q → Finset V) → Prop),
+          (∃ (start : Side R.side false)
+            (O : I → Fin q × (ExpandedCycleVisit × Fin visits) → Finset V)
+            (El labels : Bool → Fin q → Finset V), ready start O El labels ∧
+              RecutLabelledCore profiles R.shore R.pool (cluster R.retained) R.side q
+                R.cell R.extra R.h profileError O El labels) →
+          ∃ (start : Side R.side false)
+            (O : I → Fin q × (ExpandedCycleVisit × Fin visits) → Finset V)
+            (El labels : Bool → Fin q → Finset V), ready start O El labels ∧
+              AnchoredRecutWithLabels (L := L) (Label := Labels) (Block := T)
+                (quotient R.pure R.retained) R.side R.order start D R.shore (cluster R.retained)
+                profiles O El labels R.cell R.extra R.h κ tol profileError := by
+  intro L visits q
+  obtain ⟨ε,hε,hUpper,Nclean,hClean⟩ := exists_cleaned_walk_at_labelled_hamiltonian_boundary.{u,v}
+    f L bClean Labels T hf κ tol (min εMax (densityCut/4)) profileError
+    hbClean hκ hκOne htol (lt_min hεMax (by positivity))
+  let refinement := Fintype.card Labels*Fintype.card T
+  have hRef : 0 < refinement := Nat.mul_pos Fintype.card_pos Fintype.card_pos
+  have hq : f*refinement = q := by
+    dsimp only [q,refinement]
+    simp only [Fintype.card_prod,Fintype.card_fin]
+    ring
+  obtain ⟨K,hK,hRecut⟩ := exists_unlabelled_recut_with_cell_threshold.{u}
+    ν τ α densityCut θMax ε kMin f refinement bOther
+    hν hα hαOne hντ hτα hd hdν hdα hθMax hf hRef hbOther hε (hUpper.trans (min_le_right _ _))
+  refine ⟨ε,hε,hUpper.trans (min_le_left _ _),K,hK,?_⟩
+  intro cellMin
+  let minCell := max cellMin Nclean
+  obtain ⟨N,hHost⟩ := hRecut minCell
+  refine ⟨N,?_⟩
+  intro V _ D a m₀ hn hSides hCross hSym hExp hDeg
+  obtain ⟨I,hI,⟨R₀⟩⟩ := hHost D a m₀ hn hSides hCross hSym hExp hDeg
+  let _ := hI
+  let R : FixedDensityRecut (I := I) D a ν τ α (densityCut/2) ε θMax
+      kMin K f q L minCell bOther m₀ := hq ▸ R₀
+  refine ⟨I,hI,minCell,le_max_left _ _,R,?_⟩
+  intro X _ profiles ready hLabelling
+  obtain ⟨start,O,El,labels,hReady,hLabels⟩ := hLabelling
+  obtain ⟨hr,hrt,hWidth,hSmall,hScale,hExpand,hOut,hIn⟩ := R.reduced
+  let _ : Nonempty (Fin visits) := ⟨⟨0,by dsimp [visits]; omega⟩⟩
+  have hc : Nclean ≤ Fintype.card (Labels × (Fin visits × T))*R.cell :=
+    ((le_max_right _ _).trans R.cell_lower).trans
+      (Nat.le_mul_of_pos_left _ Fintype.card_pos)
+  exact ⟨start,O,El,labels,hReady,hClean (quotient R.pure R.retained) R.side R.order start
+    D R.shore R.pool (cluster R.retained) profiles O El labels R.cell R.extra R.h
+    ⌈(ν/4)*(R.h:ℝ)⌉₊ ⌈(2*τ)*(R.h:ℝ)⌉₊ R.reg R.densityFloor (densityCut/2)
+    R.side_card R.adj_cross R.adj_symm R.cycle hr hrt hWidth hSmall hScale hExpand hOut hIn
+    R.reg_scale R.reg_double R.density_room R.pairs hLabels hc⟩
+
+/-- Specialize the labelled recut to a previously fixed cell threshold. -/
 theorem exists_labelled_cleaned_recut_at_fixed_density
     (ν τ α densityCut θMax : ℝ) (kMin f cellMin bClean bOther : ℕ)
     (Labels T : Type*) [Fintype Labels] [Fintype T] [Nonempty Labels] [Nonempty T]
@@ -426,37 +524,10 @@ theorem exists_labelled_cleaned_recut_at_fixed_density
                 (quotient R.pure R.retained) R.side R.order start D R.shore (cluster R.retained)
                 profiles O El labels R.cell R.extra R.h κ tol profileError := by
   intro L visits q
-  obtain ⟨ε,hε,hUpper,Nclean,hClean⟩ := exists_cleaned_walk_at_labelled_hamiltonian_boundary.{u,v}
-    f L bClean Labels T hf κ tol (min εMax (densityCut/4)) profileError
-    hbClean hκ hκOne htol (lt_min hεMax (by positivity))
-  let refinement := Fintype.card Labels*Fintype.card T
-  have hRef : 0 < refinement := Nat.mul_pos Fintype.card_pos Fintype.card_pos
-  have hq : f*refinement = q := by
-    dsimp only [q,refinement]
-    simp only [Fintype.card_prod,Fintype.card_fin]
-    ring
-  let minCell := max cellMin Nclean
-  obtain ⟨N,K,hK,hRecut⟩ := exists_unlabelled_recut_at_fixed_density.{u}
-    ν τ α densityCut θMax ε kMin f refinement minCell bOther
-    hν hα hαOne hντ hτα hd hdν hdα hθMax hf hRef hbOther hε (hUpper.trans (min_le_right _ _))
-  refine ⟨ε,hε,hUpper.trans (min_le_left _ _),N,K,hK,?_⟩
-  intro V _ D a m₀ hn hSides hCross hSym hExp hDeg
-  obtain ⟨I,hI,⟨R₀⟩⟩ := hRecut D a m₀ hn hSides hCross hSym hExp hDeg
-  let _ := hI
-  let R : FixedDensityRecut (I := I) D a ν τ α (densityCut/2) ε θMax
-      kMin K f q L minCell bOther m₀ := hq ▸ R₀
-  refine ⟨I,hI,minCell,le_max_left _ _,R,?_⟩
-  intro X _ profiles ready hLabelling
-  obtain ⟨start,O,El,labels,hReady,hLabels⟩ := hLabelling
-  obtain ⟨hr,hrt,hWidth,hSmall,hScale,hExpand,hOut,hIn⟩ := R.reduced
-  let _ : Nonempty (Fin visits) := ⟨⟨0,by dsimp [visits]; omega⟩⟩
-  have hc : Nclean ≤ Fintype.card (Labels × (Fin visits × T))*R.cell :=
-    ((le_max_right _ _).trans R.cell_lower).trans
-      (Nat.le_mul_of_pos_left _ Fintype.card_pos)
-  exact ⟨start,O,El,labels,hReady,hClean (quotient R.pure R.retained) R.side R.order start
-    D R.shore R.pool (cluster R.retained) profiles O El labels R.cell R.extra R.h
-    ⌈(ν/4)*(R.h:ℝ)⌉₊ ⌈(2*τ)*(R.h:ℝ)⌉₊ R.reg R.densityFloor (densityCut/2)
-    R.side_card R.adj_cross R.adj_symm R.cycle hr hrt hWidth hSmall hScale hExpand hOut hIn
-    R.reg_scale R.reg_double R.density_room R.pairs hLabels hc⟩
+  obtain ⟨ε,hε,hεMax,K,hK,hRecut⟩ := exists_labelled_cleaned_recut_with_cell_threshold.{u,v}
+    ν τ α densityCut θMax kMin f bClean bOther Labels T κ tol εMax profileError
+    hν hα hαOne hντ hτα hd hdν hdα hθMax hf hbClean hbOther hκ hκOne htol hεMax
+  obtain ⟨N,hHost⟩ := hRecut cellMin
+  exact ⟨ε,hε,hεMax,N,K,hK,hHost⟩
 
 end OverfullWork.ChenShan.ExpandedCycleVisit
