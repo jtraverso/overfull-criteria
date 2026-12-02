@@ -17,6 +17,11 @@ noncomputable def priorityAssigned (G : SimpleGraph V) (Q : Finset I)
     (M : I → Finset G.edgeSet) (score : I → G.edgeSet → P) (i : I) : Finset G.edgeSet :=
   (M i).filter fun e => ∀ j ∈ Q, j ≠ i → e ∈ M j → score j e < score i e
 
+theorem priorityAssigned_subset_sample (G : SimpleGraph V) (Q : Finset I)
+    (M : I → Finset G.edgeSet) (score : I → G.edgeSet → P) (i : I) :
+    priorityAssigned G Q M score i ⊆ M i :=
+  filter_subset _ _
+
 theorem priorityAssigned_disjoint (G : SimpleGraph V) (Q : Finset I)
     (M : I → Finset G.edgeSet) (score : I → G.edgeSet → P) :
     (Q : Set I).Pairwise fun i j => Disjoint (priorityAssigned G Q M score i) (priorityAssigned G Q M score j) := by

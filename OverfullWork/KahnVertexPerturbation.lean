@@ -260,6 +260,46 @@ theorem truncatedMarginal_bounds (G : SimpleGraph V) (a : G.edgeSet → ℝ)
       mul_le_of_le_one_right (ha e) (by simpa only [one_mul] using h)⟩
   · exact ⟨le_rfl,ha e⟩
 
+/-- A truncated vacancy is a local observable of the host support.
+No activity bound is required for this exact equality. -/
+theorem truncatedVacancy_eq_of_agreeNear (G : SimpleGraph V) (a : G.edgeSet → ℝ)
+    (r : ℕ) (S T : Finset G.edgeSet) (v : V) (hNear : AgreeNear G v r S T) :
+    truncatedVacancy G a r S v = truncatedVacancy G a r T v := by
+  induction r generalizing S T v with
+  | zero => rfl
+  | succ r ih =>
+    have hInc : incidentEdges G S v = incidentEdges G T v := by
+      ext e
+      simp only [incidentEdges,mem_filter]
+      exact and_congr_left (fun h => hNear v (by simp) e h)
+    rw [truncatedVacancy,truncatedVacancy,← hInc]
+    congr 2
+    apply sum_congr rfl
+    intro e he
+    have hv : v ∈ e.val := (mem_filter.mp he).2
+    rw [ih (deleteVertexEdges G S v) (deleteVertexEdges G T v)
+      (oppositeEndpoint G e v) (agreeNear_delete G v (oppositeEndpoint G e v) r S T hNear
+        (adj_oppositeEndpoint G e v hv))]
+
+/-- The truncated marginal only needs the query's membership and
+agreement in the two endpoint neighborhoods. -/
+theorem truncatedMarginal_eq_of_agreeNear (G : SimpleGraph V) (a : G.edgeSet → ℝ)
+    (r : ℕ) (S T : Finset G.edgeSet) (e : G.edgeSet) (v : V)
+    (he : e ∈ S ↔ e ∈ T) (hV : AgreeNear G v r S T)
+    (hW : AgreeNear G (oppositeEndpoint G e v) r S T) :
+    truncatedMarginal G a r S e v = truncatedMarginal G a r T e v := by
+  have hDelete : AgreeNear G (oppositeEndpoint G e v) r
+      (deleteVertexEdges G S v) (deleteVertexEdges G T v) := by
+    intro u hu f hf
+    simp only [deleteVertexEdges,mem_filter]
+    exact and_congr_left' (hW u hu f hf)
+  by_cases hS : e ∈ S
+  · rw [truncatedMarginal,ite_eq_left hS,truncatedMarginal,ite_eq_left (he.mp hS),
+      truncatedVacancy_eq_of_agreeNear G a r S T v hV,
+      truncatedVacancy_eq_of_agreeNear G a r (deleteVertexEdges G S v) (deleteVertexEdges G T v)
+        (oppositeEndpoint G e v) hDelete]
+  · simp only [truncatedMarginal,hS,show e ∉ T from fun h => hS (he.mpr h),ite_false]
+
 private theorem truncatedMarginal_eq_masked_product (G : SimpleGraph V) (a : G.edgeSet → ℝ)
     (r : ℕ) (S H : Finset G.edgeSet) (B : V → Prop)
     (e : G.edgeSet) (v : V) (hv : v ∈ e.val) (he : e ∈ S) (heH : e ∉ H) :

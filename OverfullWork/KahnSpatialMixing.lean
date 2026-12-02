@@ -153,7 +153,7 @@ makes the assumption stronger when some host edges have been deleted. -/
 def AgreeNear (G : SimpleGraph V) (v : V) (r : ℕ) (U W : Finset G.edgeSet) : Prop :=
   ∀ w, G.edist v w < r → ∀ e : G.edgeSet, w ∈ e.val → (e ∈ U ↔ e ∈ W)
 
-private theorem agreeNear_delete (G : SimpleGraph V) (v w : V) (r : ℕ)
+theorem agreeNear_delete (G : SimpleGraph V) (v w : V) (r : ℕ)
     (U W : Finset G.edgeSet)
     (hAgree : AgreeNear G v (r+1) U W) (hAdj : G.Adj v w) :
     AgreeNear G w r (deleteVertexEdges G U v) (deleteVertexEdges G W v) := by
