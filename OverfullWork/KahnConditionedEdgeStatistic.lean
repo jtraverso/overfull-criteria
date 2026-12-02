@@ -268,6 +268,44 @@ theorem uniformTruncatedMarginalMass_eq_remote (G : SimpleGraph V)
     (blockedBy G (assignedEdges G S (omitRemoteAssignments R y) j)) e v hv hRemote
     (hF j) (hB j) inter_subset_right hSub
 
+/-- Reading a truncated marginal requires only the samples and assignments
+outside a sufficiently distant coordinate set. This equality leaves the
+static color supports fixed. -/
+theorem uniformTruncatedMarginalMass_eq_erase_remote (G : SimpleGraph V)
+    (S : Finset G.edgeSet) (R : Finset ↥S) (Q : Finset (Fin n))
+    (U M : Fin n → Finset G.edgeSet) (a : Fin n → G.edgeSet → ℝ)
+    (r : ℕ) (e : G.edgeSet) (v : V) (hv : v ∈ e.val)
+    (hRemote : ∀ u ∈ e.val, RemoteFrom G u (r+2) (remoteEdges G S R))
+    (y : ↥S → Option (Fin n)) :
+    uniformTruncatedMarginalMass G S Q U M a r e v y =
+      uniformTruncatedMarginalMass G S Q U (fun j => M j \ remoteEdges G S R) a r e v
+        (omitRemoteAssignments R y) := by
+  let R' := remoteEdges G S R
+  let H := univ.biUnion (fun j => M j \ R')
+  let B := (univ.biUnion M) ∩ R'
+  have hUnion : univ.biUnion M = H ∪ B := by
+    ext d
+    simp only [H,B,mem_biUnion,mem_univ,true_and,mem_sdiff,mem_union,mem_inter]
+    by_cases hd : d ∈ R' <;> simp [hd]
+  unfold uniformTruncatedMarginalMass
+  apply sum_congr rfl
+  intro j _
+  rw [hUnion,assignedEdges_split_remote G S R y y j (fun _ _ => rfl)]
+  have hBlock :
+      blockedBy G (assignedEdges G S (omitRemoteAssignments R y) j ∪
+        (assignedEdges G S y j ∩ R')) =
+      fun z => blockedBy G (assignedEdges G S (omitRemoteAssignments R y) j) z ∨
+        blockedBy G (assignedEdges G S y j ∩ R') z := by
+    funext z
+    apply propext
+    simp only [blockedBy,mem_union,or_and_right,exists_or]
+  rw [hBlock]
+  simpa [residual] using
+    truncatedMarginal_eq_of_remote_round G (a j) r (U j) H R' ∅ ∅
+      (assignedEdges G S y j ∩ R') B
+      (blockedBy G (assignedEdges G S (omitRemoteAssignments R y) j)) e v hv hRemote
+      (empty_subset _) (empty_subset _) inter_subset_right inter_subset_right
+
 /-- Exact conditional law of the statistic in Kahn's edge case.
 This includes the full frozen assignment vector and conditions on
 survival of the queried edge. Any test of the truncated marginal
