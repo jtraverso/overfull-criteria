@@ -88,12 +88,13 @@ theorem exists_interval_cycle_relabeling {V J : Type*}
     (hConnect : ∀ x y, D.Adj x y → ∀ i, 0 < i → i < n → x ∉ A i ∧ y ∉ A i) :
     ∃ e : Equiv.Perm V,
       (∀ x y, D.Adj x y → e x = x ∧ e y = y) ∧
+      (∀ i ≤ n, ∀ j, e (P.vertex i j) = Q.vertex i j) ∧
       ∀ x y, (D ⊔ P.unionPaths).Adj x y ↔ (D ⊔ Q.unionPaths).Adj (e x) (e y) := by
   obtain ⟨e,hMap,hFixed⟩ := exists_interval_replacement_perm P Q hDis hEnds
   have hConnectFixed (x y : V) (h : D.Adj x y) : e x = x ∧ e y = y :=
     ⟨hFixed x (fun i hi hj => (hConnect x y h i hi hj).1),
       hFixed y (fun i hi hj => (hConnect x y h i hi hj).2)⟩
-  refine ⟨e,hConnectFixed,fun x y => ?_⟩
+  refine ⟨e,hConnectFixed,hMap,fun x y => ?_⟩
   change (D.Adj x y ∨ P.unionPaths.Adj x y) ↔ (D.Adj (e x) (e y) ∨ Q.unionPaths.Adj (e x) (e y))
   constructor
   · intro h
@@ -124,7 +125,7 @@ theorem spanning_cycle_iff_replace_interval {V J : Type*}
     (hEnds : ∀ j, P.vertex 0 j = Q.vertex 0 j ∧ P.vertex n j = Q.vertex n j)
     (hConnect : ∀ x y, D.Adj x y → ∀ i, 0 < i → i < n → x ∉ A i ∧ y ∉ A i) :
     HasSpanningCycle (D ⊔ P.unionPaths).Adj ↔ HasSpanningCycle (D ⊔ Q.unionPaths).Adj := by
-  obtain ⟨e,_,hAdj⟩ := exists_interval_cycle_relabeling P Q D hDis hEnds hConnect
+  obtain ⟨e,_,_,hAdj⟩ := exists_interval_cycle_relabeling P Q D hDis hEnds hConnect
   refine ⟨map_spanning_cycle e (fun x y => (hAdj x y).mp),map_spanning_cycle e.symm ?_⟩
   intro x y h
   apply (hAdj (e.symm x) (e.symm y)).mpr
@@ -198,7 +199,7 @@ theorem replace_interval_in_spanning_cycle {V J : Type*}
     · subst i
       exact (hCon _ _ hx 1 (by omega) (by omega)).2 (Q.part 1 (by omega) (by omega) j)
     · exact (hCon _ _ hx i (Nat.pos_of_ne_zero hZero) hi).1 (Q.part i (Nat.zero_le _) hi.le j)
-  obtain ⟨e,hFixed,hAdj⟩ := exists_interval_cycle_relabeling P Q D hDis hEnds hCon
+  obtain ⟨e,hFixed,_,hAdj⟩ := exists_interval_cycle_relabeling P Q D hDis hEnds hCon
   exact ⟨e,hFixed,fun x y => (congrArg (fun F : Digraph V => F.Adj x y) hOld).symm.to_iff.trans (hAdj x y)⟩
 
 end OverfullWork.ChenShan

@@ -62,6 +62,81 @@ theorem RecutPathsAbsorber.successor_pairs
       hc.symm ▸ (hSuccessor b).2
     exact lift_lowerSuperregularPair_on_maps _ _ _ _ _ _ hPair
 
+/-- Read the row partition of the same physical reserve in walk order.
+Its union is the union of the coarse path clusters. This is the row
+partition needed to build the walk part of the chord absorber. -/
+theorem RecutPathsAbsorber.exists_walk_rows
+    {W V I : Type*} {T : Type} [Fintype W] [Fintype V] [Fintype I] [Fintype T]
+    (emb : W ↪ V) {D : Digraph W} {side : W → Bool}
+    {ν τ α d ε θMax : ℝ} {kMin K f q L cellMin bOther m₀ ℓF ℓC : ℕ}
+    (R : FixedDensityRecut (I := I) D side ν τ α d ε θMax kMin K f q L cellMin bOther m₀)
+    (fine : Fin (Fintype.card T) × Fin (f*(2*ℓF)) → Finset V)
+    (coarse : Fin 1 × Fin (7*(2*ℓC)) → Finset V)
+    (reserve : Digraph V) (εFinal d₀ : ℝ)
+    (hSetup : RecutPathsAbsorber (T := T) emb R fine coarse reserve εFinal d₀) :
+    ∃ (len mW : ℕ) (rows : Fin len → Finset V),
+      len = Fintype.card (Copy (Fin f) I)*(2*(L+1)) ∧
+      (∀ i, (rows i).card = mW) ∧
+      (∀ i, (coarse i).card = (2*(L+1))*mW) ∧
+      Pairwise (fun i j => Disjoint (rows i) (rows j)) ∧
+      univ.biUnion rows = univ.biUnion coarse ∧
+      ∀ i, IsLowerSuperregularPair reserve εFinal d₀ (rows i) (rows (finRotate len i)) := by
+  classical
+  rcases hSetup with ⟨hh,base,start,parts,m,F,G,hF,hC,hStart,hBase,hApart,hLift,hGeo,hFine,hCoarse⟩
+  rcases hGeo with ⟨g,tail,walk,hg,hGeo⟩
+  obtain ⟨_,_,_,_,_,_,hPairs,_⟩ := hGeo
+  let core := R.shore false ∪ R.shore true
+  letI : DecidableEq ↥core := Classical.decEq _
+  let inc := (Function.Embedding.subtype (· ∈ core)).trans emb
+  let rows (i : Fin walk.length) :=
+    ((F (walk.visits i).1).row (walk.visits i).2).map inc
+  have hSub (b : Copy (Fin f) I) (j : Fin (2*(L+1))) : (F b).row j ⊆ parts b :=
+    (subset_biUnion_of_mem (F b).row (mem_univ j)).trans_eq (F b).rows_cover
+  refine ⟨walk.length,Fintype.card T*m,rows,?_,?_,?_,?_,?_,?_⟩
+  · simpa only [Fintype.card_fin,Fintype.card_prod] using Fintype.card_congr walk.visits
+  · intro i
+    exact (card_map inc).trans ((F (walk.visits i).1).row_card (walk.visits i).2)
+  · intro i
+    rw [hCoarse,card_map,(F _).parent_card,Fintype.card_fin,Nat.mul_assoc]
+  · intro i j hij
+    apply disjoint_left.mpr
+    intro x hx hy
+    obtain ⟨a,ha,rfl⟩ := mem_map.mp hx
+    obtain ⟨b,hb,e⟩ := mem_map.mp hy
+    have hab : b = a := inc.injective e
+    subst b
+    by_cases h₁ : (walk.visits i).1 = (walk.visits j).1
+    · have h₂ : (walk.visits i).2 ≠ (walk.visits j).2 := fun he =>
+        hij (walk.visits.injective (Prod.ext h₁ he))
+      exact disjoint_left.mp ((F (walk.visits i).1).rows_disjoint h₂) ha (h₁.symm ▸ hb)
+    · exact disjoint_left.mp (hApart h₁) (hSub _ _ ha) (hSub _ _ hb)
+  · let s := R.order.permCongr (finRotate (Fintype.card I))
+    let order := (finCongr hC).trans (cycleOrder base s)
+    ext x
+    simp only [mem_biUnion,mem_univ,true_and]
+    constructor
+    · rintro ⟨i,hi⟩
+      obtain ⟨a,ha,rfl⟩ := mem_map.mp hi
+      refine ⟨(0,order.symm (walk.visits i).1),?_⟩
+      rw [hCoarse]
+      change inc a ∈ (parts (order (order.symm (walk.visits i).1))).map inc
+      rw [order.apply_symm_apply]
+      exact mem_map.mpr ⟨a,hSub _ _ ha,rfl⟩
+    · rintro ⟨i,hi⟩
+      rw [hCoarse] at hi
+      change x ∈ (parts (order i.2)).map inc at hi
+      obtain ⟨a,ha,rfl⟩ := mem_map.mp hi
+      rw [← (F (order i.2)).rows_cover] at ha
+      obtain ⟨r,_,hr⟩ := mem_biUnion.mp ha
+      let j := walk.visits.symm (order i.2,r)
+      refine ⟨j,mem_map.mpr ⟨a,?_,rfl⟩⟩
+      change a ∈ (F (walk.visits j).1).row (walk.visits j).2
+      rw [show walk.visits j = (order i.2,r) from walk.visits.apply_symm_apply _]
+      exact hr
+  · intro i
+    rw [hLift]
+    exact lift_lowerSuperregularPair_on_maps _ _ _ _ _ _ (hPairs i)
+
 /-- Split the actual oriented recut reserve once, keeping the fine and
 coarse consecutive pairs superregular in both halves. -/
 theorem exists_recut_absorber_half_split (C : ℕ) (hC : 0 < C)
