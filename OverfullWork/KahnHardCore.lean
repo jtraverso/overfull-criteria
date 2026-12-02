@@ -73,30 +73,41 @@ theorem partition_pos (conflict : E → E → Prop) (activity : E → ℝ) (U : 
 
 /-- Requiring the matching `F` factors its weight out of the
 partition function. This is the conditioning identity in Kahn §2. -/
-theorem partition_requiring_matching {conflict : E → E → Prop} (hSymm : Std.Symm conflict)
-    (activity : E → ℝ) {U F : Finset E} (hF : F ∈ matchings conflict U) :
-    (∑ M ∈ (matchings conflict U).filter (fun M => F ⊆ M), weight activity M) =
-      weight activity F * partition conflict activity (residual conflict U F) := by
-  unfold partition
-  rw [mul_sum]
-  refine (sum_bij (fun R _ => F ∪ R) ?_ ?_ ?_ ?_).symm
-  · intro R hR
-    exact mem_filter.mpr ⟨union_mem_matchings hSymm hF hR,subset_union_left⟩
-  · intro R hR S hS hEq
-    have hDel (T : Finset E) (hT : T ∈ matchings conflict (residual conflict U F)) :
+private theorem partition_requiring_matching_filter {conflict : E → E → Prop} (hSymm : Std.Symm conflict)
+    (activity : E → ℝ) {U F : Finset E} (hF : F ∈ matchings conflict U)
+    (P : Finset E → Prop) [DecidablePred P] :
+    (∑ M ∈ (matchings conflict U).filter (fun M => F ⊆ M ∧ P (M \ F)), weight activity M) =
+      weight activity F * ∑ R ∈ (matchings conflict (residual conflict U F)).filter P, weight activity R := by
+  have hDel (T : Finset E) (hT : T ∈ matchings conflict (residual conflict U F)) :
         (F ∪ T) \ F = T := by
       ext e
       have hNo (he : e ∈ T) : e ∉ F := (mem_residual.mp (mem_matchings.mp hT |>.1 he)).2.1
       simp only [mem_sdiff,mem_union]
       exact ⟨fun h => h.1.resolve_left h.2,fun h => ⟨Or.inr h,hNo h⟩⟩
-    simpa only [hDel R hR,hDel S hS] using congrArg (fun M : Finset E => M \ F) hEq
+  rw [mul_sum]
+  refine (sum_bij (fun R _ => F ∪ R) ?_ ?_ ?_ ?_).symm
+  · intro R hR
+    obtain ⟨hR,hP⟩ := mem_filter.mp hR
+    exact mem_filter.mpr ⟨union_mem_matchings hSymm hF hR,subset_union_left,(hDel R hR).symm ▸ hP⟩
+  · intro R hR S hS hEq
+    simpa only [hDel R (mem_filter.mp hR).1,hDel S (mem_filter.mp hS).1] using
+      congrArg (fun M : Finset E => M \ F) hEq
   · intro M hM
-    obtain ⟨hMU,hFM⟩ := mem_filter.mp hM
-    exact ⟨M \ F,sdiff_mem_residual_matchings hMU hFM,union_sdiff_of_subset hFM⟩
+    obtain ⟨hMU,hFM,hP⟩ := mem_filter.mp hM
+    exact ⟨M \ F,mem_filter.mpr ⟨sdiff_mem_residual_matchings hMU hFM,hP⟩,union_sdiff_of_subset hFM⟩
   · intro R hR
     have hDis : Disjoint F R := Finset.disjoint_left.mpr fun _ hF' hR' =>
-      (mem_residual.mp ((mem_matchings.mp hR).1 hR')).2.1 hF'
+      (mem_residual.mp ((mem_matchings.mp (mem_filter.mp hR).1).1 hR')).2.1 hF'
     exact (prod_union hDis).symm
+
+/-- Requiring the matching `F` factors its weight out of the
+partition function. -/
+theorem partition_requiring_matching {conflict : E → E → Prop} (hSymm : Std.Symm conflict)
+    (activity : E → ℝ) {U F : Finset E} (hF : F ∈ matchings conflict U) :
+    (∑ M ∈ (matchings conflict U).filter (fun M => F ⊆ M), weight activity M) =
+      weight activity F * partition conflict activity (residual conflict U F) := by
+  simpa only [and_true,Finset.filter_true,partition] using
+    partition_requiring_matching_filter hSymm activity hF (fun _ => True)
 
 /-- Conditioning on an included matching preserves the hard-core
 law on the remaining edges. The denominator is the total weight of
@@ -131,6 +142,54 @@ noncomputable def marginal (conflict : E → E → Prop)
     (activity : E → ℝ) (U : Finset E) (e : E) : ℝ :=
   (∑ M ∈ (matchings conflict U).filter (fun M => e ∈ M), weight activity M) /
     partition conflict activity U
+
+/-- Conditioning on the fixed matching changes an avoidance event
+to the same event on the residual support, provided the fixed
+matching itself avoids the queried set. -/
+theorem conditional_avoidance_eq_residual {conflict : E → E → Prop} (hSymm : Std.Symm conflict)
+    (activity : E → ℝ) {U F T : Finset E} (hF : F ∈ matchings conflict U)
+    (hWeight : 0 < weight activity F) (hDis : Disjoint T F) :
+    (∑ M ∈ (matchings conflict U).filter (fun M => F ⊆ M ∧ Disjoint T M), weight activity M) /
+      (∑ M ∈ (matchings conflict U).filter (fun M => F ⊆ M), weight activity M) =
+      partition conflict activity (residual conflict U F \ T) /
+        partition conflict activity (residual conflict U F) := by
+  have hFilter : (matchings conflict U).filter (fun M => F ⊆ M ∧ Disjoint T M) =
+      (matchings conflict U).filter (fun M => F ⊆ M ∧ Disjoint T (M \ F)) := by
+    ext M
+    simp only [mem_filter]
+    constructor
+    · rintro ⟨hM,hFM,hTM⟩
+      exact ⟨hM,hFM,hTM.mono_right sdiff_subset⟩
+    · rintro ⟨hM,hFM,hTM⟩
+      refine ⟨hM,hFM,Finset.disjoint_left.mpr ?_⟩
+      intro e heT heM
+      have heF : e ∉ F := fun he => Finset.disjoint_left.mp hDis heT he
+      exact Finset.disjoint_left.mp hTM heT (mem_sdiff.mpr ⟨heM,heF⟩)
+  have hSupport : (matchings conflict (residual conflict U F)).filter (Disjoint T) =
+      matchings conflict (residual conflict U F \ T) := by
+    ext M
+    simp only [mem_filter,mem_matchings,Finset.disjoint_left,subset_iff,mem_sdiff]
+    grind only
+  rw [hFilter,partition_requiring_matching_filter hSymm activity hF (Disjoint T),
+    hSupport,partition_requiring_matching hSymm activity hF,← partition]
+  exact mul_div_mul_left _ _ hWeight.ne'
+
+/-- The marginal conditioned on including `F` and excluding every
+edge outside the allowed support is the marginal on the residual
+support. The queried edge is assumed absent from the fixed matching. -/
+theorem conditional_marginal_eq_residual {conflict : E → E → Prop} (hSymm : Std.Symm conflict)
+    (activity : E → ℝ) {U F : Finset E} {e : E} (hF : F ∈ matchings conflict U)
+    (hWeight : 0 < weight activity F) (he : e ∉ F) :
+    (∑ M ∈ (matchings conflict U).filter (fun M => F ⊆ M ∧ e ∈ M), weight activity M) /
+      (∑ M ∈ (matchings conflict U).filter (fun M => F ⊆ M), weight activity M) =
+      marginal conflict activity (residual conflict U F) e := by
+  have hFilter : (matchings conflict U).filter (fun M => F ⊆ M ∧ e ∈ M) =
+      (matchings conflict U).filter (fun M => F ⊆ M ∧ e ∈ M \ F) := by
+    ext M
+    simp [he]
+  rw [hFilter, partition_requiring_matching_filter hSymm activity hF (fun M => e ∈ M),
+    partition_requiring_matching hSymm activity hF,marginal]
+  exact mul_div_mul_left _ _ hWeight.ne'
 
 theorem marginal_eq_activity_mul_partition_ratio {conflict : E → E → Prop}
     (hSymm : Std.Symm conflict) (activity : E → ℝ) {U : Finset E} {e : E} (he : e ∈ U) :
