@@ -1,0 +1,423 @@
+module
+
+public import Mathlib.Data.Fintype.Powerset
+public import Mathlib.Algebra.BigOperators.Ring.Nat
+public import Mathlib.Data.Sym.Card
+public import Mathlib.Combinatorics.SimpleGraph.Bipartite
+public import Mathlib.Tactic
+
+@[expose] public section
+
+namespace OverfullWork.ChenShan
+
+open Finset SimpleGraph
+open scoped Classical
+
+/-- Definition 5.17. The third field stores the parity of the
+number of joining edges. In the one-core case the second core is
+empty, so both Boolean fields are false on the extracted pattern. -/
+structure BoundaryPattern (Z : Type*) where
+  internalPairs : Finset {p : Sym2 Z // ¬ p.IsDiag}
+  assignedSecond : Z → Bool
+  joiningOdd : Bool
+
+/-- A product encoding gives the upper bound in the paper. It
+includes all realizable patterns, with unused bits fixed by extraction. -/
+def BoundaryPattern.encoding (Z : Type*) :
+    BoundaryPattern Z ≃
+      Finset {p : Sym2 Z // ¬ p.IsDiag} × (Z → Bool) × Bool where
+  toFun P := (P.internalPairs,P.assignedSecond,P.joiningOdd)
+  invFun P := ⟨P.1,P.2.1,P.2.2⟩
+  left_inv := by intro P; cases P; rfl
+  right_inv := by rintro ⟨_,_,_⟩; rfl
+
+noncomputable instance {Z : Type*} [Fintype Z] : Fintype (BoundaryPattern Z) :=
+  Fintype.ofEquiv _ (BoundaryPattern.encoding Z).symm
+
+/-- The bound denoted by `b₂(t)` in §5.2.2. -/
+def boundaryPatternBound (t : ℕ) : ℕ := 2^(t.choose 2)*2^(t+1)
+
+theorem boundaryPattern_card (Z : Type*) [Fintype Z] :
+    Fintype.card (BoundaryPattern Z) = boundaryPatternBound (Fintype.card Z) := by
+  rw [Fintype.card_congr (BoundaryPattern.encoding Z)]
+  simp only [Fintype.card_prod,Fintype.card_finset,Sym2.card_subtype_not_diag,
+    Fintype.card_fun,Fintype.card_bool,boundaryPatternBound,pow_succ]
+
+variable {V : Type*} [Fintype V]
+
+/-- Extract the internal pairs, second-core assignment and joining
+parity directly from the matching support. Edge multiplicities or
+labels outside the exceptional set do not enter the encoding. -/
+noncomputable def boundaryPatternOfMatching (M : SimpleGraph V)
+    (A B Z : Finset V) : BoundaryPattern ↥Z where
+  internalPairs := univ.filter fun p => p.val ∈ (M.induce (Z : Set V)).edgeSet
+  assignedSecond z := decide (∃ y ∈ B, M.Adj z.val y)
+  joiningOdd := decide (Odd (M.between (A : Set V) (B : Set V)).edgeFinset.card)
+
+theorem boundaryPattern_internalPair (M : SimpleGraph V) (A B Z : Finset V)
+    (x y : ↥Z) (hxy : x ≠ y) :
+    ⟨s(x,y), by simpa using hxy⟩ ∈ (boundaryPatternOfMatching M A B Z).internalPairs ↔
+      M.Adj x.val y.val := by
+  simp [boundaryPatternOfMatching,mem_edgeSet]
+
+theorem boundaryPattern_assignedSecond (M : SimpleGraph V) (A B Z : Finset V) (x : ↥Z) :
+    (boundaryPatternOfMatching M A B Z).assignedSecond x = true ↔
+      ∃ y ∈ B, M.Adj x.val y := by
+  simp [boundaryPatternOfMatching]
+
+theorem boundaryPattern_joiningOdd (M : SimpleGraph V) (A B Z : Finset V) :
+    (boundaryPatternOfMatching M A B Z).joiningOdd = true ↔
+      Odd (M.between (A : Set V) (B : Set V)).edgeFinset.card := by
+  simp [boundaryPatternOfMatching]
+
+/-- If the matching covers each vertex once, the assignment bit
+distinguishes the two possible cores for each exceptional vertex
+whose partner is outside the exceptional set. -/
+theorem boundaryPattern_assignedFirst (M : SimpleGraph V) (A B Z : Finset V)
+    (hUnion : A ∪ B ∪ Z = univ) (hAB : Disjoint A B)
+    (hMatch : ∀ x, ∃! y, M.Adj x y) (x : ↥Z)
+    (hOutside : ∀ y ∈ Z, ¬ M.Adj x.val y) :
+    (boundaryPatternOfMatching M A B Z).assignedSecond x = false ↔
+      ∃ y ∈ A, M.Adj x.val y := by
+  rw [← Bool.not_eq_true, boundaryPattern_assignedSecond]
+  obtain ⟨y,hy,hUnique⟩ := hMatch x.val
+  constructor
+  · intro h
+    have hy' : y ∈ A ∪ B ∪ Z := hUnion ▸ mem_univ y
+    rcases mem_union.mp hy' with hAB' | hz
+    · exact (mem_union.mp hAB').elim (fun ha => ⟨y,ha,hy⟩)
+        (fun hb => (h ⟨y,hb,hy⟩).elim)
+    · exact (hOutside y hz hy).elim
+  · rintro ⟨y',hy',hEdge⟩ ⟨z,hz,hzEdge⟩
+    have hEq := (hUnique y' hEdge).trans (hUnique z hzEdge).symm
+    exact Finset.disjoint_left.mp hAB hy' (hEq.symm ▸ hz)
+
+section Compression
+
+/-- The total number of endpoints in a set, counted over edge supports. -/
+noncomputable def boundaryIncidences (F : Finset (Sym2 V)) (A : Finset V) : ℕ :=
+  ∑ e ∈ F, (A.filter fun v => v ∈ e).card
+
+private theorem boundaryIncidences_eq_degree_sum (M : SimpleGraph V) (A : Finset V) :
+    boundaryIncidences M.edgeFinset A = ∑ v ∈ A, M.degree v := by
+  unfold boundaryIncidences
+  simp_rw [card_filter]
+  rw [sum_comm]
+  apply sum_congr rfl
+  intro v _
+  rw [← card_filter,← incidenceFinset_eq_filter,card_incidenceFinset_eq_degree]
+
+private theorem joining_edge_iff_odd_incidence (M : SimpleGraph V) (A B : Finset V)
+    (hAB : Disjoint A B) {e : Sym2 V} (he : e ∈ M.edgeFinset)
+    (hInside : ∀ v ∈ e, v ∈ A ∪ B) :
+    e ∈ (M.between (A : Set V) (B : Set V)).edgeFinset ↔
+      Odd (A.filter fun v => v ∈ e).card := by
+  induction e using Sym2.inductionOn with
+  | hf x y =>
+    have hx := mem_union.mp (hInside x (by simp))
+    have hy := mem_union.mp (hInside y (by simp))
+    have hadj : M.Adj x y := by simpa only [mem_edgeFinset,mem_edgeSet] using he
+    have hxy := hadj.ne
+    simp only [mem_edgeFinset,mem_edgeSet,between_adj,mem_coe,hadj,true_and]
+    have hFound : (A.filter fun v => v ∈ s(x,y)) =
+        ({x,y} : Finset V).filter (fun v => v ∈ A) := by
+      ext z
+      simp [Sym2.mem_iff,and_comm]
+    rw [hFound,filter_insert,filter_singleton]
+    rcases hx with hx | hx <;> rcases hy with hy | hy
+    · simp [hx,hy,hxy,show x ∉ B from fun h => Finset.disjoint_left.mp hAB hx h,
+        show y ∉ B from fun h => Finset.disjoint_left.mp hAB hy h]
+    · simp [hx,hy,show x ∉ B from fun h => Finset.disjoint_left.mp hAB hx h,
+        show y ∉ A from fun h => Finset.disjoint_left.mp hAB h hy]
+    · simp [hx,hy,show x ∉ A from fun h => Finset.disjoint_left.mp hAB h hx,
+        show y ∉ B from fun h => Finset.disjoint_left.mp hAB hy h]
+    · simp [hx,hy,show x ∉ A from fun h => Finset.disjoint_left.mp hAB h hx,
+        show y ∉ A from fun h => Finset.disjoint_left.mp hAB h hy]
+
+private theorem boundary_compression_first_core (M : SimpleGraph V)
+    (A B : Finset V) (hAB : Disjoint A B) (hM : ∀ v, M.degree v = 1) :
+    let Z := (A ∪ B)ᶜ
+    let J := (M.between (A : Set V) (B : Set V)).edgeFinset
+    let E := M.edgeFinset.filter (fun e => ∃ v ∈ e, v ∈ Z)
+    ∀ K ⊆ J, K.card = J.card % 2 →
+      E ∪ K ⊆ M.edgeFinset ∧ boundaryIncidences (E ∪ K) A % 2 = A.card % 2 := by
+  intro Z J E K hK hParity
+  have hJM : J ⊆ M.edgeFinset := by
+    intro e he
+    rw [mem_edgeFinset] at he ⊢
+    exact edgeSet_mono between_le he
+  have hEM : E ⊆ M.edgeFinset := filter_subset _ _
+  have hKept : E ∪ K ⊆ M.edgeFinset := union_subset hEM (hK.trans hJM)
+  refine ⟨hKept,?_⟩
+  let F := M.edgeFinset \ (E ∪ K)
+  have hTotal : boundaryIncidences M.edgeFinset A = A.card := by
+    simp only [boundaryIncidences_eq_degree_sum,hM,sum_const,Nat.nsmul_eq_mul,mul_one]
+  have hSum : boundaryIncidences F A + boundaryIncidences (E ∪ K) A = A.card := by
+    unfold boundaryIncidences
+    rw [sum_sdiff hKept]
+    exact hTotal
+  have hJZ : Disjoint J E := by
+    apply Finset.disjoint_left.mpr
+    intro e he hz
+    induction e using Sym2.inductionOn with
+    | hf x y =>
+      have hAdj : (M.between (A : Set V) (B : Set V)).Adj x y := by
+        simpa only [J,mem_edgeFinset,mem_edgeSet] using he
+      have hs := (between_adj.mp hAdj).2
+      obtain ⟨v,hv,hzMem⟩ := (mem_filter.mp hz).2
+      have hxy : x ∈ A ∪ B ∧ y ∈ A ∪ B := hs.elim
+        (fun h => ⟨mem_union_left _ h.1,mem_union_right _ h.2⟩)
+        (fun h => ⟨mem_union_right _ h.1,mem_union_left _ h.2⟩)
+      rcases Sym2.mem_iff.mp hv with rfl | rfl
+      · exact (mem_compl.mp hzMem) hxy.1
+      · exact (mem_compl.mp hzMem) hxy.2
+  have hOddFilter : (F.filter fun e => Odd (A.filter fun v => v ∈ e).card) = J \ K := by
+    ext e
+    constructor
+    · intro he
+      obtain ⟨heF,hOdd⟩ := mem_filter.mp he
+      obtain ⟨heM,hOut⟩ := mem_sdiff.mp heF
+      have hIn (v) (hv : v ∈ e) : v ∈ A ∪ B := by
+        by_contra h
+        exact hOut (mem_union_left _ (mem_filter.mpr ⟨heM,v,hv,mem_compl.mpr h⟩))
+      exact mem_sdiff.mpr ⟨(joining_edge_iff_odd_incidence M A B hAB heM hIn).mpr hOdd,
+        fun hk => hOut (mem_union_right _ hk)⟩
+    · intro he
+      obtain ⟨heJ,heK⟩ := mem_sdiff.mp he
+      have heM := hJM heJ
+      have hNoE := fun h => Finset.disjoint_left.mp hJZ heJ h
+      have hIn (v) (hv : v ∈ e) : v ∈ A ∪ B := by
+        by_contra h
+        exact hNoE (mem_filter.mpr ⟨heM,v,hv,mem_compl.mpr h⟩)
+      exact mem_filter.mpr ⟨mem_sdiff.mpr ⟨heM,fun h => (mem_union.mp h).elim hNoE heK⟩,
+        (joining_edge_iff_odd_incidence M A B hAB heM hIn).mp heJ⟩
+  have hEven : Even (boundaryIncidences F A) := by
+    unfold boundaryIncidences
+    rw [Finset.even_sum_iff_even_card_odd,hOddFilter,card_sdiff_of_subset hK,hParity]
+    exact ⟨J.card/2,by omega⟩
+  obtain ⟨n,hn⟩ := hEven
+  omega
+
+/-- Keep the edges meeting the exceptional set and one joining edge
+exactly when the joining count is odd. The same compressed matching
+has the correct coverage parity in both cores. -/
+theorem exists_boundary_compression (M : SimpleGraph V)
+    (A B : Finset V) (hAB : Disjoint A B) (hM : ∀ v, M.degree v = 1) :
+    let Z := (A ∪ B)ᶜ
+    let J := (M.between (A : Set V) (B : Set V)).edgeFinset
+    let E := M.edgeFinset.filter (fun e => ∃ v ∈ e, v ∈ Z)
+    ∃ K ⊆ J, K.card = J.card % 2 ∧ E ∪ K ⊆ M.edgeFinset ∧
+      boundaryIncidences (E ∪ K) A % 2 = A.card % 2 ∧
+      boundaryIncidences (E ∪ K) B % 2 = B.card % 2 := by
+  intro Z J E
+  obtain ⟨K,hK,hParity⟩ := exists_subset_card_eq (Nat.mod_le J.card 2)
+  obtain ⟨hSub,hA⟩ := boundary_compression_first_core M A B hAB hM K hK hParity
+  have hJ : (M.between (B : Set V) (A : Set V)).edgeFinset = J := by
+    ext e
+    simp only [J,mem_edgeFinset,between_comm (s := (B : Set V)) (t := (A : Set V))]
+  obtain ⟨_,hB⟩ := boundary_compression_first_core M B A hAB.symm hM K
+    (by simpa only [hJ] using hK) (by simpa only [hJ] using hParity)
+  refine ⟨K,hK,hParity,hSub,hA,?_⟩
+  simpa only [E,Z,union_comm B A] using hB
+
+/-- An edge crosses a cut if its two endpoints lie on opposite sides. -/
+def boundaryCrosses (X : Finset V) (e : Sym2 V) : Prop :=
+  (∃ v ∈ e, v ∈ X) ∧ (∃ v ∈ e, v ∉ X)
+
+private theorem joining_edge_crossing (M : SimpleGraph V) (A B X : Finset V)
+    (a b : Bool) (hAB : Disjoint A B)
+    (hA : ∀ v ∈ A, v ∈ X ↔ a = true) (hB : ∀ v ∈ B, v ∈ X ↔ b = true)
+    {e : Sym2 V} (he : e ∈ M.edgeFinset) (hInside : ∀ v ∈ e, v ∈ A ∪ B) :
+    boundaryCrosses X e ↔ a ≠ b ∧ e ∈ (M.between (A : Set V) (B : Set V)).edgeFinset := by
+  induction e using Sym2.inductionOn with
+  | hf x y =>
+    have hx := mem_union.mp (hInside x (by simp))
+    have hy := mem_union.mp (hInside y (by simp))
+    have hadj : M.Adj x y := by simpa only [mem_edgeFinset,mem_edgeSet] using he
+    simp only [boundaryCrosses,Sym2.mem_iff,mem_edgeFinset,mem_edgeSet,between_adj,mem_coe,
+      hadj,true_and]
+    have hEndpoints (p : V → Prop) : (∃ v, (v = x ∨ v = y) ∧ p v) ↔ p x ∨ p y := by
+      constructor
+      · rintro ⟨v,hv,h⟩
+        rcases hv with rfl | rfl
+        · exact Or.inl h
+        · exact Or.inr h
+      · rintro (h|h)
+        · exact ⟨x,Or.inl rfl,h⟩
+        · exact ⟨y,Or.inr rfl,h⟩
+    rw [hEndpoints,hEndpoints]
+    rcases hx with hx | hx <;> rcases hy with hy | hy
+    · simp [hA x hx,hA y hy,hx,hy,
+        show x ∉ B from fun h => Finset.disjoint_left.mp hAB hx h,
+        show y ∉ B from fun h => Finset.disjoint_left.mp hAB hy h]
+    · cases a <;> cases b <;> simp [hA x hx,hB y hy,hx,hy]
+    · cases a <;> cases b <;> simp [hB x hx,hA y hy,hx,hy]
+    · simp [hB x hx,hB y hy,hx,hy,
+        show x ∉ A from fun h => Finset.disjoint_left.mp hAB h hx,
+        show y ∉ A from fun h => Finset.disjoint_left.mp hAB h hy]
+
+/-- For a cut made of whole cores and exceptional singletons, only
+joining edges contribute to the correction after compression. -/
+theorem boundary_compression_cut_count (M : SimpleGraph V)
+    (A B X : Finset V) (a b : Bool) (hAB : Disjoint A B)
+    (hA : ∀ v ∈ A, v ∈ X ↔ a = true) (hB : ∀ v ∈ B, v ∈ X ↔ b = true) :
+    let Z := (A ∪ B)ᶜ
+    let J := (M.between (A : Set V) (B : Set V)).edgeFinset
+    let E := M.edgeFinset.filter (fun e => ∃ v ∈ e, v ∈ Z)
+    ∀ K ⊆ J,
+      (M.edgeFinset.filter (boundaryCrosses X)).card =
+        ((E ∪ K).filter (boundaryCrosses X)).card + (if a ≠ b then J.card-K.card else 0) := by
+  intro Z J E K hK
+  have hJM : J ⊆ M.edgeFinset := by
+    intro e he
+    rw [mem_edgeFinset] at he ⊢
+    exact edgeSet_mono between_le he
+  have hKept : E ∪ K ⊆ M.edgeFinset := union_subset (filter_subset _ _) (hK.trans hJM)
+  let F := M.edgeFinset \ (E ∪ K)
+  have hEq : F.filter (boundaryCrosses X) = if a ≠ b then J \ K else ∅ := by
+    ext e
+    constructor
+    · intro he
+      obtain ⟨hF,hX⟩ := mem_filter.mp he
+      obtain ⟨heM,hOut⟩ := mem_sdiff.mp hF
+      have hIn (v) (hv : v ∈ e) : v ∈ A ∪ B := by
+        by_contra h
+        exact hOut (mem_union_left _ (mem_filter.mpr ⟨heM,v,hv,mem_compl.mpr h⟩))
+      obtain ⟨hab,heJ⟩ := (joining_edge_crossing M A B X a b hAB hA hB heM hIn).mp hX
+      rw [ite_eq_left hab]
+      exact mem_sdiff.mpr ⟨heJ,fun hk => hOut (mem_union_right _ hk)⟩
+    · intro he
+      by_cases hab : a ≠ b
+      · rw [ite_eq_left hab] at he
+        obtain ⟨heJ,heK⟩ := mem_sdiff.mp he
+        have heM := hJM heJ
+        have hIn (v) (hv : v ∈ e) : v ∈ A ∪ B := by
+          induction e using Sym2.inductionOn with
+          | hf x y =>
+            have hAdj : (M.between (A : Set V) (B : Set V)).Adj x y := by
+              simpa only [J,mem_edgeFinset,mem_edgeSet] using heJ
+            have hs := (between_adj.mp hAdj).2
+            rcases Sym2.mem_iff.mp hv with rfl | rfl
+            · exact hs.elim (fun h => mem_union_left _ h.1) (fun h => mem_union_right _ h.1)
+            · exact hs.elim (fun h => mem_union_right _ h.2) (fun h => mem_union_left _ h.2)
+        have hNoE : e ∉ E := by
+          intro hE
+          obtain ⟨v,hv,hz⟩ := (mem_filter.mp hE).2
+          exact (mem_compl.mp hz) (hIn v hv)
+        exact mem_filter.mpr ⟨mem_sdiff.mpr ⟨heM,fun h => (mem_union.mp h).elim hNoE heK⟩,
+          (joining_edge_crossing M A B X a b hAB hA hB heM hIn).mpr ⟨hab,heJ⟩⟩
+      · simp [hab] at he
+  have hSub := filter_subset_filter (p := boundaryCrosses X) hKept
+  have hDiff : (M.edgeFinset.filter (boundaryCrosses X)) \ (E ∪ K).filter (boundaryCrosses X) =
+      F.filter (boundaryCrosses X) := by
+    ext e
+    simp only [F,mem_sdiff,mem_filter]
+    tauto
+  have hCard := card_sdiff_add_card_eq_card hSub
+  rw [hDiff,hEq] at hCard
+  by_cases hab : a ≠ b <;> simp [hab,card_sdiff_of_subset hK,add_comm] at hCard ⊢ <;> exact hCard.symm
+
+end Compression
+
+section Weights
+
+variable {Z I : Type*} [Fintype Z] [Fintype I]
+
+/-- Total weight of the matchings that realize one boundary pattern. -/
+noncomputable def boundaryPatternWeight (pattern : I → BoundaryPattern Z)
+    (weight : I → ℝ) (P : BoundaryPattern Z) : ℝ :=
+  ∑ i ∈ univ.filter (fun i => pattern i = P), weight i
+
+theorem sum_boundaryPatternWeight (pattern : I → BoundaryPattern Z) (weight : I → ℝ) :
+    (∑ P, boundaryPatternWeight pattern weight P) = ∑ i, weight i := by
+  simp only [boundaryPatternWeight, sum_filter]
+  rw [sum_comm]
+  apply sum_congr rfl
+  intro i _
+  simp [eq_comm]
+
+/-- Regroup a statistic that depends only on the boundary pattern,
+as in the first term of the cut identity (5.18). -/
+theorem sum_weighted_boundaryPattern_statistic (pattern : I → BoundaryPattern Z)
+    (weight : I → ℝ) (stat : BoundaryPattern Z → ℝ) :
+    (∑ P, boundaryPatternWeight pattern weight P * stat P) =
+      ∑ i, weight i * stat (pattern i) := by
+  simp only [boundaryPatternWeight,sum_mul,sum_filter]
+  rw [sum_comm]
+  apply sum_congr rfl
+  intro i _
+  simp [eq_comm]
+
+/-- Weighted cut accounting for (5.18). Once the crossing count
+of each compressed matching is identified with its pattern statistic,
+the joining correction is the original joining mass minus the weight
+of patterns of odd joining parity. -/
+theorem weighted_boundary_compression_cut_count {V : Type*} [Fintype V]
+    {A B X : Finset V} (a b : Bool) (hAB : Disjoint A B)
+    (hA : ∀ v ∈ A, v ∈ X ↔ a = true) (hB : ∀ v ∈ B, v ∈ X ↔ b = true)
+    (M : I → SimpleGraph V) (weight : I → ℝ)
+    (stat : BoundaryPattern ↥((A ∪ B)ᶜ : Finset V) → ℕ) :
+    let Z := (A ∪ B)ᶜ
+    let J := fun i => ((M i).between (A : Set V) (B : Set V)).edgeFinset
+    let E := fun i => (M i).edgeFinset.filter (fun e => ∃ v ∈ e, v ∈ Z)
+    let pat := fun i => boundaryPatternOfMatching (M i) A B Z
+    ∀ K : I → Finset (Sym2 V),
+      (∀ i, K i ⊆ J i) → (∀ i, (K i).card = (J i).card % 2) →
+      (∀ i, ((E i ∪ K i).filter (boundaryCrosses X)).card = stat (pat i)) →
+      (∑ i, weight i * ((M i).edgeFinset.filter (boundaryCrosses X)).card) =
+        (∑ P, boundaryPatternWeight pat weight P * (stat P : ℝ)) +
+          (if a ≠ b then
+            (∑ i, weight i * (J i).card) -
+              ∑ P, boundaryPatternWeight pat weight P * (if P.joiningOdd then 1 else 0)
+           else 0) := by
+  intro Z J E pat K hSub hMod hStat
+  have hBit (i : I) : ((K i).card : ℝ) = if (pat i).joiningOdd then 1 else 0 := by
+    have hb := boundaryPattern_joiningOdd (M i) A B Z
+    change ((pat i).joiningOdd = true ↔ Odd (J i).card) at hb
+    by_cases ho : Odd (J i).card
+    · rw [ite_eq_left (hb.mpr ho),hMod,Nat.odd_iff.mp ho]
+      exact Nat.cast_one
+    · have hFalse : (pat i).joiningOdd = false := by
+        rw [← Bool.not_eq_true]
+        exact fun h => ho (hb.mp h)
+      have hEven := Nat.even_iff.mp (Nat.not_odd_iff_even.mp ho)
+      simp only [hFalse,Bool.false_eq_true,ite_false,hMod,hEven,Nat.cast_zero]
+  have hCut (i : I) := boundary_compression_cut_count (M i) A B X a b hAB hA hB (K i) (hSub i)
+  simp only [sum_weighted_boundaryPattern_statistic]
+  by_cases hab : a ≠ b
+  · rw [ite_eq_left hab]
+    calc
+      _ = ∑ i, weight i * ((stat (pat i):ℝ) + ((J i).card:ℝ) - ((K i).card:ℝ)) := by
+        apply sum_congr rfl
+        intro i _
+        have hc := hCut i
+        rw [ite_eq_left hab] at hc
+        rw [hc, hStat i, Nat.cast_add, Nat.cast_sub (card_le_card (hSub i))]
+        ring
+      _ = _ := by simp only [mul_sub,mul_add,sum_sub_distrib,sum_add_distrib,hBit]; ring
+  · rw [ite_eq_right hab,add_zero]
+    apply sum_congr rfl
+    intro i _
+    have hc := hCut i
+    rw [ite_eq_right hab,add_zero] at hc
+    rw [hc,hStat i]
+
+/-- The maximum-weight pattern used in Corollary 5.19 has the stated
+fraction of the total weight. The finite sum runs over the full
+encoding, so patterns with no realizing matching have weight zero. -/
+theorem exists_boundaryPattern_weight_ge_average (pattern : I → BoundaryPattern Z) (weight : I → ℝ) :
+    ∃ P, (∑ i, weight i) / boundaryPatternBound (Fintype.card Z) ≤
+      boundaryPatternWeight pattern weight P := by
+  have hn : 0 < boundaryPatternBound (Fintype.card Z) := by unfold boundaryPatternBound; positivity
+  by_contra! h
+  have hne : (univ : Finset (BoundaryPattern Z)).Nonempty :=
+    card_pos.mp (by rw [card_univ,boundaryPattern_card]; exact hn)
+  have hLt := sum_lt_sum_of_nonempty hne (fun P _ => h P)
+  rw [sum_boundaryPatternWeight] at hLt
+  simp only [sum_const,nsmul_eq_mul,card_univ,boundaryPattern_card] at hLt
+  rw [mul_div_cancel₀ _ (by exact_mod_cast hn.ne')] at hLt
+  exact (lt_irrefl _ hLt)
+
+end Weights
+
+end OverfullWork.ChenShan
