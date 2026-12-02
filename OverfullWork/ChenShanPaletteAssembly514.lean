@@ -27,7 +27,7 @@ private theorem core_role_iff (role : V → PaletteVertexRole) (A B : Finset V)
   rw [mem_union, ← hA v, ← hB v]
   cases role v <;> decide
 
-private theorem paletteCopySubgraph_degree_le (M : MultiGraph V) (T : Finset (Copies M)) (v : V) :
+theorem paletteCopySubgraph_degree_le (M : MultiGraph V) (T : Finset (Copies M)) (v : V) :
     (paletteCopySubgraph M T).degree v ≤ M.degree v := by
   unfold MultiGraph.degree
   exact sum_le_sum fun e _ => paletteCopySubgraph_mult_le M T e

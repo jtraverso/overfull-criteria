@@ -152,7 +152,7 @@ theorem exists_sampled_recut_parity_cycles_from_host
     (hd₀ : 0 < d₀) (hd₀One : d₀ ≤ 1)
     (hFloor : d₀ ≤ (min (densityCut/4) ((α/4)/4)/4)/40) :
     let L := ⌈72/(ν/4)^4⌉₊
-    ∃ f ≥ 1, 7 ∣ f ∧ ∃ param : ChordReserveParameters (d₀/2),
+    ∃ f ≥ 1, 7 ∣ f ∧ ∃ param : ChordReserveParameters (d₀/2), param.ρ ≤ 1 ∧
       ∃ εFinal : ℝ, 0 < εFinal ∧
         ∃ Hmin : ℕ, 0 < Hmin ∧
         ∃ θMax ε ξ cap : ℝ, 0 < ε ∧ 0 < ξ ∧ 0 < cap ∧
@@ -195,7 +195,10 @@ theorem exists_sampled_recut_parity_cycles_from_host
       (lt_min (by positivity) (by positivity)) (min_le_left _ _)
       hν hα hαOne hντ hτα hd hdν hdα hbClean hbOther hβ hβOne hθ hθβ hC hDegreeRate hηMax
       hd₀ hd₀One hFloor (recutParityCellFloor.{v} d₀ hd₀ hd₀One)
-  refine ⟨f,hf,hSeven,param,εFinal,hFinal,Hmin,hHmin,θMax,ε,ξ,cap,hε,hξ,hCap,N,K,Nk,?_⟩
+  have hρOne : param.ρ ≤ 1 := by
+    have h := hRho.trans (min_le_left _ _)
+    nlinarith only [h,hd₀,hd₀One,sq_nonneg (d₀-1),mul_le_mul_of_nonneg_left hd₀One hd₀.le]
+  refine ⟨f,hf,hSeven,param,hρOne,εFinal,hFinal,Hmin,hHmin,θMax,ε,ξ,cap,hε,hξ,hCap,N,K,Nk,?_⟩
   intro W V _ _ _ emb H _ M side m₀ k a₀ special D A
     hm₀ hk ha₀ hSides hCross hExp hMin hUpper hBound hEven hReg hCore hColour hRows hz
   obtain ⟨I,hI,rMin,hLow,minCell,hCell,hCut,R,hDegree,hRun⟩ := hHost emb H M side m₀ k a₀ special

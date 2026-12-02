@@ -16,11 +16,11 @@ universe u
 /-- Apply Theorem 3.15 to the exterior coloring itself. The omitted
 sets are defined from its color classes and each round retains that
 color index. -/
-theorem exists_physical_crossing_packing {V : Type u}
+theorem exists_physical_crossing_packing
     (α γ p ν τ : ℝ) (hα : 0 < α) (hγ : 0 < γ) (hγOne : γ < 1)
     (hp : 0 < p) (hpγ : p < γ/8) (hν : 0 < ν) (hντ : ν ≤ τ) (hτ : τ < p*α/100) :
     ∃ ε : ℝ, 0 < ε ∧ ∃ N : ℕ,
-      ∀ [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
+      ∀ {V : Type u} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
         (A B : Finset V) (m k r cap : ℕ) (M : MultiGraph V) (C : M.EdgeColoring k),
         N ≤ m → A.card = m → B.card = m → Disjoint A B →
         α*m ≤ ((k+2*r:ℕ):ℝ) → γ*m ≤ (2*r:ℕ) →
@@ -40,7 +40,7 @@ theorem exists_physical_crossing_packing {V : Type u}
   obtain ⟨ε,hε,N,hPack⟩ := exists_packing_with_balanced_ordinary_remainder.{u,u}
     α γ p ν τ hα hγ hγOne hp hpγ hν hντ hτ
   refine ⟨ε,hε,N,?_⟩
-  intro _ _ G _ A B m k r cap M C hSize hA hB hAB hDense hReserve hExpand hCross
+  intro V _ _ G _ A B m k r cap M C hSize hA hB hAB hDense hReserve hExpand hCross
     hDegree hBounds hCap hεCap hεSize X Y edges
   have hLeft (x : ↥A) : (crossingRow edges x).card+((range k).filter (fun i => x ∈ X i)).card = k+2*r := by
     have h : ∀ y, G.Adj x.val y → y ∈ B := by
