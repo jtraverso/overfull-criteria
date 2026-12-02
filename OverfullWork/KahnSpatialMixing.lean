@@ -33,12 +33,12 @@ private theorem sdiff_incidentEdges (G : SimpleGraph V) (U : Finset G.edgeSet) (
   simp only [incidentEdges,deleteVertexEdges,mem_filter,mem_sdiff]
   tauto
 
-private theorem vacancy_pos (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
+theorem vacancy_pos (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
     (hAct : ∀ e, 0 ≤ activity e) (U : Finset G.edgeSet) (v : V) :
     0 < vacancy G activity U v :=
   div_pos (partition_pos _ _ _ hAct) (partition_pos _ _ _ hAct)
 
-private theorem vacancy_le_one (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
+theorem vacancy_le_one (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
     (hAct : ∀ e, 0 ≤ activity e) (U : Finset G.edgeSet) (v : V) :
     vacancy G activity U v ≤ 1 := by
   apply (div_le_one (partition_pos _ _ _ hAct)).mpr
@@ -65,7 +65,7 @@ private theorem residual_eq_delete_endpoints (G : SimpleGraph V) (U : Finset G.e
     · exact hvF hxf
     · exact hwF hxf
 
-private theorem marginal_eq_vacancy_product (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
+theorem marginal_eq_vacancy_product (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
     (hAct : ∀ e, 0 ≤ activity e) (U : Finset G.edgeSet)
     (e : G.edgeSet) (he : e ∈ U) (v : V) (hv : v ∈ e.val) :
     marginal (edgeConflict G) activity U e =
@@ -107,20 +107,21 @@ theorem vacancy_eq_inv_one_add (G : SimpleGraph V) (activity : G.edgeSet → ℝ
       mul_nonneg (hAct _) (vacancy_pos G activity hAct _ _).le)
   exact (eq_div_iff hDen.ne').mpr (by nlinarith only [h])
 
-private noncomputable def oppositeEndpoint (G : SimpleGraph V) (e : G.edgeSet) (v : V) : V :=
+/-- The opposite end of an incident edge, or the given vertex for a nonincident edge. -/
+noncomputable def oppositeEndpoint (G : SimpleGraph V) (e : G.edgeSet) (v : V) : V :=
   if h : v ∈ e.val then Sym2.Mem.other h else v
 
 private theorem oppositeEndpoint_eq (G : SimpleGraph V) (e : G.edgeSet) (v : V) (hv : v ∈ e.val) :
     oppositeEndpoint G e v = Sym2.Mem.other hv := by simp [oppositeEndpoint,hv]
 
-private theorem adj_oppositeEndpoint (G : SimpleGraph V) (e : G.edgeSet) (v : V)
+theorem adj_oppositeEndpoint (G : SimpleGraph V) (e : G.edgeSet) (v : V)
     (hv : v ∈ e.val) : G.Adj v (oppositeEndpoint G e v) := by
   rw [oppositeEndpoint_eq G e v hv]
   apply (SimpleGraph.mem_edgeSet (G := G)).mp
   rw [Sym2.other_spec hv]
   exact e.property
 
-private theorem vacancy_recurrence (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
+theorem vacancy_recurrence (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
     (hAct : ∀ e, 0 ≤ activity e) (U : Finset G.edgeSet) (v : V) :
     vacancy G activity U v = 1/(1+∑ e ∈ incidentEdges G U v, activity e *
       vacancy G activity (deleteVertexEdges G U v) (oppositeEndpoint G e v)) := by
@@ -135,7 +136,7 @@ def IncidentActivityBound (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
     (U : Finset G.edgeSet) (K : ℝ) : Prop :=
   ∀ v, (∑ e ∈ incidentEdges G U v, activity e) ≤ K
 
-private theorem incidentActivityBound_delete (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
+theorem incidentActivityBound_delete (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
     (hAct : ∀ e, 0 ≤ activity e) (U : Finset G.edgeSet) (K : ℝ)
     (hK : IncidentActivityBound G activity U K) (v : V) :
     IncidentActivityBound G activity (deleteVertexEdges G U v) K := by
@@ -164,7 +165,7 @@ private theorem agreeNear_delete (G : SimpleGraph V) (v w : V) (r : ℕ)
   simp only [deleteVertexEdges,mem_filter]
   exact and_congr_left' (hAgree x hDist e he)
 
-private theorem odds_contraction {K δ a b : ℝ} (hK : 0 ≤ K) (hδ : 0 ≤ δ)
+theorem odds_contraction {K δ a b : ℝ} (hK : 0 ≤ K) (hδ : 0 ≤ δ)
     (ha : 0 ≤ a) (haK : a ≤ K) (hb : 0 ≤ b) (hAB : b ≤ (1+δ)*a) :
     1/(1+a) ≤ (1+δ*(K/(1+K)))*(1/(1+b)) := by
   have hA : 0 < 1+a := by linarith
@@ -322,7 +323,7 @@ the given distance from the center. -/
 def RemoteFrom (G : SimpleGraph V) (v : V) (r : ℕ) (S : Finset G.edgeSet) : Prop :=
   ∀ e ∈ S, ∀ w ∈ e.val, (r:ℕ∞) ≤ G.edist v w
 
-private theorem endpoints_close (G : SimpleGraph V) (v w : V) (r : ℕ)
+theorem endpoints_close (G : SimpleGraph V) (v w : V) (r : ℕ)
     (e : G.edgeSet) (hw : w ∈ e.val) (h : G.edist v w < (r:ℕ∞)) :
     ∀ x ∈ e.val, G.edist v x < ((r+1:ℕ):ℕ∞) := by
   intro x hx
@@ -351,7 +352,7 @@ private theorem agreeNear_residual_of_remote (G : SimpleGraph V) (v : V) (r : �
   simp only [residual,mem_filter,mem_sdiff,hf,hb,not_false_eq_true,and_true]
   exact ⟨fun h => ⟨h,hNo F subset_union_left⟩,And.left⟩
 
-private theorem incidentActivityBound_mono (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
+theorem incidentActivityBound_mono (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
     (hAct : ∀ e, 0 ≤ activity e) (U W : Finset G.edgeSet) (K : ℝ)
     (hU : IncidentActivityBound G activity U K) (hWU : W ⊆ U) :
     IncidentActivityBound G activity W K := by
