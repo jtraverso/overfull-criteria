@@ -13,6 +13,19 @@ open scoped Classical
 variable {V P : Type*} [DecidableEq V] [LinearOrder P]
   {n : ℕ} {A : Fin n → Type*} [∀ j, Fintype (A j)]
 
+/-- A constant in the centered moment and tail estimates, independent
+of the number of priority values. -/
+noncomputable def priorityRoundMomentConstant (K L B : ℝ) (r : ℕ) : ℝ :=
+  let g := ∑ t ∈ range (r+1), K^t
+  let c := K*(1+4*(1+K*L)*g)
+  let f := 2*K*B*(1+K*L)*g
+  max c (2*c*(L*c+f))
+
+theorem priorityRoundMomentConstant_pos (K L B : ℝ) (r : ℕ)
+    (hK : 0 < K) (hL : 0 ≤ L) : 0 < priorityRoundMomentConstant K L B r := by
+  unfold priorityRoundMomentConstant
+  exact (mul_pos hK (by positivity)).trans_le (le_max_left _ _)
+
 /-- Equations (52) and (53) for the ordered priority round on a
 finite product of color states. The query belongs to the support of
 each of the first `m` colors and survives every sampled state.
@@ -36,16 +49,16 @@ theorem priority_round_edge_concentration
     let Q := univ.filter (fun j : Fin n => j.val < m)
     let X := fun (x : ∀ j, A j) =>
       roundTruncatedMarginalMass G Q univ U (fun j => sample j (x j)) a (fun j => score j (x j)) r e v
-    let g := ∑ t ∈ range (r+1), K^t
-    let c := K*(1+4*(1+K*L)*g)
-    let f := 2*K*B*(1+K*L)*g
-    let C := max c (2*c*(L*c+f))
+    let C := priorityRoundMomentConstant K L B r
     (∀ η, |η| ≤ D/C →
       productMean q (fun x => Real.exp (η*(X x-productMean q X))) ≤ Real.exp (C*η^2/D)) ∧
     ∀ β, 0 ≤ β → β ≤ 2 →
       (∑ x, if β ≤ |X x-productMean q X| then ∏ j, q j (x j) else 0) ≤
         2*Real.exp (-β^2*D/(4*C)) := by
-  intro Q X g c f C
+  intro Q X C
+  let g := ∑ t ∈ range (r+1), K^t
+  let c := K*(1+4*(1+K*L)*g)
+  let f := 2*K*B*(1+K*L)*g
   let k := K/D
   let J := univ.filter (fun j : Fin n => m ≤ j.val)
   let T (x : ∀ j, A j) := Q.biUnion
@@ -63,7 +76,7 @@ theorem priority_round_edge_concentration
   have hc : 0 < c := by
     dsimp only [c]
     exact mul_pos hK (by positivity)
-  have hC : 0 < C := hc.trans_le (le_max_left _ _)
+  have hC : 0 < C := priorityRoundMomentConstant_pos K L B r hK hL
   have hCapS : IncidentActivityBound G (fun _ => k) S K :=
     incidentActivityBound_of_round_caps G _ S K D hK.le hD (fun _ _ => le_rfl) hDegree
   have hCapV := incidentActivityBound_delete G (fun _ => k) (fun _ => hk) S K hCapS v

@@ -339,7 +339,7 @@ theorem endpoints_close (G : SimpleGraph V) (v w : V) (r : ℕ)
   rw [Nat.cast_add,Nat.cast_one]
   exact ENat.add_lt_add_of_lt_of_le (ne_of_lt (hEdge.trans_lt (by simp))) h hEdge
 
-private theorem agreeNear_residual_of_remote (G : SimpleGraph V) (v : V) (r : ℕ)
+theorem agreeNear_residual_of_remote (G : SimpleGraph V) (v : V) (r : ℕ)
     (U F B : Finset G.edgeSet) (hRemote : RemoteFrom G v (r+1) (F ∪ B)) :
     AgreeNear G v r U (residual (edgeConflict G) (U \ B) F) := by
   intro w hw e he
