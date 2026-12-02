@@ -41,7 +41,7 @@ theorem expandsInside_mono_margin (G : SimpleGraph V) [DecidableRel G.Adj]
     _ ≤ (S.card : ℝ) + ν * U.card := add_le_add_right hScale _
     _ ≤ _ := (h S hS hLo hHi).trans (by exact_mod_cast card_le_card hMono)
 
-private theorem expandsInside_induced_image
+theorem expandsInside_induced_image
     (G : SimpleGraph V) (H : SimpleGraph W) [DecidableRel G.Adj] [DecidableRel H.Adj]
     (e : V ↪ W) (he : ∀ x y, H.Adj (e x) (e y) ↔ G.Adj x y)
     {ν τ : ℝ} {U : Finset V} (h : ExpandsInside G ν τ U) :
