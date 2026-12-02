@@ -13,7 +13,7 @@ variable {E L : Type*}
 
 /-- When a shore separates the ends of a bundle, it crosses all of
 the selected copies in that bundle. Otherwise it crosses none. -/
-private theorem crossingCopies_of_subset_cycleFourBundle
+theorem crossingCopies_of_subset_cycleFourBundle
     (ends : E → Fin 4 × Fin 4) (F D : Finset E) (i : Fin 4)
     (hD : D ⊆ cycleFourBundle ends F i) (X : Finset (Fin 4)) :
     crossingCopies ends D X = if CopyCrosses X (i,i+1) then D else ∅ := by
@@ -31,7 +31,8 @@ private theorem crossingCopies_of_subset_cycleFourBundle
 def IsCycleFourLocalShore (X : Finset (Fin 4)) : Prop :=
   ∃ q : Fin 4, X = {q} ∨ X = {q,q+1}
 
-private theorem exists_partner_bundle_on_local_cut
+/-- A local shore crossing a given bundle crosses exactly one other bundle. -/
+theorem exists_partner_bundle_on_local_cut
     (ends : E → Fin 4 × Fin 4) (F : Finset E) (hSupport : IsCycleFourSupport ends F)
     (i : Fin 4) (X : Finset (Fin 4)) (hLocal : IsCycleFourLocalShore X)
     (hCross : CopyCrosses X (i,i+1)) :
@@ -109,6 +110,29 @@ theorem cycleFour_cutAdmissible_sdiff_digon_iff
         omega
     exact ⟨fun q => hLocal {q} ⟨q,Or.inl rfl⟩,fun q => hLocal {q,q+1} ⟨q,Or.inr rfl⟩⟩
 
+/-- On a cut crossing a pair of bundles, every tight class meets the
+larger of the two when their sizes differ. -/
+theorem tight_class_meets_cycleFourBundle_of_smaller_partner
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (hSupport : IsCycleFourSupport ends F) (i : Fin 4)
+    (j : Fin 4) (hij : i ≠ j)
+    (hSmaller : (cycleFourBundle ends F j).card < (cycleFourBundle ends F i).card)
+    (X : Finset (Fin 4))
+    (hCut : crossingCopies ends F X = cycleFourBundle ends F i ∪ cycleFourBundle ends F j)
+    (hTight : 2 * (classCutCopies ends label F X v l).card = (crossingCopies ends F X).card) :
+    ∃ e ∈ cycleFourBundle ends F i, Incident ends e v ∧ label v e = l := by
+  by_contra hNoCopy
+  have hSub : classCutCopies ends label F X v l ⊆ cycleFourBundle ends F j := by
+    intro e he
+    unfold classCutCopies quotientIncidences at he
+    obtain ⟨he,hl⟩ := mem_filter.mp he
+    obtain ⟨he,hv⟩ := mem_filter.mp he
+    rw [hCut,mem_union] at he
+    exact he.resolve_left (fun hi => hNoCopy ⟨e,hi,hv,hl⟩)
+  have hClass := card_le_card hSub
+  rw [hCut,card_union_of_disjoint (cycleFourBundle_disjoint ends F hSupport i j hij)] at hTight
+  omega
+
 /-- A tight class on a local cut through a strictly largest bundle
 must contain a copy in that bundle. In particular its vertex is one
 of the two endpoints. -/
@@ -121,18 +145,8 @@ theorem tight_class_meets_strictly_largest_cycleFourBundle
     (hTight : 2 * (classCutCopies ends label F X v l).card = (crossingCopies ends F X).card) :
     ∃ e ∈ cycleFourBundle ends F i, Incident ends e v ∧ label v e = l := by
   obtain ⟨j,hij,hCut⟩ := exists_partner_bundle_on_local_cut ends F hSupport i X hLocal hCross
-  by_contra hNoCopy
-  have hSub : classCutCopies ends label F X v l ⊆ cycleFourBundle ends F j := by
-    intro e he
-    unfold classCutCopies quotientIncidences at he
-    obtain ⟨he,hl⟩ := mem_filter.mp he
-    obtain ⟨he,hv⟩ := mem_filter.mp he
-    rw [hCut,mem_union] at he
-    exact he.resolve_left (fun hi => hNoCopy ⟨e,hi,hv,hl⟩)
-  have hClass := card_le_card hSub
-  have hSize := hLargest j hij.symm
-  rw [hCut,card_union_of_disjoint (cycleFourBundle_disjoint ends F hSupport i j hij)] at hTight
-  omega
+  exact tight_class_meets_cycleFourBundle_of_smaller_partner ends label F hSupport i j hij
+    (hLargest j hij.symm) X hCut hTight
 
 /-- Labels that a digon in a square bundle has to cover on local cuts. -/
 def CycleFourDigonMark
@@ -185,14 +199,14 @@ theorem classCutCopies_cycleFour_local_eq_bundle_filter
     exact ⟨⟨hCut.symm ▸ mem_union_left _ he,
       (bundle_incident ends F i (i+1) e he v).mpr (hEnd.imp Eq.symm Eq.symm)⟩,hl⟩
 
-/-- If the bundle paired with the chosen bundle at its own endpoint
-has minimum size among the other bundles, any two distinct marks at the
-endpoint exhaust the labels on the chosen bundle. -/
-theorem cycleFour_digon_marks_supported_of_minimal_neighbor
+/-- If every marked label occurs in the bundle, a smaller own neighbor
+of minimum size ensures that the marked labels can be covered in a digon. -/
+theorem cycleFour_digon_marks_supported_of_cut_hits
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
     (hSupport : IsCycleFourSupport ends F)
     (i v a : Fin 4) (hEnd : v = i ∨ v = i+1) (hia : i ≠ a)
-    (hLargest : ∀ j ≠ i, (cycleFourBundle ends F j).card < (cycleFourBundle ends F i).card)
+    (hLarge : (cycleFourBundle ends F a).card < (cycleFourBundle ends F i).card)
+    (hHits : ∀ l, CycleFourDigonMark ends label F i v l → ∃ e ∈ cycleFourBundle ends F i, label v e = l)
     (hMin : ∀ j ≠ i, (cycleFourBundle ends F a).card ≤ (cycleFourBundle ends F j).card)
     (hOwnCut : crossingCopies ends F {v} = cycleFourBundle ends F i ∪ cycleFourBundle ends F a) :
     SupportedBundleMarks (cycleFourBundle ends F i) (label v) (CycleFourDigonMark ends label F i v) := by
@@ -228,14 +242,8 @@ theorem cycleFour_digon_marks_supported_of_minimal_neighbor
     rw [hSize] at hT
     change (classCutCopies ends label F {v} v l).card ≤ fiber l + A.card at hLe
     omega
-  have hMem (l : L) (hMark : CycleFourDigonMark ends label F i v l) :
-      ∃ e ∈ B, label v e = l := by
-    obtain ⟨X,hLocal,hCross,hTight⟩ := hMark
-    obtain ⟨e,he,_,hl⟩ := tight_class_meets_strictly_largest_cycleFourBundle ends label F
-      hSupport i hLargest X hLocal hCross v l hTight
-    exact ⟨e,he,hl⟩
-  have hPos : B.Nonempty := card_pos.mp (by have : A.card < B.card := hLargest a hia.symm; omega)
-  refine supportedBundleMarks_of_exhaustion B (label v) _ hPos hMem ?_
+  have hPos : B.Nonempty := card_pos.mp (by change A.card < B.card at hLarge; omega)
+  refine supportedBundleMarks_of_exhaustion B (label v) _ hPos hHits ?_
   intro l m hl hm hNe e he
   by_contra! hOutside
   have hPart := card_label_pair_partition B (label v) l m hNe
@@ -284,13 +292,33 @@ theorem cycleFour_digon_marks_supported_of_minimal_neighbor
     · have h2 := hOtherBound m hM hm
       omega
 
-/-- Coverage of supported marks at the two endpoints gives a
-removable compatible digon in a strictly largest bundle. -/
-theorem exists_removable_cycleFour_digon_of_supported_marks
+/-- If the bundle paired with the chosen bundle at its own endpoint
+has minimum size among the other bundles, any two distinct marks at the
+endpoint exhaust the labels on the chosen bundle. -/
+theorem cycleFour_digon_marks_supported_of_minimal_neighbor
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (hSupport : IsCycleFourSupport ends F)
+    (i v a : Fin 4) (hEnd : v = i ∨ v = i+1) (hia : i ≠ a)
+    (hLargest : ∀ j ≠ i, (cycleFourBundle ends F j).card < (cycleFourBundle ends F i).card)
+    (hMin : ∀ j ≠ i, (cycleFourBundle ends F a).card ≤ (cycleFourBundle ends F j).card)
+    (hOwnCut : crossingCopies ends F {v} = cycleFourBundle ends F i ∪ cycleFourBundle ends F a) :
+    SupportedBundleMarks (cycleFourBundle ends F i) (label v) (CycleFourDigonMark ends label F i v) := by
+  apply cycleFour_digon_marks_supported_of_cut_hits ends label F hSupport i v a hEnd hia
+    (hLargest a hia.symm) ?_ hMin hOwnCut
+  rintro l ⟨X,hLocal,hCross,hTight⟩
+  obtain ⟨e,he,_,hl⟩ := tight_class_meets_strictly_largest_cycleFourBundle ends label F
+    hSupport i hLargest X hLocal hCross v l hTight
+  exact ⟨e,he,hl⟩
+
+/-- Supported marks at both ends give a removable compatible digon
+whenever each tight class on a crossed local cut meets the bundle. -/
+theorem exists_removable_cycleFour_digon_of_supported_marks_of_cut_hits
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
     (hSupport : IsCycleFourSupport ends F) (hAdm : CutAdmissible ends label F)
     (hEven : ∀ q, Even (quotientIncidences ends F q).card) (i : Fin 4)
-    (hLargest : ∀ j ≠ i, (cycleFourBundle ends F j).card < (cycleFourBundle ends F i).card)
+    (hHits : ∀ X : Finset (Fin 4), IsCycleFourLocalShore X → CopyCrosses X (i,i+1) → ∀ v l,
+      2 * (classCutCopies ends label F X v l).card = (crossingCopies ends F X).card →
+      ∃ e ∈ cycleFourBundle ends F i, Incident ends e v ∧ label v e = l)
     (hVarL : ∃ e ∈ cycleFourBundle ends F i, ∃ f ∈ cycleFourBundle ends F i, label i e ≠ label i f)
     (hVarR : ∃ e ∈ cycleFourBundle ends F i, ∃ f ∈ cycleFourBundle ends F i, label (i+1) e ≠ label (i+1) f)
     (hMarksL : SupportedBundleMarks (cycleFourBundle ends F i) (label i) (CycleFourDigonMark ends label F i i))
@@ -314,8 +342,7 @@ theorem exists_removable_cycleFour_digon_of_supported_marks
   refine ⟨D,hD,hTwo,hCircuit.1,hCircuit.2,?_⟩
   apply (cycleFour_cutAdmissible_sdiff_digon_iff ends label F D hSupport hAdm hEven i hD hTwo).mpr
   intro X hLocal hCross v l hTight
-  obtain ⟨x,hx,hInc,_⟩ := tight_class_meets_strictly_largest_cycleFourBundle ends label F
-    hSupport i hLargest X hLocal hCross v l hTight
+  obtain ⟨x,hx,hInc,_⟩ := hHits X hLocal hCross v l hTight
   have hEndpoint := (bundle_incident ends F i (i+1) x hx v).mp hInc
   have hMark : CycleFourDigonMark ends label F i v l := ⟨X,hLocal,hCross,hTight⟩
   have hCover : label v e = l ∨ label v f = l := by
@@ -330,6 +357,44 @@ theorem exists_removable_cycleFour_digon_of_supported_marks
     · exact (bundle_incident ends F i (i+1) d (hD hd) v).mpr hEndpoint
   exact hCover.elim (fun h => ⟨e,hMember e (mem_insert_self _ _) h⟩)
     (fun h => ⟨f,hMember f (mem_insert_of_mem (mem_singleton_self _)) h⟩)
+
+/-- Coverage of supported marks at the two endpoints gives a
+removable compatible digon in a strictly largest bundle. -/
+theorem exists_removable_cycleFour_digon_of_supported_marks
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (hSupport : IsCycleFourSupport ends F) (hAdm : CutAdmissible ends label F)
+    (hEven : ∀ q, Even (quotientIncidences ends F q).card) (i : Fin 4)
+    (hLargest : ∀ j ≠ i, (cycleFourBundle ends F j).card < (cycleFourBundle ends F i).card)
+    (hVarL : ∃ e ∈ cycleFourBundle ends F i, ∃ f ∈ cycleFourBundle ends F i, label i e ≠ label i f)
+    (hVarR : ∃ e ∈ cycleFourBundle ends F i, ∃ f ∈ cycleFourBundle ends F i, label (i+1) e ≠ label (i+1) f)
+    (hMarksL : SupportedBundleMarks (cycleFourBundle ends F i) (label i) (CycleFourDigonMark ends label F i i))
+    (hMarksR : SupportedBundleMarks (cycleFourBundle ends F i) (label (i+1))
+      (CycleFourDigonMark ends label F i (i+1))) :
+    ∃ D ⊆ cycleFourBundle ends F i, D.card = 2 ∧ IsQuotientCircuit ends D ∧
+      RespectsIncidenceClasses ends label D ∧ CutAdmissible ends label (F \ D) :=
+  exists_removable_cycleFour_digon_of_supported_marks_of_cut_hits ends label F hSupport hAdm hEven i
+    (fun X hLocal hCross v l hTight => tight_class_meets_strictly_largest_cycleFourBundle
+      ends label F hSupport i hLargest X hLocal hCross v l hTight) hVarL hVarR hMarksL hMarksR
+
+/-- A bundle larger than the other bundle at a vertex cannot carry
+a constant label at that vertex in a cut-admissible square. -/
+theorem cycleFourBundle_labels_vary_of_larger_neighbor
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (hSupport : IsCycleFourSupport ends F) (hAdm : CutAdmissible ends label F)
+    (i v a : Fin 4) (hv : v = i ∨ v = i+1) (ha : i ≠ a)
+    (hSize : (cycleFourBundle ends F a).card < (cycleFourBundle ends F i).card)
+    (hCut : crossingCopies ends F {v} = cycleFourBundle ends F i ∪ cycleFourBundle ends F a) :
+    ∃ e ∈ cycleFourBundle ends F i, ∃ f ∈ cycleFourBundle ends F i, label v e ≠ label v f := by
+  obtain ⟨e,he⟩ := card_pos.mp (by omega : 0 < (cycleFourBundle ends F i).card)
+  by_contra! hAll
+  have hSub : cycleFourBundle ends F i ⊆ classCutCopies ends label F {v} v (label v e) := by
+    intro f hf
+    refine mem_filter.mpr ⟨mem_filter.mpr ⟨hCut.symm ▸ mem_union_left _ hf,?_⟩,hAll f hf e he⟩
+    exact (bundle_incident ends F i (i+1) f hf v).mpr (hv.imp Eq.symm Eq.symm)
+  have hLe := card_le_card hSub
+  have hT := hAdm {v} v (label v e)
+  rw [hCut,card_union_of_disjoint (cycleFourBundle_disjoint ends F hSupport i a ha)] at hT
+  omega
 
 /-- If a square has a strictly largest bundle and its two neighboring
 bundles both have minimum size, the largest bundle contains a removable
@@ -352,27 +417,82 @@ theorem exists_removable_cycleFour_digon_of_largest_and_minimal_neighbors
   have hCutR : crossingCopies ends F {i+1} =
       cycleFourBundle ends F i ∪ cycleFourBundle ends F (i+1) := by
     rw [crossingCopies_cycleFour_singleton ends F hSupport,hCancel]
-  have hVar (v a : Fin 4) (hv : v = i ∨ v = i+1) (ha : i ≠ a)
-      (hCut : crossingCopies ends F {v} = cycleFourBundle ends F i ∪ cycleFourBundle ends F a) :
-      ∃ e ∈ cycleFourBundle ends F i, ∃ f ∈ cycleFourBundle ends F i, label v e ≠ label v f := by
-    have hSize := hLargest a ha.symm
-    obtain ⟨e,he⟩ := card_pos.mp (by omega : 0 < (cycleFourBundle ends F i).card)
-    by_contra! hAll
-    have hSub : cycleFourBundle ends F i ⊆ classCutCopies ends label F {v} v (label v e) := by
-      intro f hf
-      refine mem_filter.mpr ⟨mem_filter.mpr ⟨hCut.symm ▸ mem_union_left _ hf,?_⟩,hAll f hf e he⟩
-      exact (bundle_incident ends F i (i+1) f hf v).mpr (hv.imp Eq.symm Eq.symm)
-    have hLe := card_le_card hSub
-    have hT := hAdm {v} v (label v e)
-    rw [hCut,card_union_of_disjoint (cycleFourBundle_disjoint ends F hSupport i a ha)] at hT
-    omega
   exact exists_removable_cycleFour_digon_of_supported_marks ends label F hSupport hAdm hEven i hLargest
-    (hVar i (i-1) (Or.inl rfl) (hPrev i) hCutL)
-    (hVar (i+1) (i+1) (Or.inr rfl) (hNext i) hCutR)
+    (cycleFourBundle_labels_vary_of_larger_neighbor ends label F hSupport hAdm i i (i-1)
+      (Or.inl rfl) (hPrev i) (hLargest _ (hPrev i).symm) hCutL)
+    (cycleFourBundle_labels_vary_of_larger_neighbor ends label F hSupport hAdm i (i+1) (i+1)
+      (Or.inr rfl) (hNext i) (hLargest _ (hNext i).symm) hCutR)
     (cycleFour_digon_marks_supported_of_minimal_neighbor ends label F hSupport i i (i-1)
       (Or.inl rfl) (hPrev i) hLargest hMinLeft hCutL)
     (cycleFour_digon_marks_supported_of_minimal_neighbor ends label F hSupport i (i+1) (i+1)
       (Or.inr rfl) (hNext i) hLargest hMinRight hCutR)
+
+/-- Repeatedly peel the unique largest bundle while its neighbors are
+of minimum size. The other bundle sizes stay fixed. -/
+theorem exists_compatible_decomposition_of_cycleFour_peel_largest
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (hSupport : IsCycleFourSupport ends F) (hAdm : CutAdmissible ends label F)
+    (hEven : ∀ q, Even (quotientIncidences ends F q).card)
+    (i : Fin 4) (m t : ℕ)
+    (hLarge : (cycleFourBundle ends F i).card = m + 2*t)
+    (size : Fin 4 → ℕ) (hEqual : ∀ j ≠ i, (cycleFourBundle ends F j).card = size j)
+    (hBound : ∀ j ≠ i, size j ≤ m)
+    (hMinL : ∀ j ≠ i, size (i-1) ≤ size j)
+    (hMinR : ∀ j ≠ i, size (i+1) ≤ size j)
+    (hBase : ∀ A ⊆ F, CutAdmissible ends label A →
+      (∀ q, Even (quotientIncidences ends A q).card) →
+      (cycleFourBundle ends A i).card = m →
+      (∀ j ≠ i, (cycleFourBundle ends A j).card = size j) →
+      ∃ (k : ℕ) (C : Fin k → Finset E),
+        (∀ j, C j ⊆ A ∧ IsQuotientCircuit ends (C j) ∧ RespectsIncidenceClasses ends label (C j)) ∧
+        (∀ e ∈ A, ∃! j, e ∈ C j)) :
+    ∃ (k : ℕ) (C : Fin k → Finset E),
+      (∀ j, C j ⊆ F ∧ IsQuotientCircuit ends (C j) ∧ RespectsIncidenceClasses ends label (C j)) ∧
+      (∀ e ∈ F, ∃! j, e ∈ C j) := by
+  induction t generalizing F with
+  | zero =>
+    exact hBase F Subset.rfl hAdm hEven (by simpa using hLarge) hEqual
+  | succ t ih =>
+    have hPrev : ∀ j : Fin 4, j-1 ≠ j := by decide
+    have hNext : ∀ j : Fin 4, j+1 ≠ j := by decide
+    have hLargest (j : Fin 4) (hj : j ≠ i) :
+        (cycleFourBundle ends F j).card < (cycleFourBundle ends F i).card := by
+      rw [hEqual j hj,hLarge]
+      have := hBound j hj
+      omega
+    obtain ⟨D,hD,hTwo,hCirc,hCompat,hRest⟩ :=
+      exists_removable_cycleFour_digon_of_largest_and_minimal_neighbors
+        ends label F hSupport hAdm hEven i hLargest
+        (fun j hj => by rw [hEqual _ (hPrev i),hEqual j hj]; exact hMinL j hj)
+        (fun j hj => by rw [hEqual _ (hNext i),hEqual j hj]; exact hMinR j hj)
+    let A := F \ D
+    have hSub : D ⊆ F := fun e he => ((mem_parallelBundle ends F i (i+1) e).mp (hD he)).1
+    have hBundle (j : Fin 4) : cycleFourBundle ends A j = cycleFourBundle ends F j \ D := by
+      ext e
+      change e ∈ parallelBundle ends A j (j+1) ↔ e ∈ parallelBundle ends F j (j+1) \ D
+      simp only [A,mem_parallelBundle,mem_sdiff]
+      tauto
+    have hLarge' : (cycleFourBundle ends A i).card = m + 2*t := by
+      rw [hBundle,card_sdiff_of_subset hD,hTwo,hLarge]
+      omega
+    have hEqual' (j : Fin 4) (hj : j ≠ i) : (cycleFourBundle ends A j).card = size j := by
+      rw [hBundle,sdiff_eq_self_of_disjoint
+        ((cycleFourBundle_disjoint ends F hSupport j i hj).mono_right hD),hEqual j hj]
+    obtain ⟨k,C,hC,hCover⟩ := ih A (fun e he => hSupport e (mem_sdiff.mp he).1) hRest
+      (even_sdiff_compatible_circuit ends F D hSub hEven hCirc) hLarge' hEqual'
+      (fun B hBA => hBase B (hBA.trans sdiff_subset))
+    let G : Fin (k+1) → Finset E := Fin.cases D C
+    refine ⟨k+1,G,?_,?_⟩
+    · intro j
+      refine Fin.cases ⟨hSub,hCirc,hCompat⟩ (fun r => ?_) j
+      exact ⟨(hC r).1.trans sdiff_subset,(hC r).2⟩
+    · intro e he
+      by_cases h : e ∈ D
+      · refine ⟨0,h,fun j => Fin.cases (fun _ => rfl) (fun r hr => ?_) j⟩
+        exact ((mem_sdiff.mp ((hC r).1 hr)).2 h).elim
+      · obtain ⟨j,hj,hUniq⟩ := hCover e (mem_sdiff.mpr ⟨he,h⟩)
+        refine ⟨j.succ,hj,fun r => Fin.cases (fun hr => (h hr).elim) (fun s hs => ?_) r⟩
+        exact congrArg Fin.succ (hUniq s hs)
 
 /-- When three bundle sizes equal (m), a surplus of (2t) in the
 fourth can be removed by compatible digons. A decomposition for the
@@ -392,53 +512,14 @@ theorem exists_compatible_decomposition_of_cycleFour_one_larger
     ∃ (k : ℕ) (C : Fin k → Finset E),
       (∀ j, C j ⊆ F ∧ IsQuotientCircuit ends (C j) ∧ RespectsIncidenceClasses ends label (C j)) ∧
       (∀ e ∈ F, ∃! j, e ∈ C j) := by
-  induction t generalizing F with
-  | zero =>
-    apply hBase F Subset.rfl hAdm
-    intro j
-    by_cases hj : j = i
-    · simpa [hj] using hLarge
-    · exact hEqual j hj
-  | succ t ih =>
-    have hPrev : ∀ j : Fin 4, j-1 ≠ j := by decide
-    have hNext : ∀ j : Fin 4, j+1 ≠ j := by decide
-    have hLargest (j : Fin 4) (hj : j ≠ i) :
-        (cycleFourBundle ends F j).card < (cycleFourBundle ends F i).card := by
-      rw [hEqual j hj,hLarge]
-      omega
-    obtain ⟨D,hD,hTwo,hCirc,hCompat,hRest⟩ :=
-      exists_removable_cycleFour_digon_of_largest_and_minimal_neighbors
-        ends label F hSupport hAdm hEven i hLargest
-        (fun j hj => by rw [hEqual _ (hPrev i),hEqual j hj])
-        (fun j hj => by rw [hEqual _ (hNext i),hEqual j hj])
-    let A := F \ D
-    have hSub : D ⊆ F := fun e he => ((mem_parallelBundle ends F i (i+1) e).mp (hD he)).1
-    have hBundle (j : Fin 4) : cycleFourBundle ends A j = cycleFourBundle ends F j \ D := by
-      ext e
-      change e ∈ parallelBundle ends A j (j+1) ↔ e ∈ parallelBundle ends F j (j+1) \ D
-      simp only [A,mem_parallelBundle,mem_sdiff]
-      tauto
-    have hLarge' : (cycleFourBundle ends A i).card = m + 2*t := by
-      rw [hBundle,card_sdiff_of_subset hD,hTwo,hLarge]
-      omega
-    have hEqual' (j : Fin 4) (hj : j ≠ i) : (cycleFourBundle ends A j).card = m := by
-      rw [hBundle,sdiff_eq_self_of_disjoint
-        ((cycleFourBundle_disjoint ends F hSupport j i hj).mono_right hD),hEqual j hj]
-    obtain ⟨k,C,hC,hCover⟩ := ih A (fun e he => hSupport e (mem_sdiff.mp he).1) hRest
-      (even_sdiff_compatible_circuit ends F D hSub hEven hCirc) hLarge' hEqual'
-      (fun B hBA => hBase B (hBA.trans sdiff_subset))
-    let G : Fin (k+1) → Finset E := Fin.cases D C
-    refine ⟨k+1,G,?_,?_⟩
-    · intro j
-      refine Fin.cases ⟨hSub,hCirc,hCompat⟩ (fun r => ?_) j
-      exact ⟨(hC r).1.trans sdiff_subset,(hC r).2⟩
-    · intro e he
-      by_cases h : e ∈ D
-      · refine ⟨0,h,fun j => Fin.cases (fun _ => rfl) (fun r hr => ?_) j⟩
-        exact ((mem_sdiff.mp ((hC r).1 hr)).2 h).elim
-      · obtain ⟨j,hj,hUniq⟩ := hCover e (mem_sdiff.mpr ⟨he,h⟩)
-        refine ⟨j.succ,hj,fun r => Fin.cases (fun hr => (h hr).elim) (fun s hs => ?_) r⟩
-        exact congrArg Fin.succ (hUniq s hs)
+  apply exists_compatible_decomposition_of_cycleFour_peel_largest ends label F hSupport hAdm hEven
+    i m t hLarge (fun _ => m) hEqual (fun _ _ => le_rfl) (fun _ _ => le_rfl) (fun _ _ => le_rfl)
+  intro A hA hAdmA _ hi hOther
+  apply hBase A hA hAdmA
+  intro j
+  by_cases hj : j = i
+  · simpa only [hj] using hi
+  · exact hOther j hj
 
 /-- A constant incidence label in one bundle supplies the uniform
 base case for a square with one larger bundle. -/
