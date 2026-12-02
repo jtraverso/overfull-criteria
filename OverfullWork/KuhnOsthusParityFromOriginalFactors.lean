@@ -92,7 +92,7 @@ theorem kuhn_osthus_parity_reserve_from_original_factors (q : ℕ) (hq : 15 ≤ 
   let G' := pullDirectedPair e e G
   let C' := pullDirectedPair e e C
   have : Nonempty ↥Zᶜ := ⟨(card_pos.mp (by rw [hSize (⟨0,hk⟩ : Fin (14*q))]; omega)).choose⟩
-  obtain ⟨E,hE,hDisE,hDegreeE⟩ := parity_packets_of_original_winding_factors Z X
+  obtain ⟨E,hE,hDisE,hDegreeE,_⟩ := parity_packets_of_original_winding_factors Z X
     (by omega : 0 < q) hCover hDis hSize F hF
   change (Fin n → ParityExceptionalPacket (G' \ C') A q) at E
   change (⨆ i, (E i).original) = pullDirectedPair e e (⨆ i, ⨆ j, (F i j).digraph) at hE

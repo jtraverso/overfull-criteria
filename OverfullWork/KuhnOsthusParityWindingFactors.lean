@@ -53,8 +53,10 @@ theorem parity_packets_of_original_winding_factors {V : Type*} [Fintype V]
       ∃ P : Fin r → ParityExceptionalPacket (pullDirectedPair e e G) A q,
         (⨆ i, (P i).original) = pullDirectedPair e e (⨆ i, E i) ∧
         Pairwise (fun i j => Disjoint (P i).original (P j).original) ∧
-        ∀ x : ↥Zᶜ ⊕ ↥Z, let d := match x with | .inl _ => r | .inr _ => 7*r
-          inDegree (⨆ i, (P i).original) x = d ∧ outDegree (⨆ i, (P i).original) x = d := by
+        (∀ x : ↥Zᶜ ⊕ ↥Z, let d := match x with | .inl _ => r | .inr _ => 7*r
+          inDegree (⨆ i, (P i).original) x = d ∧ outDegree (⨆ i, (P i).original) x = d) ∧
+        ∀ t i, (P t).absorptionOrder i =
+          pullDirectedPair e e (F t (0,parityIntervalOrder i)).digraph := by
   intro hk A emb idx C U S next e F E hF
   have hCSize (j : Fin 1 × Fin (7*(2*q))) : (C j).card = m := by simp only [C,card_map,hSize]
   have hDis (i j : Fin 1 × Fin (7*(2*q))) (hij : i ≠ j) : Disjoint (C i) (C j) := by
@@ -72,8 +74,8 @@ theorem parity_packets_of_original_winding_factors {V : Type*} [Fintype V]
   have hDegree' (v : V) : let d := if v ∈ Z then 7*r else r
       inDegree (⨆ i, E i) v = d ∧ outDegree (⨆ i, E i) v = d := by
     simpa only [Fintype.card_fin,one_mul] using hDegree v
-  obtain ⟨P,hP,hDisjoint,hCount⟩ := project_wound_interval_family_to_parity_packets Z X hq F hF hDegree'
-  refine ⟨P,?_,hDisjoint,hCount⟩
+  obtain ⟨P,hP,hDisjoint,hCount,hMark⟩ := project_wound_interval_family_to_parity_packets Z X hq F hF hDegree'
+  refine ⟨P,?_,hDisjoint,hCount,hMark⟩
   ext x y
   change (⨆ i, (P i).original).Adj x y ↔ (⨆ i, E i).Adj (e x) (e y)
   rw [Digraph.iSup_adj,Digraph.iSup_adj]

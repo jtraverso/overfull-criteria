@@ -33,9 +33,11 @@ theorem PaletteSpecialFactorReplacement.exists_coarse_parity_packets
           (pullDirectedPair e e (induced H core)) (cyclicCluster X hk) q,
         (⨆ i, (packets i).original) = pullDirectedPair e e (induced P.arcUnion core) ∧
         Pairwise (fun i j => Disjoint (packets i).original (packets j).original) ∧
-        ∀ x : ↥Zᶜ ⊕ ↥Z, let d := match x with | .inl _ => r | .inr _ => 7*r
+        (∀ x : ↥Zᶜ ⊕ ↥Z, let d := match x with | .inl _ => r | .inr _ => 7*r
           inDegree (⨆ i, (packets i).original) x = d ∧
-          outDegree (⨆ i, (packets i).original) x = d := by
+          outDegree (⨆ i, (packets i).original) x = d) ∧
+        ∀ t i, (packets t).absorptionOrder i =
+          pullDirectedPair e e (induced (P.paths (0,parityIntervalOrder i) t).unionPaths core) := by
   classical
   intro Z e emb idx C hk
   letI : DecidableEq ↥core := Classical.decEq _
@@ -74,7 +76,7 @@ theorem PaletteSpecialFactorReplacement.exists_coarse_parity_packets
     exact disjoint_left.mp (I.cluster_disjoint (show (0,idx.symm i) ≠ (0,idx.symm j) from
       fun h => hij (idx.symm.injective (congrArg Prod.snd h))))
       (mem_subtype.mp (mem_subtype.mp hx)) (mem_subtype.mp (mem_subtype.mp hy))
-  obtain ⟨F,_,_,hFDis,hFUnion⟩ := P.exists_ordinary_intervals
+  obtain ⟨F,hF,_,hFDis,hFUnion⟩ := P.exists_ordinary_intervals
   have hNE : Nonempty ↥Zᶜ := ⟨(card_pos.mp ((hSize ⟨0,hk⟩).symm ▸ I.hn)).choose⟩
   have hProjection := @parity_packets_of_original_winding_factors ↥core _
     (induced H core) q r m Z hNE X (by have := I.hℓ; omega)
@@ -99,12 +101,14 @@ theorem PaletteSpecialFactorReplacement.exists_coarse_parity_packets
       (congrArg (fun C₀ => start C₀ j) hCells) (congrArg (fun C₀ => start C₀ (next j)) hCells)
   have hArcs (i : Fin r) (j : Fin 1 × Fin 7) : (F' i j).digraph = (F i j).digraph :=
     OriginalInterval.castSets_digraph _ _ _ _
-  obtain ⟨packets,hE,hDis,hReg⟩ := hProjection F' (by simpa only [hArcs] using hFDis)
+  obtain ⟨packets,hE,hDis,hReg,hMark⟩ := hProjection F' (by simpa only [hArcs] using hFDis)
   simp only [hArcs] at hE
-  refine ⟨X,he,hSize,hCover,hApart,packets,hE.trans (congrArg (pullDirectedPair e e) hFUnion),hDis,?_⟩
-  intro x
-  cases x with
-  | inl x => exact hReg (.inl x)
-  | inr x => exact hReg (.inr x)
+  refine ⟨X,he,hSize,hCover,hApart,packets,hE.trans (congrArg (pullDirectedPair e e) hFUnion),hDis,?_,?_⟩
+  · intro x
+    cases x with
+    | inl x => exact hReg (.inl x)
+    | inr x => exact hReg (.inr x)
+  · intro t i
+    rw [hMark,hArcs,hF]
 
 end OverfullWork.ChenShan

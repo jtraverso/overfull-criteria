@@ -54,6 +54,13 @@ theorem winding_closed_interval_cells {V : Type*} [DecidableEq V] {l q : ℕ}
       have ht : q*i.val+t.val = j := by dsimp [t]; omega
       exact .inl ⟨t,(hPos t).symm ▸ (ht.symm ▸ hv)⟩
 
+/-- Interval numbers in the order of the seven parity cycles. -/
+def parityIntervalOrder : Equiv.Perm (Fin 7) where
+  toFun := ![2,4,3,1,5,6,0]
+  invFun := ![6,3,0,2,1,4,5]
+  left_inv := by intro i; fin_cases i <;> decide
+  right_inv := by intro i; fin_cases i <;> decide
+
 /-- The seven complete original intervals give the actual parity
 packet. Its original arc union is the pullback of the supplied factor. -/
 theorem exists_parity_packet_of_original_intervals {W : Type*} [Fintype W]
@@ -66,7 +73,8 @@ theorem exists_parity_packet_of_original_intervals {W : Type*} [Fintype W]
       ((clusterIntervalVertices A (2*q*i.val) (2*q*(i.val+1))).map a)
       ((A (2*q*i.val)).map a) ((A (2*q*(i.val+1))).map a)),
     ∃ E : ParityExceptionalPacket (pullDirectedPair e e G) A q,
-      E.original = pullDirectedPair e e (⨆ i, (F i).digraph) := by
+      E.original = pullDirectedPair e e (⨆ i, (F i).digraph) ∧
+      ∀ j, E.absorptionOrder j = pullDirectedPair e e (F (parityIntervalOrder j)).digraph := by
   intro A a e F
   have get (i : Fin 7) (b c : ℕ) (hb : 2*q*i.val = b) (hc : 2*q*(i.val+1) = c) :
       ∃ (P : IntervalPathCover ⊤ (clusterIntervalVertices A b c) (A b) (A c))
@@ -90,7 +98,17 @@ theorem exists_parity_packet_of_original_intervals {W : Type*} [Fintype W]
     (by change 2*q*7 = 14*q; omega)
   let E : ParityExceptionalPacket (pullDirectedPair e e G) A q :=
     ⟨⊤,⟨P₂,P₃,P₄,P₅⟩,P₁,P₆,P₇,K₁,K₂,K₃,K₄,K₅,K₆,K₇⟩
-  refine ⟨E,?_⟩
+  refine ⟨E,?_,?_⟩
+  swap
+  · intro i
+    fin_cases i
+    · exact h₃
+    · exact h₅
+    · exact h₄
+    · exact h₂
+    · exact h₆
+    · exact h₇
+    · exact h₁
   have hE : E.original = (((K₃.original ⊔ K₅.original) ⊔ K₄.original) ⊔ K₂.original) ⊔
       (K₆.original ⊔ K₇.original ⊔ K₁.original) := rfl
   rw [hE,h₁,h₂,h₃,h₄,h₅,h₆,h₇]
@@ -138,7 +156,8 @@ theorem project_wound_intervals_to_parity_packet {W : Type*} [Fintype W]
     let D := pullDirectedPair coord coord G
     ∀ F : ∀ j, OriginalInterval G Z (U j ∪ S (next j)) (S j) (S (next j)),
       ∃ E : ParityExceptionalPacket D A q,
-        E.original = pullDirectedPair coord coord (⨆ j, (F j).digraph) := by
+        E.original = pullDirectedPair coord coord (⨆ j, (F j).digraph) ∧
+        ∀ i, E.absorptionOrder i = pullDirectedPair coord coord (F (0,parityIntervalOrder i)).digraph := by
   intro hk A emb q' hq' idx P U' S' next coord D F
   let Y (i : Fin (7*q')) := X (idx i)
   have hk' : 0 < 7*q' := Nat.mul_pos (by decide) hq'
@@ -174,8 +193,8 @@ theorem project_wound_intervals_to_parity_packet {W : Type*} [Fintype W]
       (congrArg (Finset.map emb) (hCells i).2.2)
   have hI (i : Fin 7) : (I i).digraph = (F (0,i)).digraph :=
     OriginalInterval.castSets_digraph _ _ _ _
-  obtain ⟨E,hE⟩ := exists_parity_packet_of_original_intervals Z X hq I
-  refine ⟨E,hE.trans ?_⟩
+  obtain ⟨E,hE,hMark⟩ := exists_parity_packet_of_original_intervals Z X hq I
+  refine ⟨E,hE.trans ?_,fun i => (hMark i).trans (congrArg (pullDirectedPair coord coord) (hI _))⟩
   ext x y
   change (⨆ i, (I i).digraph).Adj (coord x) (coord y) ↔ (⨆ j, (F j).digraph).Adj (coord x) (coord y)
   simp only [Digraph.iSup_adj,hI]
@@ -213,15 +232,19 @@ theorem project_wound_interval_family_to_parity_packets {W : Type*} [Fintype W]
       ∃ E : Fin r → ParityExceptionalPacket D A q,
         (∀ i, (E i).original = pullDirectedPair coord coord (C i)) ∧
         Pairwise (fun i j => Disjoint (E i).original (E j).original) ∧
-        ∀ v : ↥Zᶜ ⊕ ↥Z, let k := match v with | .inl _ => r | .inr _ => 7*r
-          inDegree (⨆ i, (E i).original) v = k ∧ outDegree (⨆ i, (E i).original) v = k := by
+        (∀ v : ↥Zᶜ ⊕ ↥Z, let k := match v with | .inl _ => r | .inr _ => 7*r
+          inDegree (⨆ i, (E i).original) v = k ∧ outDegree (⨆ i, (E i).original) v = k) ∧
+        ∀ t i, (E t).absorptionOrder i =
+          pullDirectedPair coord coord (F t (0,parityIntervalOrder i)).digraph := by
   intro hk A emb q' hq' idx P U' S' next coord D F C hApart hDegree
   have hGet (t : Fin r) :
       ∃ E : ParityExceptionalPacket D A q,
-        E.original = pullDirectedPair coord coord (⨆ j, (F t j).digraph) :=
+        E.original = pullDirectedPair coord coord (⨆ j, (F t j).digraph) ∧
+        ∀ i, E.absorptionOrder i =
+          pullDirectedPair coord coord (F t (0,parityIntervalOrder i)).digraph :=
     project_wound_intervals_to_parity_packet Z X hq (F t)
-  choose E hE using hGet
-  refine ⟨E,hE,?_,?_⟩
+  choose E hE hMark using hGet
+  refine ⟨E,hE,?_,?_,hMark⟩
   · intro i j hij
     rw [hE i,hE j,disjoint_iff_inf_le]
     rintro x y ⟨hx,hy⟩
@@ -352,7 +375,7 @@ theorem pack_parity_packets_with_exact_semidegrees
       inDegree (⨆ i, ⨆ j, (F i j).digraph) v = d ∧
         outDegree (⨆ i, ⨆ j, (F i j).digraph) v = d := by
     simpa only [Fintype.card_fin,one_mul] using hDegree v
-  obtain ⟨E,_,hApartE,hExact⟩ := project_wound_interval_family_to_parity_packets Z X hq F hApart hDExact
+  obtain ⟨E,_,hApartE,hExact,_⟩ := project_wound_interval_family_to_parity_packets Z X hq F hApart hDExact
   exact ⟨E,hApartE,hExact⟩
 
 /-- The unrefined seven-interval case of Lemma 7.6 supplies a packet
