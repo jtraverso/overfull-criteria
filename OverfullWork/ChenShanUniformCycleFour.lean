@@ -72,6 +72,74 @@ private theorem square_chosen_circuit
     · exact (hDistinct q hEq.symm).elim
     · rfl
 
+/-- Deleting one copy from each bundle preserves cut admissibility
+exactly when the chosen copies meet every tight class in the singleton
+and consecutive-pair cuts. -/
+theorem cycleFour_cutAdmissible_sdiff_choice_iff
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (hSupport : IsCycleFourSupport ends F) (hAdm : CutAdmissible ends label F)
+    (hEven : ∀ q, Even (quotientIncidences ends F q).card)
+    (pick : Fin 4 → E) (hPick : ∀ j, pick j ∈ cycleFourBundle ends F j) :
+    let D := univ.image pick
+    CutAdmissible ends label (F \ D) ↔
+      (∀ q v l, 2 * (classCutCopies ends label F {q} v l).card =
+        (crossingCopies ends F {q}).card →
+        (classCutCopies ends label D {q} v l).Nonempty) ∧
+      (∀ q v l, 2 * (classCutCopies ends label F {q,q+1} v l).card =
+        (crossingCopies ends F {q,q+1}).card →
+        (classCutCopies ends label D {q,q+1} v l).Nonempty) := by
+  intro D
+  have hSub : D ⊆ F := by
+    intro e he
+    obtain ⟨j,_,rfl⟩ := mem_image.mp he
+    exact ((mem_parallelBundle ends F j (j+1) _).mp (hPick j)).1
+  have hSupportD : IsCycleFourSupport ends D := fun e he => hSupport e (hSub he)
+  have hSupportRest : IsCycleFourSupport ends (F \ D) := fun e he => hSupport e (mem_sdiff.mp he).1
+  have hBundle (j : Fin 4) : cycleFourBundle ends D j = {pick j} := by
+    ext e
+    rw [mem_singleton]
+    constructor
+    · intro he
+      obtain ⟨heD,hEnds⟩ := (mem_parallelBundle ends D j (j+1) e).mp he
+      obtain ⟨k,_,hk⟩ := mem_image.mp heD
+      obtain ⟨i,_,hIndex⟩ := cycleFourBundle_index ends F hSupport e (hSub heD)
+      have hj := hIndex j ((mem_parallelBundle ends F j (j+1) e).mpr ⟨hSub heD,hEnds⟩)
+      have hk' := hIndex k (hk ▸ hPick k)
+      exact hk.symm.trans (congrArg pick (hk'.trans hj.symm))
+    · rintro rfl
+      exact (mem_parallelBundle ends D j (j+1) (pick j)).mpr
+        ⟨mem_image.mpr ⟨j,mem_univ _,rfl⟩,((mem_parallelBundle ends F j (j+1) _).mp (hPick j)).2⟩
+  have hPair (i j : Fin 4) (hij : i ≠ j) :
+      (cycleFourBundle ends D i ∪ cycleFourBundle ends D j).card = 2 := by
+    rw [card_union_of_disjoint (cycleFourBundle_disjoint ends D hSupportD i j hij), hBundle, hBundle]
+    simp
+  have hPrev : ∀ q : Fin 4, q-1 ≠ q := by decide
+  have hOpp : ∀ q : Fin 4, q-1 ≠ q+1 := by decide
+  have hNext : ∀ q : Fin 4, q ≠ q+1 := by decide
+  have hLoop (e : E) (he : e ∈ F) : (ends e).1 ≠ (ends e).2 := by
+    obtain ⟨j,h | h⟩ := hSupport e he
+    · simpa only [h] using hNext j
+    · simpa only [h] using (hNext j).symm
+  have hCheck (X : Finset (Fin 4)) (hLoss : (crossingCopies ends D X).card = 2)
+      (v : Fin 4) (l : L) :
+      2 * (classCutCopies ends label (F \ D) X v l).card ≤ (crossingCopies ends (F \ D) X).card ↔
+        (2 * (classCutCopies ends label F X v l).card = (crossingCopies ends F X).card →
+          (classCutCopies ends label D X v l).Nonempty) := by
+    obtain ⟨hCut,hClass⟩ := cut_copy_counts_sdiff ends label F D hSub X v l
+    have hOld := hAdm X v l
+    have hParity := Nat.even_iff.mp (even_crossingCopies ends F X hLoop hEven)
+    rw [← card_pos]
+    omega
+  rw [cycleFour_cutAdmissible_iff_local ends label (F \ D) hSupportRest]
+  refine and_congr (forall_congr' fun q => forall_congr' fun v => forall_congr' fun l => ?_)
+    (forall_congr' fun q => forall_congr' fun v => forall_congr' fun l => ?_)
+  · apply hCheck
+    rw [crossingCopies_cycleFour_singleton ends D hSupportD]
+    exact hPair _ _ (hPrev q)
+  · apply hCheck
+    rw [crossingCopies_cycleFour_adjacent_pair ends D hSupportD]
+    exact hPair _ _ (hOpp q)
+
 private theorem admissible_sdiff_of_uniform_square_choice
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
     (hSupport : IsCycleFourSupport ends F) (hAdm : CutAdmissible ends label F)

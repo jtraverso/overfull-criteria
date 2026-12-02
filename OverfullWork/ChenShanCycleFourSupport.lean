@@ -171,6 +171,22 @@ theorem classCutCopies_cycleFour_card (ends : E → Fin 4 × Fin 4) (label : Fin
   intro i _ j _ hij
   exact (cycleFourBundle_disjoint ends F hSupport i j hij).mono (filter_subset _ _) (filter_subset _ _)
 
+/-- A singleton shore counts a label in each of its two crossing bundles
+that is incident with the vertex of the class. -/
+theorem classCutCopies_cycleFour_singleton_card
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (hSupport : IsCycleFourSupport ends F) (q v : Fin 4) (l : L) :
+    (classCutCopies ends label F {q} v l).card =
+      (if v = q-1 ∨ v = q then
+        ((cycleFourBundle ends F (q-1)).filter (fun e => label v e = l)).card else 0) +
+      (if v = q ∨ v = q+1 then
+        ((cycleFourBundle ends F q).filter (fun e => label v e = l)).card else 0) := by
+  have hPrev : ∀ q : Fin 4, q-1 ≠ q := by decide
+  have hMinus : ∀ q : Fin 4, q-1+1 = q := by decide
+  rw [classCutCopies_cycleFour_card ends label F hSupport, ← filter_filter,
+    cycleFour_indices_singleton, sum_filter, sum_pair (hPrev q), hMinus]
+  simp only [eq_comm]
+
 /-- At its own singleton cut a vertex sees both of its incident bundles. -/
 theorem classCutCopies_cycleFour_own_singleton_card
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
@@ -271,6 +287,55 @@ theorem classCutCopies_cycleFour_adjacent_pair
       · exact ⟨he,hl⟩
     · exact fun ⟨he,hl⟩ => ⟨⟨Or.inr he,(hF e he).mpr hv⟩,hl⟩
 
+/-- Opposite shores count the full incidence class at every vertex,
+just as the singleton shore at that vertex does. -/
+theorem classCutCopies_cycleFour_opposite_pair_eq_own
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (hSupport : IsCycleFourSupport ends F) (i v : Fin 4) (l : L) :
+    classCutCopies ends label F {i,i+2} v l = classCutCopies ends label F {v} v l := by
+  have hNext : ∀ v : Fin 4, v ≠ v+1 := by decide
+  have hLoop (e : E) (he : e ∈ F) : (ends e).1 ≠ (ends e).2 := by
+    obtain ⟨j,h | h⟩ := hSupport e he
+    · simpa only [h] using hNext j
+    · simpa only [h] using (hNext j).symm
+  unfold classCutCopies
+  rw [crossingCopies_cycleFour_opposite_pair ends F hSupport,
+    crossingCopies_singleton_eq_incident ends F v hLoop]
+  have hi : quotientIncidences ends (quotientIncidences ends F v) v = quotientIncidences ends F v :=
+    filter_eq_self.mpr (fun _ he => (mem_filter.mp he).2)
+  rw [hi]
+
+/-- The singleton shores and the shores of two consecutive vertices
+suffice for cut admissibility on a square of any bundle sizes. -/
+theorem cycleFour_cutAdmissible_iff_local
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (hSupport : IsCycleFourSupport ends F) :
+    CutAdmissible ends label F ↔
+      (∀ q v l, 2 * (classCutCopies ends label F {q} v l).card ≤
+        (crossingCopies ends F {q}).card) ∧
+      (∀ q v l, 2 * (classCutCopies ends label F {q,q+1} v l).card ≤
+        (crossingCopies ends F {q,q+1}).card) := by
+  refine ⟨fun h => ⟨fun q => h {q}, fun q => h {q,q+1}⟩, ?_⟩
+  rintro ⟨hSingle,hPair⟩
+  apply (cutAdmissible_iff_small_shores ends label F (by simp)).mpr
+  intro X hX v l
+  rcases X.eq_empty_or_nonempty with rfl | hN
+  · simp [classCutCopies,quotientIncidences,crossingCopies,CopyCrosses]
+  by_cases hOne : X.card = 1
+  · obtain ⟨q,rfl⟩ := card_eq_one.mp hOne
+    exact hSingle q v l
+  have hTwo : X.card = 2 := by have := card_pos.mpr hN; omega
+  obtain ⟨q,r,hqr,rfl⟩ := card_eq_two.mp hTwo
+  have hPairs : ∀ i j : Fin 4, i ≠ j → j = i+1 ∨ i = j+1 ∨ j = i+2 := by decide
+  rcases hPairs q r hqr with h | h | h
+  · rw [h]
+    exact hPair q v l
+  · rw [pair_comm,h]
+    exact hPair r v l
+  · rw [h,classCutCopies_cycleFour_opposite_pair_eq_own ends label F hSupport,
+      crossingCopies_cycleFour_opposite_pair ends F hSupport]
+    exact (hSingle v v l).trans (card_le_card (filter_subset _ _))
+
 /-- In a cut at opposite vertices, admissibility on each singleton
 bounds its classes by half the degree at that vertex. -/
 theorem classCutCopies_cycleFour_opposite_pair_bound
@@ -280,21 +345,33 @@ theorem classCutCopies_cycleFour_opposite_pair_bound
     2 * (classCutCopies ends label F {i,i+2} v l).card ≤
       (cycleFourBundle ends F (v-1)).card + (cycleFourBundle ends F v).card := by
   have hNe : ∀ v : Fin 4, v - 1 ≠ v := by decide
-  have hNext : ∀ v : Fin 4, v ≠ v+1 := by decide
-  have hLoop (e : E) (he : e ∈ F) : (ends e).1 ≠ (ends e).2 := by
-    obtain ⟨j,h | h⟩ := hSupport e he
-    · simpa only [h] using hNext j
-    · simpa only [h] using (hNext j).symm
-  have hSame : classCutCopies ends label F {i,i+2} v l = classCutCopies ends label F {v} v l := by
-    unfold classCutCopies
-    rw [crossingCopies_cycleFour_opposite_pair ends F hSupport,
-      crossingCopies_singleton_eq_incident ends F v hLoop]
-    have hi : quotientIncidences ends (quotientIncidences ends F v) v = quotientIncidences ends F v :=
-      filter_eq_self.mpr (fun _ he => (mem_filter.mp he).2)
-    rw [hi]
-  rw [hSame,← card_union_of_disjoint (cycleFourBundle_disjoint ends F hSupport _ _ (hNe v)),
+  rw [classCutCopies_cycleFour_opposite_pair_eq_own ends label F hSupport,
+    ← card_union_of_disjoint (cycleFourBundle_disjoint ends F hSupport _ _ (hNe v)),
     ← crossingCopies_cycleFour_singleton ends F hSupport]
   exact hAdm {v} v l
+
+/-- If two single-bundle class constraints are tight against positive
+partners, their fibers in that bundle intersect. In particular, one
+copy can meet both of those constraints. -/
+theorem exists_copy_in_two_tight_cycleFour_fibers
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (i v w : Fin 4) (l m : L) (a b : ℕ) (ha : 0 < a) (hb : 0 < b)
+    (hTightV : 2 * ((cycleFourBundle ends F i).filter (fun e => label v e = l)).card =
+      (cycleFourBundle ends F i).card + a)
+    (hTightW : 2 * ((cycleFourBundle ends F i).filter (fun e => label w e = m)).card =
+      (cycleFourBundle ends F i).card + b) :
+    ∃ e ∈ cycleFourBundle ends F i, label v e = l ∧ label w e = m := by
+  let B := cycleFourBundle ends F i
+  let A := B.filter (fun e => label v e = l)
+  let C := B.filter (fun e => label w e = m)
+  have hBound : (A ∪ C).card ≤ B.card :=
+    card_le_card (union_subset (filter_subset _ _) (filter_subset _ _))
+  have hSum := card_union_add_card_inter A C
+  change 2 * A.card = B.card + a at hTightV
+  change 2 * C.card = B.card + b at hTightW
+  obtain ⟨e,he⟩ := card_pos.mp (show 0 < (A ∩ C).card by omega)
+  obtain ⟨hev,hew⟩ := mem_inter.mp he
+  exact ⟨e,(mem_filter.mp hev).1,(mem_filter.mp hev).2,(mem_filter.mp hew).2⟩
 
 /-- When the four bundles have the same positive size and each
 endpoint sees more than one label in its bundle, all cuts with
