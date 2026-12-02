@@ -1,11 +1,187 @@
 module
 
 public import OverfullWork.ChenShanPaletteSpecialFactors
+public import OverfullWork.ChenShanFixedDensityLabelledRecut
 import Mathlib.Tactic
 
 @[expose] public section
 
 namespace OverfullWork.ChenShan
+
+/-- The integer parameters of (5.10), together with the slack in (5.11).
+The fine and coarse palettes use twice the corresponding round counts. -/
+structure SpecialFactorRounds (t f q visits g mcl : ℕ) (ρ ξ : ℝ) where
+  r₁ : ℕ
+  r : ℕ
+  r₂ : ℕ
+  r₃ : ℕ
+  rDiamond : ℕ
+  r_pos : 0 < r
+  r₁_pos : 0 < r₁
+  fine_pos : 0 < r₃
+  coarse_pos : 0 < rDiamond
+  r₁_lower : ρ*mcl ≤ (r₁:ℝ)
+  r₁_upper : (r₁:ℝ) ≤ ρ*mcl+1
+  r_lower : ξ*mcl ≤ (r:ℝ)
+  r_upper : (r:ℝ) ≤ 2*ξ*mcl
+  rounding : q / q.gcd (f*t) ∣ r
+  second_eq : r₂ = 96*visits*g^2*t*r
+  fine_eq : q*r₃ = r*f*t
+  coarse_eq : rDiamond+(q-1)*r₃ = r₁+r₂+r
+  square_budget : r*t^2 ≤ mcl
+  slack : 100*(r₂+r+q*r₃) ≤ r₁
+
+/-- Round the small residual degree to the multiple in §5.1.5.
+The lower bound on the cluster size absorbs this rounding, so the fine
+round count is integral and the coarse subtraction is positive. -/
+theorem exists_special_factor_rounds
+    (T f q visits g : ℕ) (hT : 0 < T) (hf : 0 < f) (hq : 0 < q) (ρ ξMax : ℝ)
+    (hρ : 0 < ρ) (hξMax : 0 < ξMax) :
+    ∃ ξ : ℝ, 0 < ξ ∧ ξ ≤ ξMax ∧ ∃ N : ℕ, ∀ t, 0 < t → t ≤ T → ∀ mcl ≥ N,
+      Nonempty (SpecialFactorRounds t f q visits g mcl ρ ξ) := by
+  let scale := 96*visits*g^2*T+1+f*T
+  let ξ := min ξMax (min (1/(2*(T:ℝ)^2)) (ρ/(200*(scale:ℝ))))
+  have hScale : 0 < (scale:ℝ) := by dsimp [scale]; positivity
+  have hξ : 0 < ξ := lt_min hξMax (lt_min (by positivity) (by positivity))
+  refine ⟨ξ,hξ,min_le_left _ _,max 1 ⌈(q:ℝ)/ξ⌉₊,?_⟩
+  intro t ht htT mcl hmcl
+  let c := 96*visits*g^2*t
+  let step := q / q.gcd (f*t)
+  have hStep : 0 < step := Nat.div_pos (Nat.gcd_le_left _ hq) (Nat.gcd_pos_of_pos_left _ hq)
+  have hm : 0 < mcl := lt_of_lt_of_le Nat.zero_lt_one ((le_max_left _ _).trans hmcl)
+  have hStepFit : (step:ℝ) ≤ ξ*mcl := by
+    have h := (Nat.le_ceil ((q:ℝ)/ξ)).trans
+      (show (⌈(q:ℝ)/ξ⌉₊:ℝ) ≤ mcl by exact_mod_cast (le_max_right _ _).trans hmcl)
+    rw [div_le_iff₀ hξ] at h
+    exact (show (step:ℝ) ≤ q by exact_mod_cast Nat.div_le_self q _).trans
+      (by simpa only [mul_comm] using h)
+  let r₁ := ⌈ρ*mcl⌉₊
+  let r := step*⌈ξ*mcl/step⌉₊
+  have hRealStep : 0 < (step:ℝ) := by exact_mod_cast hStep
+  have hRlow : ξ*mcl ≤ (r:ℝ) := by
+    have h := (div_le_iff₀ hRealStep).mp (Nat.le_ceil (ξ*mcl/step))
+    simpa only [r,Nat.cast_mul,mul_comm] using h
+  have hRup : (r:ℝ) ≤ 2*ξ*mcl := by
+    have h := mul_lt_mul_of_pos_left
+      (Nat.ceil_lt_add_one (show 0 ≤ ξ*mcl/step by positivity)) hRealStep
+    have hCancel : (step:ℝ)*(ξ*mcl/step) = ξ*mcl := by field_simp
+    rw [mul_add,mul_one,hCancel] at h
+    simp only [r,Nat.cast_mul]
+    linarith only [h,hStepFit]
+  have hr : 0 < r := by
+    exact_mod_cast (mul_pos hξ (show 0 < (mcl:ℝ) by exact_mod_cast hm)).trans_le hRlow
+  have hr₁ : 0 < r₁ := Nat.ceil_pos.mpr (by positivity)
+  have hDiv : q ∣ r*f*t := by
+    obtain ⟨j,hj⟩ := Nat.gcd_dvd_right q (f*t)
+    refine ⟨⌈ξ*mcl/step⌉₊*j,?_⟩
+    calc
+      r*f*t = r*(q.gcd (f*t)*j) := (mul_assoc r f t).trans (congrArg (r*·) hj)
+      _ = (step*(q.gcd (f*t)))*(⌈ξ*mcl/step⌉₊*j) := by
+        dsimp only [r]
+        ac_rfl
+      _ = _ := by rw [Nat.div_mul_cancel (Nat.gcd_dvd_left q (f*t))]
+  let r₂ := c*r
+  let r₃ := (r*f*t)/q
+  have hFine : q*r₃ = r*f*t := Nat.mul_div_cancel' hDiv
+  have hFinePos : 0 < r₃ := by
+    by_contra! hn
+    have hh := mul_pos (mul_pos hr hf) ht
+    rw [← hFine, Nat.eq_zero_of_le_zero hn, mul_zero] at hh
+    exact (Nat.lt_irrefl _) hh
+  have hSquare : r*t^2 ≤ mcl := by
+    have h := (le_div_iff₀ (show 0 < 2*(T:ℝ)^2 by positivity)).mp
+      (show ξ ≤ 1/(2*(T:ℝ)^2) from (min_le_right _ _).trans (min_le_left _ _))
+    have h' := mul_le_mul_of_nonneg_right h (Nat.cast_nonneg (α := ℝ) mcl)
+    have h'' := mul_le_mul_of_nonneg_right hRup (sq_nonneg (T:ℝ))
+    have hTbudget : r*T^2 ≤ mcl := by
+      exact_mod_cast (show (r:ℝ)*(T:ℝ)^2 ≤ mcl by nlinarith only [h',h''])
+    exact (Nat.mul_le_mul_left r (Nat.pow_le_pow_left htT 2)).trans hTbudget
+  have hCount : r₂+r+q*r₃ ≤ scale*r := by
+    rw [hFine]
+    calc
+      _ = (c+1+f*t)*r := by dsimp only [r₂]; ring
+      _ ≤ scale*r := by
+        dsimp only [c,scale]
+        exact Nat.mul_le_mul_right r (Nat.add_le_add
+          (Nat.add_le_add_right (Nat.mul_le_mul_left _ htT) 1) (Nat.mul_le_mul_left _ htT))
+  have hR₁low : ρ*mcl ≤ (r₁:ℝ) := Nat.le_ceil _
+  have hSlack : 100*(r₂+r+q*r₃) ≤ r₁ := by
+    have h := (le_div_iff₀ (show 0 < 200*(scale:ℝ) by positivity)).mp
+      (show ξ ≤ ρ/(200*(scale:ℝ)) from (min_le_right _ _).trans (min_le_right _ _))
+    have h' := mul_le_mul_of_nonneg_right h (Nat.cast_nonneg (α := ℝ) mcl)
+    have h'' := mul_le_mul_of_nonneg_right hRup hScale.le
+    have hCountR : ((r₂+r+q*r₃:ℕ):ℝ) ≤ (scale:ℝ)*r := by exact_mod_cast hCount
+    exact_mod_cast (show 100*((r₂+r+q*r₃:ℕ):ℝ) ≤ r₁ by
+      nlinarith only [h',h'',hCountR,hR₁low])
+  let rDiamond := r₁+r₂+r-(q-1)*r₃
+  have hSub := Nat.mul_le_mul_right r₃ (Nat.sub_le q 1)
+  have hCoarse : 0 < rDiamond := by dsimp only [rDiamond]; omega
+  exact ⟨⟨r₁,r,r₂,r₃,rDiamond,hr,hr₁,hFinePos,hCoarse,hR₁low,
+    (Nat.ceil_lt_add_one (show 0 ≤ ρ*mcl by positivity)).le,hRlow,hRup,
+    dvd_mul_right _ _,rfl,hFine,by dsimp only [rDiamond]; omega,hSquare,hSlack⟩⟩
+
+namespace ExpandedCycleVisit
+
+open DirectedRobustExpansion BiUniversalWalkPadding
+
+/-- Special-factor rounds for the actual retained recut. The threshold
+uses only the upper bound on the number of base clusters. -/
+theorem exists_recut_special_factor_rounds
+    (K f q L g : ℕ) (hK : 0 < K) (hf : 0 < f) (hq : 0 < q) (hDiv : f ∣ q)
+    (ρ ξMax : ℝ) (hρ : 0 < ρ) (hξMax : 0 < ξMax) :
+    ∃ ξ : ℝ, 0 < ξ ∧ ξ ≤ ξMax ∧ ∃ N : ℕ,
+    ∀ {V I : Type*} [Fintype V] [Fintype I] {D : Digraph V}
+      {a : V → Bool} {ν τ α d ε θMax : ℝ} {kMin cellMin bOther m₀ : ℕ}
+      (R : FixedDensityRecut (I := I) D a ν τ α d ε θMax kMin K f q L cellMin bOther m₀),
+      N ≤ cellMin →
+      let t := Fintype.card (Copy (Fin f) I)
+      let mcl := R.m/(3*R.h*f)
+      2*R.m = t*mcl ∧
+      Nonempty (SpecialFactorRounds t f q (2*(L+1)) g mcl ρ ξ) := by
+  obtain ⟨ξ,hξ,hξUpper,N,hRound⟩ := exists_special_factor_rounds
+    (3*f*K) f q (2*(L+1)) g (by positivity) hf hq ρ ξMax hρ hξMax
+  refine ⟨ξ,hξ,hξUpper,N,?_⟩
+  intro V I _ _ D a ν τ α d ε θMax kMin cellMin bOther m₀ R hN t mcl
+  have hCard : Fintype.card I = 2*R.h := by
+    have h := side_card_add R.side
+    rw [R.side_card false,R.side_card true] at h
+    omega
+  have ht : t = 6*f*R.h := by
+    simp only [t,Fintype.card_prod,Fintype.card_fin,hCard,
+      show Fintype.card ExpandedCycleVisit = 3 by decide]
+    ring
+  have hPos : 0 < t := by rw [ht]; exact Nat.mul_pos (by omega) R.h_pos
+  have htBound : t ≤ 3*f*K := by
+    simp only [t,Fintype.card_prod,Fintype.card_fin,
+      show Fintype.card ExpandedCycleVisit = 3 by decide]
+    calc
+      _ ≤ f*(K*3) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ R.cluster_upper)
+      _ = _ := by ring
+  have hDivM : 3*R.h*f ∣ R.m := by
+    obtain ⟨j,hj⟩ := hDiv
+    refine ⟨j*(R.m/(3*R.h*q)),?_⟩
+    calc
+      R.m = 3*R.h*q*(R.m/(3*R.h*q)) := R.target_mass
+      _ = 3*R.h*(f*j)*(R.m/(3*R.h*q)) := by rw [← hj]
+      _ = _ := by ring
+  have hSize : 3*R.h*f*mcl = R.m := Nat.mul_div_cancel' hDivM
+  have hLower : R.cell ≤ mcl := by
+    apply (Nat.le_div_iff_mul_le (by exact Nat.mul_pos (Nat.mul_pos (by decide) R.h_pos) hf)).mpr
+    have hqf : f ≤ q := Nat.le_of_dvd hq hDiv
+    have hqVisits : f ≤ q*(2*(L+1)) :=
+      hqf.trans (Nat.le_mul_of_pos_right _ (by omega))
+    have hmul := Nat.mul_le_mul_right R.cell (Nat.mul_le_mul_left (3*R.h) hqVisits)
+    calc
+      R.cell*(3*R.h*f) = (3*R.h*f)*R.cell := by ring
+      _ ≤ (3*R.h*(q*(2*(L+1))))*R.cell := hmul
+      _ = R.h*(q*(3*(2*(L+1)))*R.cell) := by ring
+      _ ≤ R.m := by rw [R.recut_mass]; exact Nat.le_add_right _ _
+  refine ⟨?_,hRound t hPos htBound mcl (hN.trans (R.cell_lower.trans hLower))⟩
+  calc
+    2*R.m = 2*(3*R.h*f*mcl) := by rw [hSize]
+    _ = t*mcl := by rw [ht]; ring
+
+end ExpandedCycleVisit
 
 /-- The fine round bound follows from r*t² ≤ mcl and the two
 divisibility identities relating the fine rounds and subclusters. -/
