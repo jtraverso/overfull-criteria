@@ -185,6 +185,55 @@ theorem exists_uniform_recut_special_factor_targets
       Nat.mul_right_cancel (by decide : 0 < 7) ((hBlockC j).trans (hBlockC 0).symm)
     simpa only [hCLength,he] using hC
 
+/-- State the uniform targets with the exact block masses consumed
+by the path construction. The recut divisibility supplies both
+canonical block sizes. -/
+theorem exists_uniform_recut_special_path_targets
+    (K f refinement L g : ℕ) (d₀ ρ ξ : ℝ)
+    (hK : 0 < K) (hf : 0 < f) (hRef : 0 < refinement) (hSeven : 7 ∣ f)
+    (hd₀ : 0 < d₀) (hρ : 0 < ρ) (hξ : 0 < ξ) (hρSmall : ρ ≤ d₀^2/2048) :
+    ∃ δ N : ℝ, 0 < δ ∧ 0 < N ∧
+      ∀ {V I : Type*} [Fintype V] [Fintype I] {D : Digraph V} {a : V → Bool}
+        {ν τ α d ε θMax : ℝ} {kMin cellMin bOther m₀ q : ℕ}
+        (R : FixedDensityRecut (I := I) D a ν τ α d ε θMax kMin K f q L cellMin bOther m₀),
+        q = f*refinement →
+        512 ≤ d₀^2*((f*(kMin*3):ℕ):ℝ) →
+        2048 ≤ d₀^2*(cellMin:ℝ) → N ≤ (cellMin:ℝ) →
+        let t := Fintype.card (Copy (Fin f) I)
+        let mcl := R.m/(3*R.h*f)
+        let n := R.m/(3*R.h*q)
+        ∀ rounds : SpecialFactorRounds t f q (2*(L+1)) g mcl ρ ξ,
+        ∀ cap : ℕ, (cap:ℝ) ≤ δ*R.m →
+          ∃ bFine bCoarse : ℕ,
+            SpecialFactorTargetBounds (t/(2*f)) rounds.r₃ n (R.m/q*cap) bFine d₀ ∧
+            SpecialFactorTargetBounds (t/14) rounds.rDiamond mcl (R.m/7*cap) bCoarse d₀ := by
+  obtain ⟨δ,N,hδ,hN,hTargets⟩ := exists_uniform_recut_special_factor_targets
+    K f refinement L g d₀ ρ ξ hK hf hRef hSeven hd₀ hρ hξ hρSmall
+  refine ⟨δ,N,hδ,hN,?_⟩
+  intro V I _ _ D a ν τ α d ε θMax kMin cellMin bOther m₀ q R hq hFD hLarge hNCell
+  subst q
+  intro t mcl n rounds cap hCap
+  have hqPos := Nat.mul_pos hf hRef
+  have hDiv : f*refinement ∣ R.m := by
+    refine ⟨(3*R.h)*(R.m/(3*R.h*(f*refinement))),?_⟩
+    calc
+      R.m = 3*R.h*(f*refinement)*(R.m/(3*R.h*(f*refinement))) := R.target_mass
+      _ = _ := by ring
+  have hDiv7 : 7 ∣ R.m := hSeven.trans ((dvd_mul_right f refinement).trans hDiv)
+  let block : Fin (f*refinement) ⊕ Fin 7 → ℕ :=
+    Sum.elim (fun _ => R.m/(f*refinement)) (fun _ => R.m/7)
+  have hBlock (z : Fin (f*refinement) ⊕ Fin 7) :
+      block z * Sum.elim (fun _ => f*refinement) (fun _ => 7) z = R.m := by
+    cases z
+    · exact Nat.div_mul_cancel hDiv
+    · exact Nat.div_mul_cancel hDiv7
+  obtain ⟨bF,bC,hF,hC⟩ := hTargets R rfl hFD hLarge hNCell rounds cap block hCap hBlock
+  obtain ⟨_,hFine,hCoarse,_,_,_,_⟩ := R.special_factor_partition_scales hf hRef hSeven
+  have hFLength : t/(2*f) = 3*R.h := hFine
+  have hCLength : t/14 = (f/7)*(3*R.h) := hCoarse
+  rw [hFLength,hCLength]
+  exact ⟨bF,bC,hF ⟨0,hqPos⟩,hC 0⟩
+
 /-- The actual exterior cap on the retained core is bounded by the
 original cap plus the number of vertices removed by the recut. -/
 theorem FixedDensityRecut.exterior_cap_le_original_add_deletions
@@ -213,6 +262,34 @@ theorem FixedDensityRecut.exterior_cap_le_original_add_deletions
   apply Finset.sup_le
   intro v hv
   exact (hRetained v (hCore.symm ▸ hv)).trans (Nat.add_le_add_left hBound a)
+
+/-- Allocate half the retained exterior budget to the original cap
+and half to the bounded deletion loss. -/
+theorem FixedDensityRecut.exterior_cap_fits_target_budget
+    {W V I : Type*} [Fintype W] [Fintype V] [Fintype I]
+    (emb : W ↪ V) (H : SimpleGraph V) [DecidableRel H.Adj] (M : MultiGraph V)
+    {side : W → Bool} {ν τ α d ε θMax : ℝ} {kMin K f q L cellMin bOther m₀ : ℕ}
+    (R : FixedDensityRecut (I := I) (retainedDigraph (H.comap emb)) side
+      ν τ α d ε θMax kMin K f q L cellMin bOther m₀)
+    (k a : ℕ) (δ : ℝ) (hδ : 0 < δ) :
+    let A (b : Bool) := ((univ : Finset W).filter (fun x => side x = b)).map emb
+    let Y := (R.del false ∪ R.del true).map emb
+    let N := M.addCopies (MultiGraph.ofSimpleGraph (restoredCoreEdges H Y))
+    (∀ v, (M.addCopies (MultiGraph.ofSimpleGraph H)).degree v = k) →
+    (∀ x y, H.Adj x y → x ∈ A false ∪ A true ∧ y ∈ A false ∪ A true) →
+    (∀ v ∈ A false ∪ A true, M.degree v ≤ a) →
+    Nonempty (M.EdgeColoring k) → 3*(a+Y.card) < k →
+    (k:ℝ) ≤ 2*R.m → (a:ℝ) ≤ (δ/4)*k →
+    ((2*(bOther*(12*K*q*(2*(L+1)))):ℕ):ℝ) ≤ δ*R.m/2 →
+    ↑(((R.shore false).map emb ∪ (R.shore true).map emb).sup N.degree : ℕ) ≤ δ*R.m := by
+  intro A Y N hRegular hSupport hCap hColour hSlack hk ha hLoss
+  have hExterior := R.exterior_cap_le_original_add_deletions emb H M k a
+    hRegular hSupport hCap hColour hSlack
+  have hReal : ↑(((R.shore false).map emb ∪ (R.shore true).map emb).sup N.degree : ℕ) ≤
+      (a:ℝ)+((2*(bOther*(12*K*q*(2*(L+1)))):ℕ):ℝ) := by
+    exact_mod_cast hExterior
+  have hBudget := mul_le_mul_of_nonneg_left hk (show 0 ≤ δ/4 by positivity)
+  linarith only [hReal,ha,hLoss,hBudget]
 
 /-- With a singleton auxiliary label, each fine palette is indexed
 by exactly a physical column and one expanded base traversal. -/
