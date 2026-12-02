@@ -1,6 +1,7 @@
 module
 
 public import OverfullWork.KahnIteration
+public import OverfullWork.KahnProductConditioning
 
 @[expose] public section
 
@@ -21,16 +22,12 @@ private theorem product_mass_of_avoiding
     intro m _
     by_cases h : A c m <;> simp [h]
   simp_rw [← hFactor]
-  rw [Fintype.prod_sum]
+  rw [product_restriction_mass p (fun c m => ¬ A c m)]
+  apply prod_congr rfl
+  intro c _
   apply sum_congr rfl
-  intro x _
-  by_cases hx : ∀ c, ¬ A c (x c)
-  · simp [hx]
-  · push Not at hx
-    obtain ⟨c,hc⟩ := hx
-    rw [ite_eq_right (fun h => h c hc)]
-    symm
-    exact prod_eq_zero (mem_univ c) (by simp [hc])
+  intro m _
+  by_cases h : A c m <;> simp [h]
 
 private theorem product_survival_le_exp {C : Type*} [Fintype C] (p : C → ℝ)
     (hLe : ∀ c, p c ≤ 1) : (∏ c, (1-p c)) ≤ Real.exp (-∑ c, p c) := by
@@ -223,5 +220,177 @@ theorem residual_degree_bounded_difference
     linarith only [h]
   · have h := residual_degree_le_add_one G U L x y j hSame v
     linarith only [h]
+
+
+private theorem incident_hit_indicator (G : SimpleGraph V)
+    (U M : Finset G.edgeSet) (hM : M ∈ matchings (edgeConflict G) U) (v : V) :
+    (if ∃ e ∈ M, v ∈ e.val then (1:ℝ) else 0) =
+      ∑ e ∈ U.filter (fun e => v ∈ e.val), if e ∈ M then 1 else 0 := by
+  have hIn := (mem_matchings.mp hM).1
+  by_cases hHit : ∃ e ∈ M, v ∈ e.val
+  · obtain ⟨e,he,hv⟩ := hHit
+    have hE : e ∈ U.filter (fun e => v ∈ e.val) := mem_filter.mpr ⟨hIn he,hv⟩
+    rw [ite_eq_left ⟨e,he,hv⟩,sum_eq_single_of_mem e hE]
+    · simp [he]
+    · intro f hf hne
+      apply ite_eq_right
+      intro hfM
+      exact (mem_matchings.mp hM).2 hfM he hne ⟨v,(mem_filter.mp hf).2,hv⟩
+  · rw [ite_eq_right hHit]
+    symm
+    apply sum_eq_zero
+    intro e he
+    exact ite_eq_right (fun hm => hHit ⟨e,hm,(mem_filter.mp he).2⟩)
+
+/-- The total probability mass of colors hitting a vertex, in (48).
+Each color contributes the sum of its marginals on the incident
+edges, because it can use at most one such edge. -/
+theorem round_hit_mass_eq (G : SimpleGraph V)
+    (U : Finset G.edgeSet) (L : G.edgeSet → Finset C)
+    (activity : C → G.edgeSet → ℝ) (v : V) :
+    (∑ c, ∑ M : ↥(matchings (edgeConflict G) (U.filter fun e => c ∈ L e)),
+      colorMatchingMass G U L activity c M * (if ∃ e ∈ M.val, v ∈ e.val then 1 else 0)) =
+      ∑ e ∈ U.filter (fun e => v ∈ e.val), marginalMass G U L activity e := by
+  have hColor (c : C) :
+      (∑ M : ↥(matchings (edgeConflict G) (U.filter fun e => c ∈ L e)),
+        colorMatchingMass G U L activity c M * (if ∃ e ∈ M.val, v ∈ e.val then 1 else 0)) =
+      ∑ e ∈ (U.filter fun e => c ∈ L e).filter (fun e => v ∈ e.val),
+        marginal (edgeConflict G) (activity c) (U.filter fun e => c ∈ L e) e := by
+    simp_rw [fun (M : ↥(matchings (edgeConflict G) (U.filter fun e => c ∈ L e))) =>
+      incident_hit_indicator G _ M.val M.property v, mul_sum]
+    rw [sum_comm]
+    apply sum_congr rfl
+    intro e _
+    rw [← sum_colorMatchingMass_of_mem G U L activity c e]
+    apply sum_congr rfl
+    intro M _
+    by_cases h : e ∈ M.val <;> simp [h]
+  simp_rw [hColor]
+  have hFilter (c : C) : (U.filter fun e => c ∈ L e).filter (fun e => v ∈ e.val) =
+      (U.filter fun e => v ∈ e.val).filter (fun e => c ∈ L e) := by
+    ext e
+    simp only [mem_filter]
+    tauto
+  simp_rw [hFilter,sum_filter]
+  rw [sum_comm]
+  apply sum_congr rfl
+  intro e _
+  unfold marginalMass
+  by_cases hv : v ∈ e.val
+  · simp only [hv,ite_true]
+    rw [← sum_filter,filter_mem_eq_inter,univ_inter]
+  · simp [hv]
+
+private theorem residual_degree_eq_of_no_incident_change
+    (G : SimpleGraph V) (U : Finset G.edgeSet) (L : G.edgeSet → Finset C)
+    (x y : RoundOutcome G U L) (j : C) (v : V)
+    (hSame : ∀ c, c ≠ j → x c = y c)
+    (hx : ¬ ∃ e ∈ (x j).val, v ∈ e.val) (hy : ¬ ∃ e ∈ (y j).val, v ∈ e.val) :
+    residualDegree G (edgesAfterRound U (fun c => (x c).val)) v =
+      residualDegree G (edgesAfterRound U (fun c => (y c).val)) v := by
+  unfold residualDegree
+  apply congrArg (fun S : Finset G.edgeSet => (S.card:ℝ))
+  ext e
+  simp only [mem_filter,edgesAfterRound,mem_sdiff,mem_biUnion,mem_univ,true_and]
+  by_cases hv : v ∈ e.val
+  · have hEvent : (∃ c, e ∈ (x c).val) ↔ (∃ c, e ∈ (y c).val) := by
+      constructor
+      · rintro ⟨c,hc⟩
+        have hne : c ≠ j := fun he => hx ⟨e,he ▸ hc,hv⟩
+        exact ⟨c,hSame c hne ▸ hc⟩
+      · rintro ⟨c,hc⟩
+        have hne : c ≠ j := fun he => hy ⟨e,he ▸ hc,hv⟩
+        exact ⟨c,(hSame c hne).symm ▸ hc⟩
+    rw [hEvent]
+  · simp [hv]
+
+/-- Concentration of the residual degree in the independent round,
+with an exponent controlled by the total incident marginal mass.
+This estimate also applies to any residual supports with the same
+hard-core product representation and a supplied mass bound. -/
+theorem residual_degree_tail (G : SimpleGraph V)
+    (U : Finset G.edgeSet) (L : G.edgeSet → Finset C)
+    (activity : C → G.edgeSet → ℝ) (hActivity : ∀ c e, 0 ≤ activity c e) (v : V)
+    (D l : ℝ) (hD : 0 < D) (hl : 0 ≤ l) (hRange : l ≤ 4*D)
+    (hMass : (∑ e ∈ U.filter (fun e => v ∈ e.val), marginalMass G U L activity e) ≤ D) :
+    let X := fun x : RoundOutcome G U L => residualDegree G (edgesAfterRound U (fun c => (x c).val)) v
+    let mean := ∑ x, roundOutcomeMass G U L activity x * X x
+    (∑ x, if l ≤ |X x-mean| then roundOutcomeMass G U L activity x else 0) ≤
+      2*Real.exp (-l^2/(8*D)) := by
+  intro X mean
+  let q := colorMatchingMass G U L activity
+  have hq (c : C) (M : ↥(matchings (edgeConflict G) (U.filter fun e => c ∈ L e))) :
+      0 ≤ q c M :=
+    div_nonneg (prod_nonneg fun e _ => hActivity c e)
+      (partition_pos _ _ _ (hActivity c)).le
+  let b (c : C) (M : ↥(matchings (edgeConflict G) (U.filter fun e => c ∈ L e))) : ℝ :=
+    if ∃ e ∈ M.val, v ∈ e.val then 1 else 0
+  let empty (c : C) : ↥(matchings (edgeConflict G) (U.filter fun e => c ∈ L e)) :=
+    ⟨∅,by simp [matchings]⟩
+  have hb (c : C) (M : ↥(matchings (edgeConflict G) (U.filter fun e => c ∈ L e))) :
+      0 ≤ b c M ∧ b c M ≤ 1 := by
+    dsimp [b]
+    split <;> norm_num
+  have hProd (x : RoundOutcome G U L) : 0 ≤ roundOutcomeMass G U L activity x :=
+    prod_nonneg fun i _ => hq i (x i)
+  have hTail := two_sided_tail_of_exp_moment (roundOutcomeMass G U L activity)
+    (fun x => X x-mean) hProd 1 (4*D) l (by positivity) hl (by simpa only [one_mul] using hRange)
+  rw [show 2*(4*D) = 8*D by ring] at hTail
+  apply hTail
+  intro η hη
+  have hChange (i : C) (x y : RoundOutcome G U L) (hx : x i = empty i)
+      (hSame : ∀ j, j ≠ i → x j = y j) : |X y-X x| ≤ b i (y i) := by
+    dsimp [b]
+    split
+    next =>
+      exact residual_degree_bounded_difference G U L y x i (fun j hj => (hSame j hj).symm) v
+    next hy =>
+      have hx' : ¬ ∃ e ∈ (x i).val, v ∈ e.val := by simp [hx,empty]
+      simp [X,residual_degree_eq_of_no_incident_change G U L x y i v hSame hx' hy]
+  have hBound := product_centered_exp_moment_le q b empty (fun _ => 1) X η
+    hq (sum_colorMatchingMass G U L activity hActivity) (fun _ => zero_le_one) hb
+    (fun _ => by simpa only [mul_one] using hη) hChange
+  simp only [one_mul] at hBound
+  change (∑ x, roundOutcomeMass G U L activity x*Real.exp (η*(X x-mean))) ≤ _ at hBound
+  have hBudget := round_hit_mass_eq G U L activity v
+  change (∑ c, ∑ M, q c M*b c M) = _ at hBudget
+  rw [hBudget] at hBound
+  refine hBound.trans (Real.exp_le_exp.mpr ?_)
+  have hPay := mul_le_mul_of_nonneg_left hMass (show 0 ≤ 2*η^2 by positivity)
+  linarith only [hPay]
+
+/-- The residual-degree excess event with an explicit center. The
+lower marginal bound gives the center, and the upper marginal bound
+sets the exponential scale. -/
+theorem residual_degree_excess_probability (G : SimpleGraph V)
+    (U : Finset G.edgeSet) (L : G.edgeSet → Finset C)
+    (activity : C → G.edgeSet → ℝ) (hActivity : ∀ c e, 0 ≤ activity c e) (v : V)
+    (μ M D l : ℝ) (hD : 0 < D) (hl : 0 ≤ l) (hRange : l ≤ 4*D)
+    (hMass : ∀ e ∈ U, μ ≤ marginalMass G U L activity e ∧ marginalMass G U L activity e ≤ M)
+    (hBudget : M*residualDegree G U v ≤ D) :
+    (∑ x : RoundOutcome G U L, if Real.exp (-μ)*residualDegree G U v+l ≤
+      residualDegree G (edgesAfterRound U (fun c => (x c).val)) v
+      then roundOutcomeMass G U L activity x else 0) ≤ 2*Real.exp (-l^2/(8*D)) := by
+  let X (x : RoundOutcome G U L) := residualDegree G (edgesAfterRound U (fun c => (x c).val)) v
+  let mean := ∑ x, roundOutcomeMass G U L activity x * X x
+  have hMean : mean ≤ Real.exp (-μ)*residualDegree G U v :=
+    expected_residualDegree_le G U L activity hActivity μ (fun e he => (hMass e he).1) v
+  have hPay : (∑ e ∈ U.filter (fun e => v ∈ e.val), marginalMass G U L activity e) ≤ D := by
+    calc
+      _ ≤ ∑ _e ∈ U.filter (fun e => v ∈ e.val), M :=
+        sum_le_sum fun e he => (hMass e (mem_filter.mp he).1).2
+      _ = M*residualDegree G U v := by simp [residualDegree,mul_comm]
+      _ ≤ D := hBudget
+  refine (sum_le_sum (fun x _ => ?_)).trans
+    (residual_degree_tail G U L activity hActivity v D l hD hl hRange hPay)
+  by_cases hx : Real.exp (-μ)*residualDegree G U v+l ≤ X x
+  · have hDeviation : l ≤ |X x-mean| := (by linarith only [hx,hMean] : l ≤ X x-mean).trans
+      (le_abs_self _)
+    rw [ite_eq_left hx,ite_eq_left hDeviation]
+  · rw [ite_eq_right hx]
+    split
+    · exact prod_nonneg fun c _ => div_nonneg (prod_nonneg fun e _ => hActivity c e)
+        (partition_pos _ _ _ (hActivity c)).le
+    · exact le_rfl
 
 end OverfullWork.Kahn
