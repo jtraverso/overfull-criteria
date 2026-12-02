@@ -51,6 +51,7 @@ def RecutPackedCycles (ρ ξ εFinal d₀ : ℝ) (k g : ℕ) : Prop :=
     F ≤ Hc ∧ Habs ≤ P.reserve 0 ∧ CA ≤ Habs ∧ Q ≤ induced (Habs \ CA) (Uᶜ)ᶜ ∧
     q*(2*rounds.r₃)+7*(2*rounds.rDiamond) ≤ k ∧
     ∃ C : N.EdgeColoring k',
+    PaletteMatchingBounds C A B (R.m * Finset.sup U (MultiGraph.degree restored)) ∧
     ∃ (Pck : CrossingMatchingHistory (crossingExteriorOmissions C A)
         (crossingExteriorOmissions C B) (fun x y => (x,y) ∈ edges) (range k'))
       (D : Digraph (↥A ⊕ ↥B)) (hAB : Disjoint A B),
@@ -270,7 +271,7 @@ theorem exists_uniform_recut_packed_cycles
   have hSpecial : q*(2*rounds.r₃)+7*(2*rounds.rDiamond) ≤ k := by
     dsimp only [k'] at hK'
     omega
-  exact ⟨rounds,P,Habs,CA,Q,hF,hHabs,hCA,hQ,hSpecial,C,Pck,D,hAB,hD,hDreg,hSwitch,
+  exact ⟨rounds,P,Habs,CA,Q,hF,hHabs,hCA,hQ,hSpecial,C,hBds,Pck,D,hAB,hD,hDreg,hSwitch,
     CA',Pc,hCA',hAbs',hCycles.complete_selected_matchings (compl_compl U) hSwitch⟩
 
 set_option maxHeartbeats 3000000 in

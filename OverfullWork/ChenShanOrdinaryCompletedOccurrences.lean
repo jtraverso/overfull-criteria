@@ -10,6 +10,9 @@ namespace OverfullWork.ChenShan
 open Finset SimpleGraph MultiGraph.GeneralCopies
 open scoped Classical
 
+noncomputable local instance (priority := high) ordinaryCompletedShoreDecEq {V : Type*} {A : Finset V} :
+    DecidableEq ↥A := Classical.decEq _
+
 variable {V : Type*} [Fintype V] [DecidableEq V]
 
 /-- An ordinary crossing round uses actual exterior copies and one

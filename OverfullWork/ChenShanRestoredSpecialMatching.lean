@@ -28,24 +28,47 @@ private theorem interval_disjoint (c : Fin h × Fin f) :
       (show canonicalSpecialPosition hf ht c.2 i = canonicalSpecialPosition hf ht c.2 j from congrArg Prod.snd he))
   exact disjoint_left.mp (I.cluster_disjoint hIdx) hvi hvj
 
-/-- The two completed phases of one restored mark, keeping the
-unmarked arcs, physical filling arcs and exterior copies identifiable. -/
+variable {P : PaletteSpecialFactorWitness I}
+
+abbrev SpecialMarkIndex (s h f : ℕ) := Fin s × (Fin h × Fin f)
+
+/-- The unmarked arcs of one replacement, with their tail indices. -/
+abbrev PaletteSpecialFactorReplacement.Unmarked (Q : PaletteSpecialFactorReplacement P W)
+    (b : SpecialMarkIndex s h f) (π : Equiv.Perm ↥core) :=
+  UnmarkedSuccessors ((Q.paths b.2 b.1).induceOnCore core (fun _ _ => I.cluster_in_core _)) π
+
+noncomputable def PaletteSpecialFactorReplacement.restoredEnds
+    (Q : PaletteSpecialFactorReplacement P W) (b : SpecialMarkIndex s h f) (π : Equiv.Perm ↥core) :
+    Q.Unmarked b π ⊕ (Fin (2*ℓ) × Fin n) → ↥core × ↥core :=
+  intervalOccurrenceEnds ((P.realization.paths b.2 b.1).induceOnCore core
+    (fun _ _ => I.cluster_in_core _)) (fun v => (v.val,π v.val))
+
+abbrev PaletteSpecialFactorReplacement.RestoredPhase (Q : PaletteSpecialFactorReplacement P W)
+    (b : SpecialMarkIndex s h f) (π : Equiv.Perm ↥core) (u : Fin 2) :=
+  {e // (if (Q.restoredEnds b π e).1.val ∈ A then false else true) = decide (u ≠ 0)}
+
+def PaletteSpecialFactorReplacement.phaseAux (Q : PaletteSpecialFactorReplacement P W)
+    (b : SpecialMarkIndex s h f) (π : Equiv.Perm ↥core) (u : Fin 2) (e : Q.RestoredPhase b π u) : Prop :=
+  match e.val with
+  | .inl _ => False
+  | .inr (i,lane) => (P.realization.paths b.2 b.1).vertex i.val lane ∈ P.realization.U b.2 b.1 i.val
+
+abbrev PaletteSpecialFactorReplacement.CompletedPhase (Q : PaletteSpecialFactorReplacement P W)
+    (b : SpecialMarkIndex s h f) (π : Equiv.Perm ↥core) (u : Fin 2) :=
+  {e // ¬ Q.phaseAux b π u e} ⊕ P.ExteriorOccurrences b.2 b.1 u
+
+noncomputable def PaletteSpecialFactorReplacement.completedPhaseEnds
+    (Q : PaletteSpecialFactorReplacement P W)
+    (b : SpecialMarkIndex s h f) (π : Equiv.Perm ↥core) (u : Fin 2) :
+    Q.CompletedPhase b π u → V × V :=
+  Sum.elim (fun a => Prod.map Subtype.val Subtype.val (Q.restoredEnds b π a.val.val))
+    (P.exteriorEnds b.2 b.1 u)
+
+/-- The two completed phases of one restored mark, with their original occurrences. -/
 def PaletteSpecialFactorReplacement.RestoredMarkedMatchings
-    {P : PaletteSpecialFactorWitness I} (Q : PaletteSpecialFactorReplacement P W)
+    (Q : PaletteSpecialFactorReplacement P W)
     (c : Fin h × Fin f) (j : Fin s) (π : Equiv.Perm ↥core) : Prop :=
-    let old := (Q.paths c j).induceOnCore core (fun _ _ => I.cluster_in_core _)
-    let original := (P.realization.paths c j).induceOnCore core (fun _ _ => I.cluster_in_core _)
-    let ends := intervalOccurrenceEnds original (fun v : UnmarkedSuccessors old π => (v.val,π v.val))
-    let side (v : ↥core) : Bool := if v.val ∈ A then false else true
-    ∀ u : Fin 2,
-      let Phase := {e // side (ends e).1 = decide (u ≠ 0)}
-      let aux : Phase → Prop := fun e => match e.val with
-        | .inl _ => False
-        | .inr (i,lane) => (P.realization.paths c j).vertex i.val lane ∈ P.realization.U c j i.val
-      let matched := Sum.elim
-        (fun e : {e : Phase // ¬ aux e} => Prod.map Subtype.val Subtype.val (ends e.val.val))
-        (P.exteriorEnds c j u)
-      ∀ v : V, ∃! e, (matched e).1 = v ∨ (matched e).2 = v
+  ∀ u v, ∃! e, (Q.completedPhaseEnds (j,c) π u e).1 = v ∨ (Q.completedPhaseEnds (j,c) π u e).2 = v
 
 set_option maxHeartbeats 1800000 in
 /-- Restore one marked special interval and complete each of its two
@@ -59,8 +82,15 @@ theorem PaletteSpecialFactorReplacement.completed_marked_matchings
     (hExternal : ∀ x, ¬ (induced (Q.paths c j).unionPaths core).Adj x (π x) →
       (x.val ∈ A ∧ (π x).val ∈ B) ∨ (x.val ∈ B ∧ (π x).val ∈ A)) :
     Q.RestoredMarkedMatchings c j π := by
-  unfold RestoredMarkedMatchings
-  intro old original ends side u Phase aux matched
+  intro u
+  let old := (Q.paths c j).induceOnCore core (fun _ _ => I.cluster_in_core _)
+  let original := (P.realization.paths c j).induceOnCore core (fun _ _ => I.cluster_in_core _)
+  let ends := Q.restoredEnds (j,c) π
+  let side (v : ↥core) : Bool := if v.val ∈ A then false else true
+  let Phase := Q.RestoredPhase (j,c) π u
+  let aux := Q.phaseAux (j,c) π u
+  let matched := Q.completedPhaseEnds (j,c) π u
+  change ∀ v, ∃! e, (matched e).1 = v ∨ (matched e).2 = v
   have hOld : old.unionPaths = induced (Q.paths c j).unionPaths core :=
     OrderedClusterPaths.induceOnCore_unionPaths _ _ _
   have hs (v : ↥core) : (v.val ∈ A → side v = false) ∧ (v.val ∈ B → side v = true) := by
@@ -127,7 +157,7 @@ theorem PaletteSpecialFactorReplacement.completed_marked_matchings
           fin_cases w <;> fin_cases u <;> simp_all
         have hInc := hAt.imp (congrArg Subtype.val) (congrArg Subtype.val)
         refine ⟨e,rfl,hPhase,hAux,?_⟩
-        simpa only [ends,intervalOccurrenceEnds,Sum.elim_inr,original,OrderedClusterPaths.induceOnCore,
+        simpa only [ends,restoredEnds,intervalOccurrenceEnds,Sum.elim_inr,original,OrderedClusterPaths.induceOnCore,
           min_eq_left p.1.isLt.le,min_eq_left (Nat.succ_le_of_lt p.1.isLt),PaletteSpecialFactorWitness.portSource,
           PaletteSpecialFactorWitness.portTarget,e] using hInc
     · rintro ⟨⟨⟨b,i⟩,lane⟩,hBlock,hPhase,hAux,hAt⟩
@@ -137,9 +167,9 @@ theorem PaletteSpecialFactorReplacement.completed_marked_matchings
         (hShores i lane).1.trans (congrArg (fun p : Fin 2 => decide (p ≠ 0)) hPhase)
       refine ⟨⟨⟨.inr (i,lane),he⟩,hAux⟩,?_⟩
       rcases hAt with h | h
-      · exact Or.inl (Subtype.ext (by simpa only [ends,intervalOccurrenceEnds,Sum.elim_inr,original,
+      · exact Or.inl (Subtype.ext (by simpa only [ends,restoredEnds,intervalOccurrenceEnds,Sum.elim_inr,original,
           OrderedClusterPaths.induceOnCore,min_eq_left i.isLt.le,PaletteSpecialFactorWitness.portSource] using h))
-      · exact Or.inr (Subtype.ext (by simpa only [ends,intervalOccurrenceEnds,Sum.elim_inr,original,
+      · exact Or.inr (Subtype.ext (by simpa only [ends,restoredEnds,intervalOccurrenceEnds,Sum.elim_inr,original,
           OrderedClusterPaths.induceOnCore,min_eq_left (Nat.succ_le_of_lt i.isLt),PaletteSpecialFactorWitness.portTarget] using h))
   · intro v hv
     exact P.exteriorEnds_outside c j u v (fun h => hv ⟨v,hCore.symm ▸ h⟩ rfl)
@@ -161,6 +191,49 @@ theorem PaletteSpecialFactorReplacement.induced_arcUnion_eq_marks
   · rintro ⟨⟨j,b⟩,hb⟩
     obtain ⟨l,i,_,hi,hx,hy⟩ := Digraph.iSup_adj.mp hb
     exact ⟨j,⟨b,⟨i,hi⟩⟩,l,hx.symm,hy.symm⟩
+
+/-- The tail indices of the unmarked arcs give distinct occurrences in
+the union of the cycles with the marked intervals removed. -/
+noncomputable def PaletteSpecialFactorReplacement.unmarkedArcIndex
+    (Q : PaletteSpecialFactorReplacement P W) {t : ℕ}
+    (cycles : Fin t → Equiv.Perm ↥core) (owner : SpecialMarkIndex s h f ≃ Fin t)
+    (hMark : ∀ b, induced (Q.paths b.2 b.1).unionPaths core ≤ ⟨fun x y => cycles (owner b) x = y⟩)
+    (hDis : ∀ i j, i ≠ j → ∀ v, cycles i v ≠ cycles j v) :
+    (Σ b, Q.Unmarked b (cycles (owner b))) ↪
+      {a : ↥core × ↥core // (matchingUnion cycles \ induced Q.arcUnion core).Adj a.1 a.2} where
+  toFun p := ⟨(p.2.val,cycles (owner p.1) p.2.val), by
+    refine ⟨⟨owner p.1,rfl⟩,?_⟩
+    rw [Q.induced_arcUnion_eq_marks]
+    intro h
+    obtain ⟨b,hb⟩ := Digraph.iSup_adj.mp h
+    have he : b = p.1 := by
+      by_contra hn
+      exact hDis _ _ (fun he => hn (owner.injective he)) p.2.val (hMark b hb)
+    subst b
+    let old := (Q.paths p.1.2 p.1.1).induceOnCore core (fun _ _ => I.cluster_in_core _)
+    have hOld : old.unionPaths = induced (Q.paths p.1.2 p.1.1).unionPaths core :=
+      OrderedClusterPaths.induceOnCore_unionPaths _ _ _
+    have hNot : ¬ old.unionPaths.Adj p.2.val (cycles (owner p.1) p.2.val) := p.2.property
+    apply hNot
+    exact (congrArg (fun D : Digraph ↥core => D.Adj p.2.val (cycles (owner p.1) p.2.val)) hOld).mpr hb⟩
+  inj' := by
+    rintro ⟨b,x⟩ ⟨c,y⟩ he
+    have ht : x.val = y.val := congrArg (fun a => a.val.1) he
+    have hh : cycles (owner b) x.val = cycles (owner c) y.val :=
+      congrArg (fun a => a.val.2) he
+    have hbc : b = c := by
+      by_contra hn
+      exact hDis _ _ (fun he => hn (owner.injective he)) x.val (by simpa only [ht] using hh)
+    subst c
+    exact congrArg (Sigma.mk b) (Subtype.ext ht)
+
+@[simp] theorem PaletteSpecialFactorReplacement.unmarkedArcIndex_ends
+    (Q : PaletteSpecialFactorReplacement P W) {t : ℕ}
+    (cycles : Fin t → Equiv.Perm ↥core) (owner : SpecialMarkIndex s h f ≃ Fin t)
+    (hMark : ∀ b, induced (Q.paths b.2 b.1).unionPaths core ≤ ⟨fun x y => cycles (owner b) x = y⟩)
+    (hDis : ∀ i j, i ≠ j → ∀ v, cycles i v ≠ cycles j v)
+    (p : Σ b, Q.Unmarked b (cycles (owner b))) :
+    (Q.unmarkedArcIndex cycles owner hMark hDis p).val = (p.2.val,cycles (owner p.1) p.2.val) := rfl
 
 /-- Restore all the marks in a family of edge-disjoint cycles. The
 unmarked endpoints use the global physical graph and the marked
