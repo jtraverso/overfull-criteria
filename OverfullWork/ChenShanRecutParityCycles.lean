@@ -12,6 +12,53 @@ open scoped Classical
 
 universe u
 
+/-- Completed cycles with the marked paths excluded from the physical partition. -/
+def RecutRemainderCycles
+    {V : Type*} [Fintype V] {Z A B : Finset V} {DF GF DC GC : Digraph V}
+    {p f ℓF q sF sC nF nC r : ℕ}
+    {fine : PaletteSpecialFactorInput p f ℓF sF nF Zᶜ A B DF GF}
+    {coarse : PaletteSpecialFactorInput 1 7 q sC nC Zᶜ A B DC GC}
+    (finePaths : PaletteSpecialFactorWitness fine) (coarsePaths : PaletteSpecialFactorWitness coarse)
+    (reserve H CA J : Digraph V) (T : Digraph ↥Zᶜ) (C : Digraph V)
+    (P : PaletteSpecialFactorReplacement coarsePaths (H \ C)) : Prop :=
+  ∃ (Late : PaletteSpecialFactorReplacement finePaths ((reserve \ H) \ J))
+    (F : Fin (r*(f*(f*(2*ℓF)))) → Equiv.Perm ↥Zᶜ)
+    (Q : Fin (sC*7) → Equiv.Perm ↥Zᶜ)
+    (mark : (Fin sF × (Fin p × Fin f)) ≃ Fin (r*(f*(f*(2*ℓF))))),
+  (∀ i, HasSpanningCycle (fun x y => F i x = y)) ∧
+  (∀ i, HasSpanningCycle (fun x y => Q i x = y)) ∧
+  (∀ i j, i ≠ j → ∀ v, F i v ≠ F j v) ∧
+  (∀ i j, i ≠ j → ∀ v, Q i v ≠ Q j v) ∧
+  (∀ b, induced (Late.paths b.2 b.1).unionPaths Zᶜ ≤ ⟨fun x y => F (mark b) x = y⟩) ∧
+  (∀ i j, induced (P.paths (0,parityIntervalOrder j) i).unionPaths Zᶜ ≤
+    ⟨fun x y => Q (finProdFinEquiv (i,j)) x = y⟩) ∧
+  (∀ i, ∃! b : Fin sF × (Fin p × Fin f),
+    induced (Late.paths b.2 b.1).unionPaths Zᶜ ≤ ⟨fun x y => F i x = y⟩) ∧
+  (∀ i, ∃! b : Fin sC × Fin 7,
+    induced (P.paths (0,parityIntervalOrder b.2) b.1).unionPaths Zᶜ ≤
+      ⟨fun x y => Q i x = y⟩) ∧
+  let X := matchingUnion F \ induced Late.arcUnion Zᶜ
+  let Y := matchingUnion Q \ induced P.arcUnion Zᶜ
+  Disjoint X Y ∧ X ⊔ Y = induced J Zᶜ ⊔ induced CA Zᶜ ⊔ T
+
+/-- Absorption with both physical reserves fixed before supplying the ordinary remainder. -/
+def RecutAbsorbsRemainder
+    {V : Type*} [Fintype V] {Z A B : Finset V} {DF GF DC GC : Digraph V}
+    {p f ℓF q sF sC nF nC r : ℕ}
+    {fine : PaletteSpecialFactorInput p f ℓF sF nF Zᶜ A B DF GF}
+    {coarse : PaletteSpecialFactorInput 1 7 q sC nC Zᶜ A B DC GC}
+    (finePaths : PaletteSpecialFactorWitness fine) (coarsePaths : PaletteSpecialFactorWitness coarse)
+    (reserve H CA : Digraph V) (T : Digraph ↥Zᶜ) : Prop :=
+  ∃ (C : Digraph V) (P : PaletteSpecialFactorReplacement coarsePaths (H \ C)),
+  CA ≤ C ∧ C ≤ H ∧
+  ∀ J : Digraph V,
+    (∀ v, inDegree J v ≤ r ∧ outDegree J v ≤ r) →
+    (∀ v : ↥Zᶜ, inDegree (induced J Zᶜ) v = r ∧ outDegree (induced J Zᶜ) v = r) →
+    (∀ x y : ↥Zᶜ, (induced J Zᶜ).Adj x y →
+      (x.val ∈ A ∧ y.val ∈ B) ∨ (x.val ∈ B ∧ y.val ∈ A)) →
+    Disjoint J CA → Disjoint T (induced J Zᶜ) →
+    RecutRemainderCycles (r := r) finePaths coarsePaths reserve H CA J T C P
+
 /-- The two marked cycle families produced from the same retained
 core, with the exact partition of the physical arcs after removing the marks. -/
 def RecutMarkedParityCycles
@@ -27,33 +74,7 @@ def RecutMarkedParityCycles
     (∀ v : ↥Zᶜ, inDegree (induced CA Zᶜ) v = r₁+r₂ ∧
       outDegree (induced CA Zᶜ) v = r₁+r₂) ∧
     (∀ v, inDegree T v = 5*sC ∧ outDegree T v = 5*sC) ∧
-    ∃ (C : Digraph V) (P : PaletteSpecialFactorReplacement coarsePaths (H \ C)),
-    CA ≤ C ∧ C ≤ H ∧
-    ∀ J : Digraph V,
-      (∀ v, inDegree J v ≤ r ∧ outDegree J v ≤ r) →
-      (∀ v : ↥Zᶜ, inDegree (induced J Zᶜ) v = r ∧ outDegree (induced J Zᶜ) v = r) →
-      (∀ x y : ↥Zᶜ, (induced J Zᶜ).Adj x y →
-        (x.val ∈ A ∧ y.val ∈ B) ∨ (x.val ∈ B ∧ y.val ∈ A)) →
-      Disjoint J CA → Disjoint T (induced J Zᶜ) →
-      ∃ (Late : PaletteSpecialFactorReplacement finePaths ((reserve \ H) \ J))
-        (F : Fin (r*(f*(f*(2*ℓF)))) → Equiv.Perm ↥Zᶜ)
-        (Q : Fin (sC*7) → Equiv.Perm ↥Zᶜ)
-        (mark : (Fin sF × (Fin p × Fin f)) ≃ Fin (r*(f*(f*(2*ℓF))))),
-      (∀ i, HasSpanningCycle (fun x y => F i x = y)) ∧
-      (∀ i, HasSpanningCycle (fun x y => Q i x = y)) ∧
-      (∀ i j, i ≠ j → ∀ v, F i v ≠ F j v) ∧
-      (∀ i j, i ≠ j → ∀ v, Q i v ≠ Q j v) ∧
-      (∀ b, induced (Late.paths b.2 b.1).unionPaths Zᶜ ≤ ⟨fun x y => F (mark b) x = y⟩) ∧
-      (∀ i j, induced (P.paths (0,parityIntervalOrder j) i).unionPaths Zᶜ ≤
-        ⟨fun x y => Q (finProdFinEquiv (i,j)) x = y⟩) ∧
-      (∀ i, ∃! b : Fin sF × (Fin p × Fin f),
-        induced (Late.paths b.2 b.1).unionPaths Zᶜ ≤ ⟨fun x y => F i x = y⟩) ∧
-      (∀ i, ∃! b : Fin sC × Fin 7,
-        induced (P.paths (0,parityIntervalOrder b.2) b.1).unionPaths Zᶜ ≤
-          ⟨fun x y => Q i x = y⟩) ∧
-      let X := matchingUnion F \ induced Late.arcUnion Zᶜ
-      let Y := matchingUnion Q \ induced P.arcUnion Zᶜ
-      Disjoint X Y ∧ X ⊔ Y = induced J Zᶜ ⊔ induced CA Zᶜ ⊔ T
+    RecutAbsorbsRemainder (r := r) finePaths coarsePaths reserve H CA T
 
 set_option maxHeartbeats 3500000 in
 /-- Complete the parity stage on the same recut as the chord stage. For

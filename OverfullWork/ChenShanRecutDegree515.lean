@@ -214,23 +214,27 @@ theorem RecutSpecialPathsWithParityCycles.residual_graph {k g : ℕ} {εFinal d�
     ∃ rounds : SpecialFactorRounds (Fintype.card (Copy (Fin f) I)) f
       (Fintype.card (Unit × Fin f × T)) (2*(L+1)) g (R.m/(3*R.h*f)) param.ρ ξ,
     ∃ P : RecutSpecialPathRealization (T := T) emb H M R k rounds.r₃ rounds.rDiamond εFinal d₀,
-    ∃ (CA : Digraph V) (Q : Digraph ↥(Uᶜ)ᶜ),
+    ∃ (Habs CA : Digraph V) (Q : Digraph ↥(Uᶜ)ᶜ),
     let F₀ := (hostEdges (H.induce ((Uᶜ)ᶜ : Finset V)) (induced CA (Uᶜ)ᶜ ⊔ Q)).map
       (Function.Embedding.subtype (· ∈ (Uᶜ)ᶜ))
     let F := fromEdgeSet P.finePaths.realEdges ⊔ fromEdgeSet P.coarsePaths.realEdges ⊔ F₀
     let N := paletteCopySubgraph restored (univ \ univ.biUnion P.selected)
     let s := Fintype.card (Unit × Fin f × T)*rounds.r₃+7*rounds.rDiamond
-    CA ≤ P.reserve 0 ∧ Q ≤ induced (P.reserve 0 \ CA) (Uᶜ)ᶜ ∧
+    Habs ≤ P.reserve 0 ∧ CA ≤ Habs ∧ Q ≤ induced (Habs \ CA) (Uᶜ)ᶜ ∧
+    (∀ x y, CA.Adj x y → x ∈ (Uᶜ)ᶜ ∧ y ∈ (Uᶜ)ᶜ) ∧
+    RecutAbsorbsRemainder (r := rounds.r)
+      (paletteWitnessCastCore (compl_compl U).symm P.finePaths)
+      (paletteWitnessCastCore (compl_compl U).symm P.coarsePaths) (P.reserve 0) Habs CA Q ∧
       F ≤ H' ∧ ∀ v ∈ U, (H' \ F).degree v+N.degree v = k-2*(s-rounds.r) ∧
         F.degree v ≤ 2*(s-rounds.r) := by
   intro U H'
-  obtain ⟨rounds,P,G,CA,Q,hG,hCA,hQ,_,hCAd,hQd,_⟩ := hPaths
+  obtain ⟨rounds,P,G,CA,Q,hG,hCA,hQ,hCore,hCAd,hQd,hAbs⟩ := hPaths
   have hQ' : Q ≤ induced (P.reserve 0 \ CA) (Uᶜ)ᶜ := fun _ _ h =>
     ⟨hG (hQ h).1,(hQ h).2⟩
   have hCA' := hCA.trans hG
   have hCount := P.residual_degree_515 rounds ((Uᶜ)ᶜ) (compl_compl U) CA Q
     hCA' hQ' hCAd hQd hq hRegular
-  refine ⟨rounds,P,CA,Q,hCA',hQ',hCount.1,?_⟩
+  refine ⟨rounds,P,G,CA,Q,hG,hCA,hQ,hCore,hAbs,hCount.1,?_⟩
   intro v hv
   have h := hCount.2 v (by rwa [compl_compl])
   simpa only [← ncard_neighborSet] using h
@@ -241,7 +245,7 @@ range required by the fixed-list matching packing. -/
 theorem recut_physical_deletion_expands {g : ℕ} {ρ ξ : ℝ}
     (rounds : SpecialFactorRounds (Fintype.card (Copy (Fin f) I)) f
       (Fintype.card (Unit × Fin f × T)) (2*(L+1)) g (R.m/(3*R.h*f)) ρ ξ)
-    (G F : SimpleGraph V) (a b τ₀ p : ℝ)
+    (G F : SimpleGraph V) [DecidableRel G.Adj] [DecidableRel F.Adj] (a b τ₀ p : ℝ)
     (hf : 0 < f) (hq : 0 < Fintype.card (Unit × Fin f × T))
     (ha : 0 < a) (haOne : a ≤ 1) (hb : 0 < b) (hτ : 0 < τ₀) (hp : 0 < p)
     (hτa : τ₀ < a/16) (hRounding : 1 ≤ ρ*((R.m/(3*R.h*f):ℕ):ℝ))

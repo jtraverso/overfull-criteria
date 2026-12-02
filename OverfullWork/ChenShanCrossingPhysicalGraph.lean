@@ -36,7 +36,7 @@ private theorem card_left_neighbours_map (G : SimpleGraph V) [DecidableRel G.Adj
   exact ⟨fun ⟨x,⟨hx,hxy⟩,he⟩ => ⟨⟨x,hx,he⟩,he ▸ hxy.symm⟩,
     fun ⟨⟨x,hx,he⟩,hyv⟩ => ⟨x,⟨hx,(he.symm ▸ hyv).symm⟩,he⟩⟩
 
-theorem crossingPhysicalEdges_column (G : SimpleGraph V) (A B : Finset V) (y : ↥B) :
+theorem crossingPhysicalEdges_column (G : SimpleGraph V) [DecidableRel G.Adj] (A B : Finset V) (y : ↥B) :
     (crossingColumn (crossingPhysicalEdges G A B) y).card = neighboursIn G A y.val := by
   have hMap : (univ : Finset ↥A).map (Function.Embedding.subtype (· ∈ A)) = A := by
     ext v
@@ -50,7 +50,7 @@ theorem crossingPhysicalEdges_column (G : SimpleGraph V) (A B : Finset V) (y : �
     simp only [mem_crossingColumn,mem_filter,mem_univ,true_and]
   exact (congrArg Finset.card hEq).trans hCount
 
-theorem crossingPhysicalEdges_row (G : SimpleGraph V) (A B : Finset V) (x : ↥A) :
+theorem crossingPhysicalEdges_row (G : SimpleGraph V) [DecidableRel G.Adj] (A B : Finset V) (x : ↥A) :
     (crossingRow (crossingPhysicalEdges G A B) x).card = neighboursIn G B x.val := by
   have hSwap :
       crossingRow (crossingPhysicalEdges G A B) x =
@@ -59,6 +59,25 @@ theorem crossingPhysicalEdges_row (G : SimpleGraph V) (A B : Finset V) (x : ↥A
     simp only [mem_crossingRow,mem_crossingColumn,mem_crossingPhysicalEdges]
     exact ⟨Adj.symm,Adj.symm⟩
   rw [hSwap,crossingPhysicalEdges_column]
+
+
+theorem crossingPhysicalEdges_row_eq_degree (G : SimpleGraph V) [DecidableRel G.Adj]
+    (A B : Finset V) (x : ↥A) (h : ∀ y, G.Adj x.val y → y ∈ B) :
+    (crossingRow (crossingPhysicalEdges G A B) x).card = G.degree x.val := by
+  rw [crossingPhysicalEdges_row,neighboursIn_eq_filter_card,← card_neighborFinset_eq_degree]
+  congr 1
+  ext y
+  simp only [mem_filter,mem_neighborFinset]
+  exact ⟨And.right,fun hy => ⟨h y hy,hy⟩⟩
+
+theorem crossingPhysicalEdges_column_eq_degree (G : SimpleGraph V) [DecidableRel G.Adj]
+    (A B : Finset V) (y : ↥B) (h : ∀ x, G.Adj y.val x → x ∈ A) :
+    (crossingColumn (crossingPhysicalEdges G A B) y).card = G.degree y.val := by
+  rw [crossingPhysicalEdges_column,neighboursIn_eq_filter_card,← card_neighborFinset_eq_degree]
+  congr 1
+  ext x
+  simp only [mem_filter,mem_neighborFinset]
+  exact ⟨And.right,fun hx => ⟨h x hx,hx⟩⟩
 
 /-- Transport forward robust expansion to the exact edge set used
 by the crossing matching theorem. Both shores retain their physical vertices. -/
@@ -101,7 +120,8 @@ theorem crossingPhysicalEdges_expands (G : SimpleGraph V) [DecidableRel G.Adj] (
 range. The expansion and minimum degree are those of the same
 physical crossing graph read by the matching packer. -/
 theorem crossingPhysicalEdges_after_deletion
-    (G F : SimpleGraph V) (A B : Finset V) (α ν τ p : ℝ)
+    (G F : SimpleGraph V) [DecidableRel G.Adj] [DecidableRel F.Adj]
+    (A B : Finset V) (α ν τ p : ℝ)
     (hSize : A.card = B.card) (hα : 0 < α) (hαOne : α ≤ 1)
     (hν : 0 < ν) (hτ : 0 < τ) (hp : 0 < p) (hτα : τ < α/16)
     (hForward : ∀ x ∈ A, α*(B.card:ℝ) ≤ (neighboursIn G B x:ℝ))
