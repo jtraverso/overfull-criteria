@@ -2,6 +2,7 @@ module
 
 public import OverfullWork.ChenShanPairedCutRobustLift
 public import OverfullWork.DirectedCleanReducedPartition
+public import OverfullWork.PairedPartition
 
 @[expose] public section
 
@@ -10,7 +11,7 @@ namespace OverfullWork.ChenShan
 open Finset SimpleGraph KLOS PrunedCore RobustExpansion
 open scoped Classical
 
-universe u
+universe u v
 
 private def symmetricDigraph {V : Type u} (G : SimpleGraph V) : Digraph V where
   Adj := G.Adj
@@ -95,7 +96,7 @@ margin is measured against the combined order of the two shores. -/
 theorem exists_paired_robust_cut (ν τ α : ℝ)
     (hν : 0 < ν) (hντ : ν ≤ τ) (hτ : 0 < τ) (hτCap : τ ≤ 1/8) (hα : 0 < α) :
     ∃ η : ℝ, 0 < η ∧ ∃ N : ℕ,
-      ∀ {V P : Type u} [Fintype V] [Fintype P]
+      ∀ {V : Type u} {P : Type v} [Fintype V] [Fintype P]
         (G : SimpleGraph V) [DecidableRel G.Adj] (pairing : (P × Bool) ≃ V),
         N ≤ Fintype.card V → ExpandsInside G ν τ univ →
         (∀ v, α*(Fintype.card V:ℝ) ≤ G.degree v) →
@@ -192,5 +193,26 @@ theorem exists_paired_robust_cut (ν τ α : ℝ)
   · have h := hDensity hReverse Y hY X hX hYL hXL
     rw [KLOS.incidences_comm G Y X] at h
     nlinarith only [h]
+
+/-- A matching can prescribe some of the pairs in the robust cut.
+The free vertices are paired before applying Lemma 3.21. -/
+theorem exists_paired_robust_cut_extending (ν τ α : ℝ)
+    (hν : 0 < ν) (hντ : ν ≤ τ) (hτ : 0 < τ) (hτCap : τ ≤ 1/8) (hα : 0 < α) :
+    ∃ η : ℝ, 0 < η ∧ ∃ N : ℕ, ∀ {V : Type u} [Fintype V]
+      (G : SimpleGraph V) [DecidableRel G.Adj] (m t : ℕ) (p : (Fin t × Bool) ↪ V),
+      N ≤ Fintype.card V → Fintype.card V = 2*m → t ≤ m →
+      ExpandsInside G ν τ univ → (∀ v, α*(Fintype.card V:ℝ) ≤ G.degree v) →
+      ∃ A : Finset V, A.card = m ∧ Aᶜ.card = m ∧
+        (∀ i, p (i,false) ∈ A ↔ p (i,true) ∈ Aᶜ) ∧
+        (∀ v, α*(Fintype.card V:ℝ)/3 ≤ neighboursIn G A v ∧
+          α*(Fintype.card V:ℝ)/3 ≤ neighboursIn G Aᶜ v) ∧
+        ExpandsAcross G η (4*τ) A Aᶜ ∧ ExpandsAcross G η (4*τ) Aᶜ A := by
+  obtain ⟨η,hη,N,hCut⟩ := exists_paired_robust_cut.{u,0} ν τ α hν hντ hτ hτCap hα
+  refine ⟨η,hη,N,?_⟩
+  intro V _ G _ m t p hN hEven ht hRob hDegree
+  obtain ⟨e,hExt⟩ := PairedPartition.exists_pairing_extending hEven ht p
+  obtain ⟨A,hA,hB,hPair,hMin,hForward,hBackward⟩ := hCut G e hN hRob hDegree
+  exact ⟨A,hA.trans (Fintype.card_fin _),hB.trans (Fintype.card_fin _),
+    fun i => by simpa only [hExt] using hPair (Fin.castLE ht i),hMin,hForward,hBackward⟩
 
 end OverfullWork.ChenShan

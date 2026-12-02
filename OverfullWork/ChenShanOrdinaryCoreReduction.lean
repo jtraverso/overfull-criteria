@@ -28,7 +28,7 @@ structure OrdinaryCorePartition {V I : Type*} [Fintype V] [DecidableEq V]
 
 variable {V W : Type*} [Fintype V] [Fintype W] [DecidableEq V] [DecidableEq W]
 
-private theorem expandsInside_mono_margin (G : SimpleGraph V) [DecidableRel G.Adj]
+theorem expandsInside_mono_margin (G : SimpleGraph V) [DecidableRel G.Adj]
     {ν ν' τ : ℝ} (hν : ν' ≤ ν) {U : Finset V} (h : ExpandsInside G ν τ U) :
     ExpandsInside G ν' τ U := by
   intro S hS hLo hHi

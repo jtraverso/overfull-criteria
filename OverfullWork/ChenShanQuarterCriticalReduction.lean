@@ -90,7 +90,7 @@ theorem exists_quarter_critical_trim (ζ : ℝ) (hζ : 0 < ζ) :
 /-- The trimmed critical graph meets the density and degree-gap inputs
 of the almost-regular partition, while retaining the ambient density
 normalization for the subsequent core count. -/
-theorem exists_quarter_almost_regular_trim (θ γ : ℝ) (N₀ : ℕ)
+theorem exists_quarter_almost_regular_trim_with_losses (θ γ : ℝ) (N₀ : ℕ)
     (hθ : 0 < θ) (hγ : 0 < γ) :
     ∃ (ζ : ℝ) (N : ℕ), 0 < ζ ∧
       ∀ {V : Type u} [Fintype V] [DecidableEq V]
@@ -102,7 +102,8 @@ theorem exists_quarter_almost_regular_trim (θ γ : ℝ) (N₀ : ℕ)
         let F := G.induce ((U : Set V)ᶜ)
         let n' := Fintype.card ↥((U : Set V)ᶜ)
         N₀ ≤ n' ∧ n' ≤ n ∧ (1/4+θ)*(n:ℝ) ≤ F.minDegree ∧
-          (F.maxDegree:ℝ) ≤ F.minDegree+γ*n' := by
+          (F.maxDegree:ℝ) ≤ F.minDegree+γ*n' ∧
+          (U.card:ℝ) ≤ γ*n ∧ (G.maxDegree:ℝ)-γ*n ≤ F.minDegree := by
   let ζ := min (θ/2) (min (γ/4) (1/4))
   have hζ : 0 < ζ := lt_min (by positivity) (lt_min (by positivity) (by norm_num))
   have hζ₁ : ζ ≤ 1/4 := (min_le_right _ _).trans (min_le_right _ _)
@@ -118,7 +119,7 @@ theorem exists_quarter_almost_regular_trim (θ γ : ℝ) (N₀ : ℕ)
   have hnR : (2:ℝ)*(max 1 N₀:ℕ) ≤ (n:ℝ) := by exact_mod_cast hn
   have hDensity₀ : (n:ℝ)/4 ≤ G.maxDegree := by
     nlinarith only [hDense,mul_nonneg hθ.le (Nat.cast_nonneg (α := ℝ) n)]
-  obtain ⟨_,hRetained,hDegrees⟩ := hTrim G ((le_max_left _ _).trans hN) hc hDensity₀
+  obtain ⟨hDeleted,hRetained,hDegrees⟩ := hTrim G ((le_max_left _ _).trans hN) hc hDensity₀
   have hnHalf : (n:ℝ)/2 ≤ (n':ℝ) := by
     have h := mul_le_mul_of_nonneg_right (hSmall.trans hζ₁) (Nat.cast_nonneg (α := ℝ) n)
     nlinarith only [h,hRetained,Nat.cast_nonneg (α := ℝ) n]
@@ -140,10 +141,34 @@ theorem exists_quarter_almost_regular_trim (θ γ : ℝ) (N₀ : ℕ)
         mul_le_mul_of_nonneg_right (by linarith only [hSmall,hζγ]) (Nat.cast_nonneg _)
       _ = γ*((n:ℝ)/2) := by ring
       _ ≤ _ := mul_le_mul_of_nonneg_left hnHalf hγ.le
-  refine ⟨(le_max_right _ _).trans hnOrder,hnLe,?_,?_⟩
+  have hLoss : (ζ+ζ^2)*(n:ℝ) ≤ γ*n := hγLoss.trans
+    (mul_le_mul_of_nonneg_left (by exact_mod_cast hnLe) hγ.le)
+  refine ⟨(le_max_right _ _).trans hnOrder,hnLe,?_,?_,?_,?_⟩
   · nlinarith only [hMin,hθLoss,hDense]
   · have hMaxR : (F.maxDegree:ℝ) ≤ G.maxDegree := by exact_mod_cast hMax
     linarith only [hMaxR,hMin,hγLoss]
+  · have h := mul_le_mul_of_nonneg_right (show ζ^2 ≤ ζ+ζ^2 by linarith only [hζ]) (Nat.cast_nonneg (α := ℝ) n)
+    exact hDeleted.trans (h.trans hLoss)
+  · linarith only [hMin,hLoss]
+
+theorem exists_quarter_almost_regular_trim (θ γ : ℝ) (N₀ : ℕ)
+    (hθ : 0 < θ) (hγ : 0 < γ) :
+    ∃ (ζ : ℝ) (N : ℕ), 0 < ζ ∧
+      ∀ {V : Type u} [Fintype V] [DecidableEq V]
+        (G : SimpleGraph V) [DecidableRel G.Adj],
+        N ≤ Fintype.card V → Overfull.IsDeltaCritical G →
+        (1/4+2*θ)*(Fintype.card V:ℝ) ≤ G.maxDegree →
+        let n := Fintype.card V
+        let U := (univ : Finset V).filter (fun v => (G.degree v:ℝ)+ζ*n < G.maxDegree)
+        let F := G.induce ((U : Set V)ᶜ)
+        let n' := Fintype.card ↥((U : Set V)ᶜ)
+        N₀ ≤ n' ∧ n' ≤ n ∧ (1/4+θ)*(n:ℝ) ≤ F.minDegree ∧
+          (F.maxDegree:ℝ) ≤ F.minDegree+γ*n' := by
+  obtain ⟨ζ,N,hζ,hTrim⟩ := exists_quarter_almost_regular_trim_with_losses.{u} θ γ N₀ hθ hγ
+  refine ⟨ζ,N,hζ,?_⟩
+  intro V _ _ G _ hn hc hd
+  obtain ⟨hOrder,hLe,hMin,hGap,_,_⟩ := hTrim G hn hc hd
+  exact ⟨hOrder,hLe,hMin,hGap⟩
 
 /-- The order loss in the reduction at the start of the proof of
 Theorem 1.1. A quarter-density critical counterexample has at least
