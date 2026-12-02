@@ -146,16 +146,29 @@ def ExteriorPaletteCertificate {V : Type*} [Fintype V] [DecidableEq V]
       (5/4:ℝ)*((s i:ℝ)/k)*(E b).card) ∧
   ∀ i b, ((E b).card:ℝ) < θ*k/2^16 → (E b).filter (fun d => colour d ∈ P i) = ∅
 
-/-- Choose the low set, a balanced exterior coloring, and both palette
-families, with the incidence and large-family bounds holding together. -/
-theorem exists_two_exterior_palette_families
-    (q z : ℕ) (hq : 0 < q) (C Ccore β θ₀ : ℝ)
-    (hC : 0 ≤ C) (hβ : 0 < β) (hβOne : β ≤ 1) (hθ : 0 < θ₀) (hθβ : θ₀ ≤ β) :
+/-- Size requirements (5.2) for prescribed fine and coarse palettes. -/
+def ExteriorPaletteSizes (q k k₁ k₂ : ℕ) (β θmin δ : ℝ) : Prop :=
+  0 < k₁ ∧ 0 < k₂ ∧ Even k₁ ∧ Even k₂ ∧
+  let p₁ : ℝ := 1/q
+  let p₂ : ℝ := 1/7
+  let fraction₁ := (k₁:ℝ)/k
+  let fraction₂ := (k₂:ℝ)/k
+  δ ≤ fraction₁ ∧ δ ≤ fraction₂ ∧
+  fraction₁ ≤ β*p₁^2*θmin/2^18 ∧ fraction₂ ≤ β*p₂^2*θmin/2^18 ∧
+  (q:ℝ)*k₁+7*k₂ ≤ β*θmin*k/400 ∧
+  (q:ℝ)*k₁ ≤ β*p₂*θmin*k/400 ∧
+  (5/4)*(q:ℝ)*fraction₁ ≤ p₂^2/1024
+
+/-- Choose the exterior palettes with the two sizes already fixed.
+This permits the round counts in (5.10) to determine the sizes. -/
+theorem exists_two_exterior_palette_families_with_sizes
+    (q z : ℕ) (C Ccore β θ₀ δ : ℝ) (hδ : 0 < δ)
+    (hC : 0 ≤ C) (hβOne : β ≤ 1) (hθ : 0 < θ₀) (hθβ : θ₀ ≤ β) :
     let θmin := θ₀/(2^16*((z:ℝ)+1))^z
-    ∃ δ ζ : ℝ, 0 < δ ∧ 0 < ζ ∧ ∃ N : ℕ,
-    ∀ {V : Type*} [Fintype V] [DecidableEq V] {k : ℕ} {M : MultiGraph V}
+    ∃ ζ : ℝ, 0 < ζ ∧ ∃ N : ℕ,
+    ∀ {V : Type*} [Fintype V] [DecidableEq V] {k k₁ k₂ : ℕ} {M : MultiGraph V}
       (A B special : Finset V) (a : ℕ),
-      Nonempty (M.EdgeColoring k) →
+      ExteriorPaletteSizes q k k₁ k₂ β θmin δ → Nonempty (M.EdgeColoring k) →
       N ≤ k → Disjoint A B → Even ((A ∪ B)ᶜ.card) →
       (∀ v ∈ (A ∪ B)ᶜ, M.degree v = k) →
       (∑ v ∈ A, M.degree v) = (∑ v ∈ B, M.degree v) →
@@ -165,25 +178,24 @@ theorem exists_two_exterior_palette_families
       let c (x : V) := M.degreeInto (A ∪ B) x
       (∀ x ∈ (A ∪ B)ᶜ, x ∉ special → β*k ≤ (c x:ℝ)) →
       ∃ (θ : ℝ) (low : Finset V) (balanced : M.EdgeColoring k)
-        (colour : Copies M → Fin k) (k₁ k₂ : ℕ) (P : Fin q ⊕ Fin 7 → Finset (Fin k)),
+        (colour : Copies M → Fin k) (P : Fin q ⊕ Fin 7 → Finset (Fin k)),
         ExteriorPaletteCertificate q z k β θmin θ₀ δ M A B θ low balanced colour k₁ k₂ P := by
   intro θmin
   have hMin : 0 < θmin := by dsimp [θmin]; positivity
   have hLower : θmin ≤ θ₀ := by
     apply div_le_self hθ.le
     exact one_le_pow₀ (by nlinarith only [Nat.cast_nonneg (α := ℝ) z])
-  obtain ⟨δ,hδ,Nsize,hSizes⟩ := exists_even_palette_sizes q hq β θmin hβ hMin
   obtain ⟨ζ,hζ,Npalette,hPalette⟩ :=
     exists_exterior_copy_palettes (q+7) C θmin δ (θmin/2^16)
       hC hMin (hLower.trans (hθβ.trans hβOne)) hδ (by positivity)
   let Ncoverage := ⌈8/ζ⌉₊
-  refine ⟨δ,ζ,hδ,hζ,max (max 1 Ncoverage) (max Nsize Npalette),?_⟩
-  intro V _ _ k M A B special a hInitial hN hAB hEven hSat hBalance hDegree hCoreSize hSmallDegree hCount hZ c hOrd
+  refine ⟨ζ,hζ,max (max 1 Ncoverage) Npalette,?_⟩
+  intro V _ _ k k₁ k₂ M A B special a hSizes hInitial hN hAB hEven hSat hBalance hDegree hCoreSize hSmallDegree hCount hZ c hOrd
   obtain ⟨initial⟩ := hInitial
-  have hBase := (le_max_left (max 1 Ncoverage) (max Nsize Npalette)).trans hN
+  have hBase := (le_max_left (max 1 Ncoverage) Npalette).trans hN
   have hk : 0 < k := (le_max_left _ _).trans hBase
   have hkR : (0:ℝ) < k := by exact_mod_cast hk
-  have hN' := (le_max_right (max 1 Ncoverage) (max Nsize Npalette)).trans hN
+  have hN' := (le_max_right (max 1 Ncoverage) Npalette).trans hN
   let mass := A.card*a
   have hMass : (∑ v ∈ A, M.degree v) ≤ mass := by
     calc
@@ -199,8 +211,7 @@ theorem exists_two_exterior_palette_families
     exists_exterior_low_set (A ∪ B)ᶜ special c z k β θ₀ hZ hk hθ hθβ hOrd
   obtain ⟨balanced,hSide,_,hCoverage⟩ :=
     exists_balanced_palette_coloring_with_core_bound initial A B mass hk hAB hEven hSat hBalance hMass
-  obtain ⟨k₁,k₂,hk₁,hk₂,hEven₁,hEven₂,hLower₁,hLower₂,hUpper₁,hUpper₂,hSum,hFine,hCoarse⟩ :=
-    hSizes k ((le_max_left _ _).trans hN')
+  obtain ⟨hk₁,hk₂,hEven₁,hEven₂,hLower₁,hLower₂,hUpper₁,hUpper₂,hSum,hFine,hCoarse⟩ := hSizes
   let s : Fin q ⊕ Fin 7 → ℕ := Sum.elim (fun _ => k₁) (fun _ => k₂)
   let role := exteriorPaletteRole A B low (rextPreferredSide M (fun b => if b then B else A))
   have hRoleA (x : V) : role x = .coreA ↔ x ∈ A := by
@@ -264,7 +275,7 @@ theorem exists_two_exterior_palette_families
     have hLe : active.card ≤ ((A ∪ B)ᶜ : Finset V).card := card_le_card sdiff_subset
     exact (by exact_mod_cast hLe : (active.card:ℝ) ≤ ((A ∪ B)ᶜ : Finset V).card).trans hCount
   obtain ⟨P,hP,hDis,hInc,hFam⟩ :=
-    hPalette k ((le_max_right _ _).trans hN') M colour role active allowed E s large
+    hPalette k hN' M colour role active allowed E s large
       (by simp) hActiveCount
       hAllowed hSlots (fun i => (le_div_iff₀ hkR).mp (hFrac i)) hProper
       (fun x hx => by rw [hRow]; exact (mul_le_mul_of_nonneg_right hTheta hkR.le).trans (hActive x hx))
@@ -276,7 +287,7 @@ theorem exists_two_exterior_palette_families
       (fun b _ j _ => (exterior_family_weight_of_balanced_coloring balanced A B hAB colour (E b) j
         hProper hUsed (exterior_correction_families_meet_core M role (A ∪ B)
           (exteriorPaletteRole_core A B low _) b)).trans ((hCoverage j).trans hWeight))
-  refine ⟨θ,low,balanced,colour,k₁,k₂,P,hTheta,hUpper,hLowSub,hLowCard,hLow,hActive,hSide,hCol,hProper,
+  refine ⟨θ,low,balanced,colour,P,hTheta,hUpper,hLowSub,hLowCard,hLow,hActive,hSide,hCol,hProper,
     hk₁,hk₂,hEven₁,hEven₂,fun i => ⟨hFrac i,(hP i).1⟩,hUpper₁,hUpper₂,hSum,hFine,hCoarse,
     hDis,hGap,?_,?_,hFam,?_⟩
   · intro i x hx
@@ -299,5 +310,41 @@ theorem exists_two_exterior_palette_families
       mem_filter.mpr ⟨(mem_filter.mp hd).1,(hP i).2 (mem_filter.mp hd).2⟩
     rw [h] at hd'
     exact notMem_empty d hd'
+
+/-- Choose palette sizes when only their inequalities matter. -/
+theorem exists_two_exterior_palette_families
+    (q z : ℕ) (hq : 0 < q) (C Ccore β θ₀ : ℝ)
+    (hC : 0 ≤ C) (hβ : 0 < β) (hβOne : β ≤ 1) (hθ : 0 < θ₀) (hθβ : θ₀ ≤ β) :
+    let θmin := θ₀/(2^16*((z:ℝ)+1))^z
+    ∃ δ ζ : ℝ, 0 < δ ∧ 0 < ζ ∧ ∃ N : ℕ,
+    ∀ {V : Type*} [Fintype V] [DecidableEq V] {k : ℕ} {M : MultiGraph V}
+      (A B special : Finset V) (a : ℕ),
+      Nonempty (M.EdgeColoring k) →
+      N ≤ k → Disjoint A B → Even ((A ∪ B)ᶜ.card) →
+      (∀ v ∈ (A ∪ B)ᶜ, M.degree v = k) →
+      (∑ v ∈ A, M.degree v) = (∑ v ∈ B, M.degree v) →
+      (∀ v ∈ A, M.degree v ≤ a) →
+      (A.card:ℝ) ≤ Ccore*k → 4*Ccore*(a:ℝ) ≤ ζ*k →
+      (((A ∪ B)ᶜ.card):ℝ) ≤ C*k → special.card ≤ z →
+      let c (x : V) := M.degreeInto (A ∪ B) x
+      (∀ x ∈ (A ∪ B)ᶜ, x ∉ special → β*k ≤ (c x:ℝ)) →
+      ∃ (θ : ℝ) (low : Finset V) (balanced : M.EdgeColoring k)
+        (colour : Copies M → Fin k) (k₁ k₂ : ℕ) (P : Fin q ⊕ Fin 7 → Finset (Fin k)),
+        ExteriorPaletteCertificate q z k β θmin θ₀ δ M A B θ low balanced colour k₁ k₂ P := by
+  intro θmin
+  have hMin : 0 < θmin := by dsimp only [θmin]; positivity
+  obtain ⟨δ,hδ,Nsize,hSizes⟩ := exists_even_palette_sizes q hq β θmin hβ hMin
+  obtain ⟨ζ,hζ,Npalette,hPalette⟩ :=
+    exists_two_exterior_palette_families_with_sizes q z C Ccore β θ₀ δ hδ
+      hC hβOne hθ hθβ
+  refine ⟨δ,ζ,hδ,hζ,max Nsize Npalette,?_⟩
+  intro V _ _ k M A B special a hInitial hN hAB hEven hSat hBalance hDegree
+    hCoreSize hSmallDegree hCount hZ c hOrd
+  obtain ⟨k₁,k₂,hSizes'⟩ := hSizes k ((le_max_left _ _).trans hN)
+  have hFixed : ExteriorPaletteSizes q k k₁ k₂ β θmin δ := hSizes'
+  obtain ⟨θ,low,balanced,colour,P,hCert⟩ :=
+    hPalette A B special a hFixed hInitial ((le_max_right _ _).trans hN)
+      hAB hEven hSat hBalance hDegree hCoreSize hSmallDegree hCount hZ hOrd
+  exact ⟨θ,low,balanced,colour,k₁,k₂,P,hCert⟩
 
 end OverfullWork.ChenShan
