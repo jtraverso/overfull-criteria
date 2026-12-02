@@ -11,7 +11,8 @@ open scoped Classical
 
 variable {E L : Type*}
 
-private theorem square_chosen_circuit
+/-- A choice of one copy per bundle with distinct incident labels is a compatible circuit. -/
+theorem square_chosen_circuit
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
     (hSupport : IsCycleFourSupport ends F)
     (pick : Fin 4 → E) (hPick : ∀ j, pick j ∈ cycleFourBundle ends F j)
@@ -140,7 +141,9 @@ theorem cycleFour_cutAdmissible_sdiff_choice_iff
     rw [crossingCopies_cycleFour_adjacent_pair ends D hSupportD]
     exact hPair _ _ (hOpp q)
 
-private theorem admissible_sdiff_of_uniform_square_choice
+/-- Removing one copy per bundle keeps the uniform residual admissible
+when every tight class at its own vertex is hit. -/
+theorem admissible_sdiff_of_uniform_square_choice
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
     (hSupport : IsCycleFourSupport ends F) (hAdm : CutAdmissible ends label F)
     (m : ℕ) (hUniform : ∀ j, (cycleFourBundle ends F j).card = m)
@@ -208,14 +211,15 @@ private theorem admissible_sdiff_of_uniform_square_choice
       omega
   · omega
 
-/-- A monochromatic outgoing bundle at one vertex permits a removable
+/-- A monochromatic incident bundle at one vertex permits a removable
 quadrilateral. Its one selected copy per bundle keeps the residual
 bundle sizes uniform. -/
-theorem exists_removable_quadrilateral_of_uniform_cycleFour_mono
+theorem exists_removable_quadrilateral_of_uniform_cycleFour_mono_at_vertex
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
     (hSupport : IsCycleFourSupport ends F) (hAdm : CutAdmissible ends label F)
     (m : ℕ) (hm : 0 < m) (hUniform : ∀ j, (cycleFourBundle ends F j).card = m)
-    (i : Fin 4) (l₀ : L) (hMono : ∀ e ∈ cycleFourBundle ends F i, label i e = l₀) :
+    (i : Fin 4) (l₀ : L) (hMono : (∀ e ∈ cycleFourBundle ends F i, label i e = l₀) ∨
+      (∀ e ∈ cycleFourBundle ends F (i-1), label i e = l₀)) :
     ∃ D ⊆ F, D.card = 4 ∧ IsQuotientCircuit ends D ∧ RespectsIncidenceClasses ends label D ∧
       CutAdmissible ends label (F \ D) ∧
       ∀ j, (cycleFourBundle ends (F \ D) j).card = m-1 := by
@@ -245,16 +249,21 @@ theorem exists_removable_quadrilateral_of_uniform_cycleFour_mono
   obtain ⟨g,hg,hgN,hHitG⟩ := hStep (i+2) f (by rwa [h₂])
   obtain ⟨j,hj,hjN,hHitJ⟩ := hStep (i+3) g (by rwa [h₃])
   have hj' : j ∈ B (i-1) := by rwa [h₀]
-  obtain ⟨hMonoN,hMonoHit⟩ := mono_equal_bundle_compatible_and_hits (B i) (B (i-1)) (label i)
-    (by dsimp [B]; rw [hUniform,hUniform])
-    (fun l => by rw [hUniform]; exact (Nat.add_comm _ _).trans_le (hT i l))
-    l₀ hMono e j he hj'
-  have hHitE (l : L) (hl : Tight i l) : label i j = l ∨ label i e = l := by
-    have h := hMonoHit l (by
+  have hClose : label i j ≠ label i e ∧
+      ∀ l, Tight i l → label i j = l ∨ label i e = l := by
+    rcases hMono with hMono | hMono
+    · obtain ⟨hN,hCover⟩ := mono_equal_bundle_compatible_and_hits (B i) (B (i-1)) (label i)
+        (by dsimp [B]; rw [hUniform,hUniform])
+        (fun l => by rw [hUniform]; exact (Nat.add_comm _ _).trans_le (hT i l))
+        l₀ hMono e j he hj'
+      refine ⟨hN.symm,fun l hl => (hCover l ?_).symm⟩
       dsimp only [B,Tight] at *
       rw [hUniform,Nat.add_comm]
-      exact hl)
-    exact h.symm
+      exact hl
+    · obtain ⟨hN,hCover⟩ := mono_equal_bundle_compatible_and_hits (B (i-1)) (B i) (label i)
+        (by dsimp [B]; rw [hUniform,hUniform])
+        (fun l => by rw [hUniform]; exact hT i l) l₀ hMono j e hj' he
+      exact ⟨hN,fun l hl => hCover l (by simpa only [B,hUniform] using hl)⟩
   let pick (q : Fin 4) := if q = i then e else if q = i+1 then f else if q = i+2 then g else j
   have hDistinctIndices : ∀ i : Fin 4, i+1 ≠ i ∧ i+2 ≠ i ∧ i+2 ≠ i+1 ∧ i+3 ≠ i ∧
       i+3 ≠ i+1 ∧ i+3 ≠ i+2 := by decide
@@ -272,14 +281,14 @@ theorem exists_removable_quadrilateral_of_uniform_cycleFour_mono
     · rw [h,hp₃]; exact hj
   have hAllNe (q : Fin 4) : label q (pick (q-1)) ≠ label q (pick q) := by
     rcases hAll i q with h | h | h | h
-    · rw [h,h₀,hp₀,hp₃]; exact hMonoN.symm
+    · rw [h,h₀,hp₀,hp₃]; exact hClose.1
     · rw [h,h₁,hp₀,hp₁]; exact hfN
     · rw [h,h₂,hp₁,hp₂]; exact hgN
     · rw [h,h₃,hp₂,hp₃]; exact hjN
   have hHit (q : Fin 4) (l : L) (hl : Tight q l) :
       label q (pick (q-1)) = l ∨ label q (pick q) = l := by
     rcases hAll i q with h | h | h | h
-    · rw [h,h₀,hp₀,hp₃]; exact hHitE l (h ▸ hl)
+    · rw [h,h₀,hp₀,hp₃]; exact hClose.2 l (h ▸ hl)
     · rw [h,h₁,hp₀,hp₁]; exact hHitF l (h ▸ hl)
     · rw [h,h₂,hp₁,hp₂]; exact hHitG l (h ▸ hl)
     · rw [h,h₃,hp₂,hp₃]; exact hHitJ l (h ▸ hl)
@@ -287,13 +296,26 @@ theorem exists_removable_quadrilateral_of_uniform_cycleFour_mono
   exact ⟨univ.image pick,hSub,hCard,hCirc,hCompat,
     admissible_sdiff_of_uniform_square_choice ends label F hSupport hAdm m hUniform pick hPick hHit⟩
 
-/-- With uniform bundles and a constant label on an outgoing bundle,
+/-- A constant label in the outgoing bundle gives a removable quadrilateral. -/
+theorem exists_removable_quadrilateral_of_uniform_cycleFour_mono
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (hSupport : IsCycleFourSupport ends F) (hAdm : CutAdmissible ends label F)
+    (m : ℕ) (hm : 0 < m) (hUniform : ∀ j, (cycleFourBundle ends F j).card = m)
+    (i : Fin 4) (l₀ : L) (hMono : ∀ e ∈ cycleFourBundle ends F i, label i e = l₀) :
+    ∃ D ⊆ F, D.card = 4 ∧ IsQuotientCircuit ends D ∧ RespectsIncidenceClasses ends label D ∧
+      CutAdmissible ends label (F \ D) ∧
+      ∀ j, (cycleFourBundle ends (F \ D) j).card = m-1 :=
+  exists_removable_quadrilateral_of_uniform_cycleFour_mono_at_vertex ends label F hSupport hAdm
+    m hm hUniform i l₀ (Or.inl hMono)
+
+/-- With uniform bundles and a constant label on an incident bundle,
 the whole square decomposes into quadrilaterals. -/
-theorem exists_compatible_decomposition_of_uniform_cycleFour_mono
+theorem exists_compatible_decomposition_of_uniform_cycleFour_mono_at_vertex
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
     (hSupport : IsCycleFourSupport ends F) (hAdm : CutAdmissible ends label F)
     (m : ℕ) (hUniform : ∀ j, (cycleFourBundle ends F j).card = m)
-    (i : Fin 4) (l : L) (hMono : ∀ e ∈ cycleFourBundle ends F i, label i e = l) :
+    (i : Fin 4) (l : L) (hMono : (∀ e ∈ cycleFourBundle ends F i, label i e = l) ∨
+      (∀ e ∈ cycleFourBundle ends F (i-1), label i e = l)) :
     ∃ C : Fin m → Finset E,
       (∀ j, C j ⊆ F ∧ (C j).card = 4 ∧ IsQuotientCircuit ends (C j) ∧
         RespectsIncidenceClasses ends label (C j)) ∧ (∀ e ∈ F, ∃! j, e ∈ C j) := by
@@ -305,14 +327,15 @@ theorem exists_compatible_decomposition_of_uniform_cycleFour_mono
     exact ((card_pos.mpr ⟨e,hj⟩).ne' (hUniform j)).elim
   | succ m ih =>
     obtain ⟨D,hD,hCard,hCirc,hCompat,hAdm',hUniform'⟩ :=
-      exists_removable_quadrilateral_of_uniform_cycleFour_mono ends label F hSupport hAdm
+      exists_removable_quadrilateral_of_uniform_cycleFour_mono_at_vertex ends label F hSupport hAdm
         (m+1) (Nat.succ_pos _) hUniform i l hMono
     have hSupport' : IsCycleFourSupport ends (F \ D) := fun e he => hSupport e (mem_sdiff.mp he).1
-    have hMono' (e : E) (he : e ∈ cycleFourBundle ends (F \ D) i) : label i e = l := by
-      obtain ⟨he,hi⟩ := (mem_parallelBundle ends (F \ D) i (i+1) e).mp he
-      exact hMono e ((mem_parallelBundle ends F i (i+1) e).mpr ⟨(mem_sdiff.mp he).1,hi⟩)
+    have hMono' (j : Fin 4) (h : ∀ e ∈ cycleFourBundle ends F j, label i e = l)
+        (e : E) (he : e ∈ cycleFourBundle ends (F \ D) j) : label i e = l := by
+      obtain ⟨he,hi⟩ := (mem_parallelBundle ends (F \ D) j (j+1) e).mp he
+      exact h e ((mem_parallelBundle ends F j (j+1) e).mpr ⟨(mem_sdiff.mp he).1,hi⟩)
     obtain ⟨C,hC,hCover⟩ := ih (F \ D) hSupport' hAdm'
-      (fun j => by simpa using hUniform' j) hMono'
+      (fun j => by simpa using hUniform' j) (hMono.imp (hMono' i) (hMono' (i-1)))
     let G : Fin (m+1) → Finset E := Fin.cases D C
     refine ⟨G,?_,?_⟩
     · intro j
@@ -326,5 +349,17 @@ theorem exists_compatible_decomposition_of_uniform_cycleFour_mono
       · obtain ⟨j,hj,hUniq⟩ := hCover e (mem_sdiff.mpr ⟨he,h⟩)
         refine ⟨j.succ,hj,fun k => Fin.cases (fun hk => (h hk).elim) (fun t ht => ?_) k⟩
         exact congrArg Fin.succ (hUniq t ht)
+
+/-- A constant label on the outgoing bundle suffices for the uniform decomposition. -/
+theorem exists_compatible_decomposition_of_uniform_cycleFour_mono
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (hSupport : IsCycleFourSupport ends F) (hAdm : CutAdmissible ends label F)
+    (m : ℕ) (hUniform : ∀ j, (cycleFourBundle ends F j).card = m)
+    (i : Fin 4) (l : L) (hMono : ∀ e ∈ cycleFourBundle ends F i, label i e = l) :
+    ∃ C : Fin m → Finset E,
+      (∀ j, C j ⊆ F ∧ (C j).card = 4 ∧ IsQuotientCircuit ends (C j) ∧
+        RespectsIncidenceClasses ends label (C j)) ∧ (∀ e ∈ F, ∃! j, e ∈ C j) :=
+  exists_compatible_decomposition_of_uniform_cycleFour_mono_at_vertex ends label F hSupport hAdm
+    m hUniform i l (Or.inl hMono)
 
 end OverfullWork.ChenShan

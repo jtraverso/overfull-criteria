@@ -182,7 +182,8 @@ theorem even_admissible_separator_side [DecidableEq Q]
     unfold classCutCopies at ho ⊢
     rwa [hZ] at ho
 
-private theorem combine_separator_decompositions
+/-- Combine compatible circuit decompositions on disjoint sets of copies. -/
+theorem combine_disjoint_compatible_decompositions
     (ends : E → Q × Q) (label : Q → E → L) (A B : Finset E)
     (hDis : Disjoint A B)
     (m n : ℕ) (C : Fin m → Finset E) (D : Fin n → Finset E)
@@ -262,7 +263,7 @@ theorem exists_compatible_decomposition_of_small_separator [DecidableEq Q] [Fint
     rw [Finset.disjoint_left]
     intro e he hf
     exact (mem_sdiff.mp hf).2 he
-  simpa only [hUnion] using combine_separator_decompositions ends label A B hDis
+  simpa only [hUnion] using combine_disjoint_compatible_decompositions ends label A B hDis
     m n C D hC hD hCA hDB
 
 /-- A disconnected quotient, or a quotient disconnected by deleting
