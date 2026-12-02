@@ -187,6 +187,44 @@ theorem exists_compatible_decomposition_of_three_part_path [Fintype L]
       | inl i => exact (hDis e ((hD i).1 hi) heB).elim
       | inr i => exact congrArg Sum.inr (hUnique i hi)
 
+/-- Count the removed and surviving copies of a cut and one of its
+incidence classes. All counts retain the original copy labels. -/
+theorem cut_copy_counts_sdiff (ends : E → Q × Q) (label : Q → E → L)
+    (F C : Finset E) (hC : C ⊆ F) (X : Finset Q) (v : Q) (l : L) :
+    ((crossingCopies ends (F \ C) X).card + (crossingCopies ends C X).card =
+      (crossingCopies ends F X).card) ∧
+    ((classCutCopies ends label (F \ C) X v l).card +
+      (classCutCopies ends label C X v l).card = (classCutCopies ends label F X v l).card) := by
+  have hSub (e : E) (he : e ∈ C) : e ∈ F := hC he
+  have hCut :
+      (crossingCopies ends (F \ C) X).card + (crossingCopies ends C X).card =
+        (crossingCopies ends F X).card := by
+    let B := crossingCopies ends F X
+    have hDiff : crossingCopies ends (F \ C) X = B \ C := by
+      ext e
+      simp [crossingCopies,B]
+      grind
+    have hInter : crossingCopies ends C X = B ∩ C := by
+      ext e
+      simp [crossingCopies,B]
+      grind
+    rw [hDiff,hInter,card_sdiff_add_card_inter]
+  have hClass :
+      (classCutCopies ends label (F \ C) X v l).card +
+        (classCutCopies ends label C X v l).card =
+        (classCutCopies ends label F X v l).card := by
+    let B := classCutCopies ends label F X v l
+    have hDiff : classCutCopies ends label (F \ C) X v l = B \ C := by
+      ext e
+      simp [classCutCopies,quotientIncidences,crossingCopies,B]
+      grind
+    have hInter : classCutCopies ends label C X v l = B ∩ C := by
+      ext e
+      simp [classCutCopies,quotientIncidences,crossingCopies,B]
+      grind
+    rw [hDiff,hInter,card_sdiff_add_card_inter]
+  exact ⟨hCut,hClass⟩
+
 /-- A compatible circuit can be removed from an admissible even
 quotient on at most three vertices exactly when it hits every tight
 class on each singleton cut it crosses. Classes at other vertices
@@ -202,34 +240,6 @@ theorem cutAdmissible_sdiff_circuit_iff_of_order_le_three [Fintype Q] [Decidable
         2 * (classCutCopies ends label F {q} v l).card =
           (crossingCopies ends F {q}).card →
         (classCutCopies ends label C {q} v l).Nonempty := by
-  have hSub (e : E) (he : e ∈ C) : e ∈ F := hC he
-  have hCut (q : Q) :
-      (crossingCopies ends (F \ C) {q}).card + (crossingCopies ends C {q}).card =
-        (crossingCopies ends F {q}).card := by
-    let B := crossingCopies ends F {q}
-    have hDiff : crossingCopies ends (F \ C) {q} = B \ C := by
-      ext e
-      simp [crossingCopies,B]
-      grind
-    have hInter : crossingCopies ends C {q} = B ∩ C := by
-      ext e
-      simp [crossingCopies,B]
-      grind
-    rw [hDiff,hInter,card_sdiff_add_card_inter]
-  have hClass (q v : Q) (l : L) :
-      (classCutCopies ends label (F \ C) {q} v l).card +
-        (classCutCopies ends label C {q} v l).card =
-        (classCutCopies ends label F {q} v l).card := by
-    let B := classCutCopies ends label F {q} v l
-    have hDiff : classCutCopies ends label (F \ C) {q} v l = B \ C := by
-      ext e
-      simp [classCutCopies,quotientIncidences,crossingCopies,B]
-      grind
-    have hInter : classCutCopies ends label C {q} v l = B ∩ C := by
-      ext e
-      simp [classCutCopies,quotientIncidences,crossingCopies,B]
-      grind
-    rw [hDiff,hInter,card_sdiff_add_card_inter]
   have hCutEven (q : Q) : Even (crossingCopies ends F {q}).card := by
     rw [crossingCopies_singleton_eq_incident ends F q hLoop]
     exact hEven q
@@ -241,14 +251,12 @@ theorem cutAdmissible_sdiff_circuit_iff_of_order_le_three [Fintype Q] [Decidable
   rw [cutAdmissible_iff_singletons_of_order_le_three ends label (F \ C) hOrder]
   constructor
   · intro h q v l hNe hTight
-    have hc := hCut q
-    have ha := hClass q v l
+    obtain ⟨hc,ha⟩ := cut_copy_counts_sdiff ends label F C hC {q} v l
     have hnew := h q v l
     have htwo := hCircCount q hNe
     exact card_pos.mp (by omega)
   · intro h q v l
-    have hc := hCut q
-    have ha := hClass q v l
+    obtain ⟨hc,ha⟩ := cut_copy_counts_sdiff ends label F C hC {q} v l
     have hold := hAdm {q} v l
     by_cases hNe : (crossingCopies ends C {q}).Nonempty
     · have htwo := hCircCount q hNe
@@ -261,7 +269,7 @@ theorem cutAdmissible_sdiff_circuit_iff_of_order_le_three [Fintype Q] [Decidable
     · have hz := card_eq_zero.mpr (not_nonempty_iff_eq_empty.mp hNe)
       omega
 
-private theorem even_sdiff_compatible_circuit
+theorem even_sdiff_compatible_circuit
     (ends : E → Q × Q) (F C : Finset E) (hSub : C ⊆ F)
     (hEven : ∀ q, Even (quotientIncidences ends F q).card) (hC : IsQuotientCircuit ends C) :
     ∀ q, Even (quotientIncidences ends (F \ C) q).card := by
@@ -290,22 +298,17 @@ private theorem even_sdiff_compatible_circuit
   rw [Nat.even_iff]
   omega
 
-/-- The decomposition on at most three vertices reduces to finding one
-compatible circuit hitting the tight classes on the cuts it crosses.
-The recursive call stays on the same vertex set and deletes actual copies. -/
-theorem exists_compatible_decomposition_of_removable_circuit [Fintype Q] [DecidableEq Q]
+/-- Induction on copies. A removable compatible circuit yields
+a decomposition when every nonempty even admissible residual
+has such a circuit. -/
+theorem exists_compatible_decomposition_of_admissible_deletion
     (ends : E → Q × Q) (label : Q → E → L) (F : Finset E)
-    (hOrder : Fintype.card Q ≤ 3)
-    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
     (hEven : ∀ q, Even (quotientIncidences ends F q).card)
     (hAdm : CutAdmissible ends label F)
     (hFind : ∀ A ⊆ F, A.Nonempty → (∀ q, Even (quotientIncidences ends A q).card) →
       CutAdmissible ends label A →
       ∃ C ⊆ A, IsQuotientCircuit ends C ∧ RespectsIncidenceClasses ends label C ∧
-        ∀ q v l, (crossingCopies ends C {q}).Nonempty →
-          2 * (classCutCopies ends label A {q} v l).card =
-            (crossingCopies ends A {q}).card →
-          (classCutCopies ends label C {q} v l).Nonempty) :
+        CutAdmissible ends label (A \ C)) :
     ∃ (k : ℕ) (C : Fin k → Finset E),
       (∀ i, C i ⊆ F ∧ IsQuotientCircuit ends (C i) ∧ RespectsIncidenceClasses ends label (C i)) ∧
       (∀ e ∈ F, ∃! i, e ∈ C i) := by
@@ -319,9 +322,7 @@ theorem exists_compatible_decomposition_of_removable_circuit [Fintype Q] [Decida
   rename_i A ih
   intro hA hAEven hAAdm
   by_cases hNe : A.Nonempty
-  · obtain ⟨C,hC,hCirc,hCompat,hTight⟩ := hFind A hA hNe hAEven hAAdm
-    have hResidual := (cutAdmissible_sdiff_circuit_iff_of_order_le_three ends label A C
-      hOrder (fun e he => hLoop e (hA he)) hC hCirc hAEven hAAdm).mpr hTight
+  · obtain ⟨C,hC,hCirc,hCompat,hResidual⟩ := hFind A hA hNe hAEven hAAdm
     have hSub : A \ C ⊂ A := by
       refine Finset.ssubset_iff_subset_ne.mpr ⟨sdiff_subset,?_⟩
       obtain ⟨e,he⟩ := hCirc.1
@@ -344,5 +345,31 @@ theorem exists_compatible_decomposition_of_removable_circuit [Fintype Q] [Decida
         refine ⟨j.succ,hj,fun i => Fin.cases (fun hi => (heC hi).elim) (fun l hl => ?_) i⟩
         exact congrArg Fin.succ (hUnique l hl)
   · exact ⟨0,Fin.elim0,fun i => i.elim0,fun e he => (hNe ⟨e,he⟩).elim⟩
+
+/-- The decomposition on at most three vertices reduces to finding one
+compatible circuit hitting the tight classes on the cuts it crosses.
+The recursive call stays on the same vertex set and deletes actual copies. -/
+theorem exists_compatible_decomposition_of_removable_circuit [Fintype Q] [DecidableEq Q]
+    (ends : E → Q × Q) (label : Q → E → L) (F : Finset E)
+    (hOrder : Fintype.card Q ≤ 3)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
+    (hEven : ∀ q, Even (quotientIncidences ends F q).card)
+    (hAdm : CutAdmissible ends label F)
+    (hFind : ∀ A ⊆ F, A.Nonempty → (∀ q, Even (quotientIncidences ends A q).card) →
+      CutAdmissible ends label A →
+      ∃ C ⊆ A, IsQuotientCircuit ends C ∧ RespectsIncidenceClasses ends label C ∧
+        ∀ q v l, (crossingCopies ends C {q}).Nonempty →
+          2 * (classCutCopies ends label A {q} v l).card =
+            (crossingCopies ends A {q}).card →
+          (classCutCopies ends label C {q} v l).Nonempty) :
+    ∃ (k : ℕ) (C : Fin k → Finset E),
+      (∀ i, C i ⊆ F ∧ IsQuotientCircuit ends (C i) ∧ RespectsIncidenceClasses ends label (C i)) ∧
+      (∀ e ∈ F, ∃! i, e ∈ C i) := by
+  apply exists_compatible_decomposition_of_admissible_deletion ends label F hEven hAdm
+  intro A hA hNe hAEven hAAdm
+  obtain ⟨C,hC,hCirc,hCompat,hTight⟩ := hFind A hA hNe hAEven hAAdm
+  refine ⟨C,hC,hCirc,hCompat,?_⟩
+  exact (cutAdmissible_sdiff_circuit_iff_of_order_le_three ends label A C hOrder
+    (fun e he => hLoop e (hA he)) hC hCirc hAEven hAAdm).mpr hTight
 
 end OverfullWork.ChenShan
