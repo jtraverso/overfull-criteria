@@ -65,6 +65,7 @@ theorem assemble_original_chord_round (Z : Finset V) (H U : Digraph ↥Zᶜ) (E 
       (∀ i, T i ≤ P) ∧ (∀ x y, P.Adj x y → ∃! i, (T i).Adj x y) ∧
       (∀ i, IsDirectedPathSystem (T i) ∧ CoversExceptional (T i) Z) ∧
       (∀ i x y, (T i).Adj x y → x ∈ Z → y ∉ Z) ∧
+      (∀ i, C i ≤ T i) ∧
       ∀ i, basicExceptionalPathSystem (T i) Z = D i ⊔ (M i ⊔ basicExceptionalPathSystem (C i) Z) := by
   intro e P hDis
   let L (i : J) := liftDirectedPair e e (D i ⊔ M i)
@@ -87,7 +88,7 @@ theorem assemble_original_chord_round (Z : Finset V) (H U : Digraph ↥Zᶜ) (E 
         exact he.imp (fun ⟨a,ha⟩ => ⟨a,Or.inr ha⟩) (fun ⟨a,ha⟩ => ⟨a,Or.inr ha⟩)
       · exact hApartM i x (Or.inr ⟨y,hm⟩) he)
   refine ⟨T,hPart.1,hPart.2,fun i => ⟨(hSystem i).1,(hSystem i).2.1⟩,
-    fun i => (hSystem i).2.2.1,?_⟩
+    fun i => (hSystem i).2.2.1,fun i => le_sup_right,?_⟩
   intro i
   exact (hSystem i).2.2.2.trans (sup_assoc ..)
 

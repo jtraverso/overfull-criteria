@@ -68,8 +68,10 @@ theorem prepare_chord_systems_from_interval_cells
       ≤ 2*g^2*Fintype.card ↥Zᶜ/(b*10)) →
     (∀ a i x, (∑ p : Arc (basic a i), if c p.val.1 = x then (1:ℕ) else 0) =
       ∑ p : Arc (basic a i), if c p.val.2 = s x then (1:ℕ) else 0) →
-    Nonempty (PreparedChordSystems (liftDirectedPair e e H ⊔ liftDirectedPair e e U ⊔ E)
-      Z c s (scale+2*(ell*(13*scale))) (Fin (r*(b*10)))) := by
+    ∃ Q : PreparedChordSystems (liftDirectedPair e e H ⊔ liftDirectedPair e e U ⊔ E)
+      Z c s (scale+2*(ell*(13*scale))) (Fin (r*(b*10))),
+      ∃ mark : (Fin r × (Fin f × (S × Fin t))) ≃ Fin (r*(b*10)),
+        ∀ i, C i.1 i.2 ≤ Q.system (mark i) := by
   classical
   intro basic support c e rotate U E hHU hDis hSupport hTouch hBalance
   have hFactors := partition_regular_residue_with_permutations H r d hReg hLoop coarse
@@ -100,8 +102,9 @@ theorem prepare_chord_systems_from_interval_cells
     exact disjoint_iff_inf_le.mp (hDisC (a',i') (a,i) (fun he => hne (congrArg Prod.fst he)))
       ⟨hi',hi⟩
   let W (a : Fin r) := liftDirectedPair e e (U' a ⊔ F a) ⊔ E' a
-  have hRounds (a : Fin r) : Nonempty
-      (PreparedChordSystems (W a) Z c s (scale+2*(ell*(13*scale))) (Fin (b*10))) := by
+  have hRounds (a : Fin r) :
+      ∃ Q : PreparedChordSystems (W a) Z c s (scale+2*(ell*(13*scale))) (Fin (b*10)),
+      ∃ assign : Fin (b*10) ≃ Fin f × (S × Fin t), ∀ i, C a (assign i) ≤ Q.system i := by
     obtain ⟨assign,hLocal,hSeparated⟩ := assign_exceptional_systems_to_ordered_residue
       (P a) next A owner cells (support a) slot u hSlots hCount hCoarse hFine ht
       hOwner hOwnerSize hCellSub hApart (hSupport a)
@@ -119,7 +122,7 @@ theorem prepare_chord_systems_from_interval_cells
       apply hDis.mono ?_ (hE a)
       rw [lift_directed_pair_sup, sup_comm]
       exact sup_le_sup (liftDirectedPair_mono e e (hF a)) (liftDirectedPair_mono e e (hU a))
-    apply prepare_original_chord_round Z rank quarter parent s root (σ a) (F a) coarse
+    have hPrepared := prepare_original_chord_round Z rank quarter parent s root (σ a) (F a) coarse
       (P a) (E' a) D walkOwner Q (banks a) hCycle (hσ a) hPos (by omega) hScale hRoom
       hWalkSize hWalkCell
       (fun j p q hp x => hBank j _ _ (fun he => hp (congrArg Prod.snd (finProdFinEquiv.injective he))) x)
@@ -127,17 +130,32 @@ theorem prepare_chord_systems_from_interval_cells
       (fun i => le_iSup (C a) (assign i)) hDO (fun i => hC a (assign i))
       (fun i => hNo a (assign i))
       (hHU.symm.mono (hU a) (hF a)) hRoundDis hLocal
-      ?_ (fun i => hTouch a (assign i)) (fun i => hBalance a (assign i))
-    intro i j hij
-    letI : DecidableEq ↥Zᶜ := Classical.decEq _
-    have hFootprint (G₁ G₂ : Digraph ↥Zᶜ) :
-        finiteSatisfying (IncidentTo (G₁ ⊔ G₂)) =
-          finiteSatisfying (IncidentTo G₁) ∪ finiteSatisfying (IncidentTo G₂) := by
-      simpa only [true_and] using chord_footprint_sup G₁ G₂ (fun _ => True)
-    simpa only [hFootprint] using hSeparated i j hij
+      (by
+        intro i j hij
+        letI : DecidableEq ↥Zᶜ := Classical.decEq _
+        have hFootprint (G₁ G₂ : Digraph ↥Zᶜ) :
+            finiteSatisfying (IncidentTo (G₁ ⊔ G₂)) =
+              finiteSatisfying (IncidentTo G₁) ∪ finiteSatisfying (IncidentTo G₂) := by
+          simpa only [true_and] using chord_footprint_sup G₁ G₂ (fun _ => True)
+        simpa only [hFootprint] using hSeparated i j hij)
+      (fun i => hTouch a (assign i)) (fun i => hBalance a (assign i))
+    obtain ⟨ready,hKeep⟩ := hPrepared
+    exact ⟨ready,assign,hKeep⟩
   obtain ⟨hW,hWO⟩ := combine_chord_round_arc_owners Z H U E F U' E' hHU
     hF hU hE (fun x y => (hFO x y).mp) (fun x y => (hUO x y).mp) hEO hDis
-  exact ⟨(combine_prepared_chord_rounds _ W Z c s _ (fun a => Classical.choice (hRounds a))
-    hW hWO).reindex finProdFinEquiv.symm⟩
+  choose ready assign hKeep using hRounds
+  let e₀ : Fin r × Fin (b*10) ≃ Fin (r*(b*10)) := finProdFinEquiv
+  let marks : (Fin r × (Fin f × (S × Fin t))) ≃ Fin r × Fin (b*10) := {
+    toFun := fun i => (i.1,(assign i.1).symm i.2)
+    invFun := fun i => (i.1,assign i.1 i.2)
+    left_inv := fun i => Prod.ext rfl ((assign i.1).apply_symm_apply i.2)
+    right_inv := fun i => Prod.ext rfl ((assign i.1).symm_apply_apply i.2) }
+  refine ⟨(combine_prepared_chord_rounds _ W Z c s _ ready hW hWO).reindex e₀.symm,
+    marks.trans e₀,?_⟩
+  intro i
+  change C i.1 i.2 ≤ (ready (e₀.symm (e₀ (marks i))).1).system (e₀.symm (e₀ (marks i))).2
+  rw [e₀.symm_apply_apply]
+  change C i.1 i.2 ≤ (ready i.1).system ((assign i.1).symm i.2)
+  simpa only [Equiv.apply_symm_apply] using hKeep i.1 ((assign i.1).symm i.2)
 
 end OverfullWork.DirectedRobustExpansion

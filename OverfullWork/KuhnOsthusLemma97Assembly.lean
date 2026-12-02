@@ -42,6 +42,7 @@ theorem kuhn_osthus_lemma_9_7_of_prepared_rounds (ρ : ℝ) (hρ : 0 < ρ) (hρ1
         P ≤ matchingUnion F ∧ matchingUnion F ≤ P ⊔ B ∧
         (∀ i, basicExceptionalPathSystem (Q.system i) Z ≤
           basicExceptionalPathSystem (matchingUnion (fun _ : Fin 1 => F (finProdFinEquiv i))) Z) ∧
+        (∀ i, Q.system i ≤ ⟨fun x y => F (finProdFinEquiv i) x = y⟩) ∧
         let D := ((U ⊔ E) ⊔ B) \ matchingUnion F
         D = (P ⊔ B) \ matchingUnion F ∧
         (∀ x y, D.Adj x y → ∃ a b : ↥Zᶜ, a.val = x ∧ b.val = y ∧ c b = next (c a)) ∧
@@ -80,7 +81,8 @@ theorem kuhn_osthus_lemma_9_7_of_prepared_rounds (ρ : ℝ) (hρ : 0 < ρ) (hρ1
   obtain ⟨hRB,hEq,hDegrees⟩ :=
     chord_round_residue_degrees B H U E Z F (r₁+r₂+r+r₃) hPack hAll hR hDeg
   rw [chord_residue_degree_formula r₁ r₂ r r₃ q s hq hs] at hDegrees
-  exact ⟨F,hC,hPack,hAll,hR,hBasic,hEq,fun x y h => hSupp x y (hRB h),hDegrees⟩
+  exact ⟨F,hC,hPack,hAll,hR,hBasic,(fun i _ _ h => hKeep (e i) _ _
+    (by simpa only [S,PreparedChordSystems.reindex,e.symm_apply_apply] using h)),hEq,fun x y h => hSupp x y (hRB h),hDegrees⟩
 
 /-- The residue sent to the cycle absorber has a factorization in
 which every permutation follows the base successor. -/

@@ -54,8 +54,8 @@ theorem prepare_original_chord_round {n b g count cap scale ell k m : ℕ} [NeZe
     (∀ i x, (finiteSatisfying (fun v => c v = x ∧ IncidentTo (basic i) v)).card ≤ cap) →
     (∀ i x, (∑ a : Arc (basic i), if c a.val.1 = x then (1:ℕ) else 0) =
       ∑ a : Arc (basic i), if c a.val.2 = s x then (1:ℕ) else 0) →
-    Nonempty (PreparedChordSystems (liftDirectedPair e e (U ⊔ H) ⊔ E) Z c s
-      (scale+2*(ell*(13*scale))) (Fin (b*10))) := by
+    ∃ Q : PreparedChordSystems (liftDirectedPair e e (U ⊔ H) ⊔ E) Z c s
+      (scale+2*(ell*(13*scale))) (Fin (b*10)), ∀ i, C i ≤ Q.system i := by
   intro basic c e U hUH hDis hCApart hSep hTouch hBalance
   let slot : Fin b × Fin 10 ≃ Fin (b*10) := finProdFinEquiv
   obtain ⟨D,hPart,hLe,hAway,hReady⟩ := prepare_basic_chord_round rank quarter parent s root σ H

@@ -62,8 +62,10 @@ theorem prepare_chord_systems_from_wound_factors {V : Type*} [Fintype V]
       (∀ x, inDegree (induced H Zᶜ) x = r ∧ outDegree (induced H Zᶜ) x = r) →
       (∀ x, ¬ H.Adj x x) →
       Disjoint H (liftDirectedPair e e U) → Disjoint (H ⊔ liftDirectedPair e e U) E →
-      Nonempty (PreparedChordSystems (H ⊔ liftDirectedPair e e U ⊔ E)
-        Z c s K (Fin r × Fin (f*k))) := by
+      ∃ P : PreparedChordSystems (H ⊔ liftDirectedPair e e U ⊔ E)
+        Z c s K (Fin r × Fin (f*k)),
+        ∃ mark : (Fin (r*t) × (Fin p × Fin f)) ≃ Fin r × Fin (f*k),
+          ∀ a, (F a.1 a.2).digraph ≤ P.system (mark a) := by
   obtain ⟨z,hz⟩ := Nat.exists_eq_add_of_le hWalkSize
   have hw : w = z+2 := by omega
   clear hz
@@ -177,6 +179,20 @@ theorem prepare_chord_systems_from_wound_factors {V : Type*} [Fintype V]
     (fun i j v hv => by simpa only [mem_union] using (hData i j).2.2.2.1 hv)
     (fun i j x => ((hData i j).2.2.2.2.1 x).trans hTouch') (fun i j x => by
       convert (hData i j).2.2.2.2.2 x using 1 <;> apply sum_congr rfl <;> intro z _ <;> split_ifs <;> rfl)
-  exact ⟨hPrepared.some.reindex (finProdFinEquiv.trans (finCongr (congrArg (r*·) hBC.symm)))⟩
+  obtain ⟨prepared,mark,hMark⟩ := hPrepared
+  let outIndex : Fin r × Fin (f*k) ≃ Fin (r*(b*10)) :=
+    finProdFinEquiv.trans (finCongr (congrArg (r*·) hBC.symm))
+  let inIndex : (Fin (r*t) × (Fin p × Fin f)) ≃ (Fin r × (Fin f × (Fin p × Fin t))) := {
+    toFun := fun a => ((finProdFinEquiv.symm a.1).1,a.2.2,a.2.1,(finProdFinEquiv.symm a.1).2)
+    invFun := fun a => (finProdFinEquiv (a.1,a.2.2.2),a.2.2.1,a.2.1)
+    left_inv := by rintro ⟨i,p,f⟩; simp only [Prod.mk.eta,Equiv.apply_symm_apply]
+    right_inv := by rintro ⟨i,f,p,j⟩; simp only [Equiv.symm_apply_apply] }
+  refine ⟨prepared.reindex outIndex,(inIndex.trans mark).trans outIndex.symm,?_⟩
+  intro a
+  change (F a.1 a.2).digraph ≤ prepared.system (outIndex (outIndex.symm (mark (inIndex a))))
+  rw [outIndex.apply_symm_apply]
+  have h := hMark (inIndex a)
+  change (F (finProdFinEquiv (finProdFinEquiv.symm a.1)) a.2).digraph ≤ _ at h
+  simpa only [Equiv.apply_symm_apply] using h
 
 end OverfullWork.DirectedRobustExpansion

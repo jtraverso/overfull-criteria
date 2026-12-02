@@ -223,7 +223,9 @@ theorem kuhn_osthus_lemma_11_2_from_physical_reserves (ρ : ℝ) (hρ : 0 < ρ) 
       (fun i j h => F.apart (factorIndex.symm.injective.ne h))
     dsimp only at hRounds
     rw [hU',hE'] at hRounds
-    exact hRounds H hSupp hReg (fun v h => hLoop v (hH h).1) hHU (disjoint_sup_left.mpr ⟨hHE,hUDis⟩)
+    obtain ⟨prepared,_,_⟩ :=
+      hRounds H hSupp hReg (fun v h => hLoop v (hH h).1) hHU (disjoint_sup_left.mpr ⟨hHE,hUDis⟩)
+    exact ⟨prepared⟩
   have hRoom : r*(f*k) ≤ r₁+r₂+r+r₃ := by
     rw [hChord]
     exact hQr.trans (by omega)

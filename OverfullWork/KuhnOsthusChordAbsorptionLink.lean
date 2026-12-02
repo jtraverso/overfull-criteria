@@ -177,7 +177,7 @@ theorem kuhn_osthus_lemma_11_2_from_prepared_chord_rounds (ρ : ℝ)
   refine ⟨N,?_⟩
   intro W _ n B H U E Z c r f q r₁ r₂ r₃ m K ε t s A X e Q hm hε hη hK hSize hScale
     hq ht hCard hPairs hDis hSupp hDeg P L hAbsorb hBlocks hApart
-  obtain ⟨C,hCycle,hDisC,_,hC,hBasic,hD,hNext,hDegree⟩ := hN B H U E Z c r f q r₁ r₂ r₃ m K ε
+  obtain ⟨C,hCycle,hDisC,_,hC,hBasic,_,hD,hNext,hDegree⟩ := hN B H U E Z c r f q r₁ r₂ r₃ m K ε
     Q hm hε hη hK hSize hScale hq ht hCard hPairs hDis hSupp hDeg
   rw [hD] at hNext hDegree
   obtain ⟨F,hF,hDisF,hCycleF,hLeft,hRight⟩ := kuhn_osthus_lemma_11_2_of_ambient_chord_pack

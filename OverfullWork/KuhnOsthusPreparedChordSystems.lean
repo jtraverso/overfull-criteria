@@ -93,16 +93,16 @@ theorem exists_prepared_chord_systems (Z : Finset V) (H U : Digraph ↥Zᶜ) (E 
     let e : ↥Zᶜ ↪ V := Function.Embedding.subtype (· ∈ Zᶜ)
     let P := liftDirectedPair e e (U ⊔ H) ⊔ E
     Disjoint (liftDirectedPair e e (U ⊔ H)) E →
-    Nonempty (PreparedChordSystems P Z c s K J) := by
+    ∃ Q : PreparedChordSystems P Z c s K J, ∀ i, C i ≤ Q.system i := by
   intro e P hDis
   have hD (i : J) : IsDirectedPathSystem (D i) := by
     have h := (hBasic i).1
     exact ⟨fun x hx => h.acyclic x (Relation.TransGen.mono (fun _ _ he => Or.inl he) x x hx),
       fun a b => h.out_unique (Or.inl a) (Or.inl b),
       fun a b => h.in_unique (Or.inl a) (Or.inl b)⟩
-  obtain ⟨Q,hLe,hOwn,hPath,hNo',hEq⟩ := assemble_original_chord_round Z H U E M D C
+  obtain ⟨Q,hLe,hOwn,hPath,hNo',hMarked,hEq⟩ := assemble_original_chord_round Z H U E M D C
     hDU hMH hCE hU hH hE hUH hD hM hC hNo hApartD hApartM hDis
-  refine ⟨⟨Q,hLe,hOwn,fun i => (hPath i).1,fun i => (hPath i).2,hNo',?_,?_⟩⟩
+  refine ⟨⟨Q,hLe,hOwn,fun i => (hPath i).1,fun i => (hPath i).2,hNo',?_,?_⟩,hMarked⟩
   · intro i
     rw [hEq]
     exact (hBasic i).2.1
