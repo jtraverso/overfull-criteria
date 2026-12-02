@@ -82,6 +82,16 @@ private theorem weighted_edge_count (M : I → SimpleGraph V) (weight : I → �
   rw [sum_comm]
   exact sum_congr rfl (fun e _ => hMarg e)
 
+/-- Summing the edge marginals over a cut counts every crossing copy. -/
+theorem matching_marginals_give_cut_sum
+    (G : MultiGraph V) (M : I → SimpleGraph V) (weight : I → ℝ)
+    (hMarg : ∀ e : Sym2 V, (∑ i, if e ∈ (M i).edgeFinset then weight i else 0) = G.mult e)
+    (X : Finset V) :
+    (∑ i, weight i * ((M i).edgeFinset.filter (boundaryCrosses X)).card) = (G.cutSize X:ℝ) := by
+  rw [weighted_edge_count M weight G hMarg (boundaryCrosses X)]
+  simp only [← hasEndpointsIn_compl,← Nat.cast_sum]
+  rw [sum_mult_between G X Xᶜ (Finset.disjoint_left.mpr (fun _ hx hy => (mem_compl.mp hy) hx)),cutSize]
+
 set_option maxHeartbeats 650000 in
 /-- Equation (5.18). A scaled decomposition with unit marginal mass
 on each edge copy yields exactly the grouped cut count plus the
@@ -110,12 +120,7 @@ theorem boundary_pattern_weighted_cut_identity
     (fun P => boundaryPatternCut P T a b) K hSub hMod
     (fun i => boundary_compressed_cut_is_pattern_statistic (M i) A B X a b hAB hA hB
       (hPerfect i) (K i) (hSub i) (hMod i))
-  have hSum :
-      (∑ i, weight i * ((M i).edgeFinset.filter (boundaryCrosses X)).card) =
-        (G.cutSize X:ℝ) := by
-    rw [weighted_edge_count M weight G hMarg (boundaryCrosses X)]
-    simp only [← hasEndpointsIn_compl,← Nat.cast_sum]
-    rw [sum_mult_between G X Xᶜ (Finset.disjoint_left.mpr (fun _ hx hy => (mem_compl.mp hy) hx)),cutSize]
+  have hSum := matching_marginals_give_cut_sum G M weight hMarg X
   have hJoin : (∑ i, weight i * (J i).card) =
       ((∑ x ∈ A, ∑ y ∈ B, G.mult s(x,y)):ℝ) := by
     simp only [J,edgeFinset_between_eq_filter]
