@@ -2,6 +2,7 @@ module
 
 public import OverfullWork.ChenShanRecutPackingHost
 public import OverfullWork.ChenShanPackedCrossingAbsorption
+public import OverfullWork.ChenShanCompletedMarkedFamilies
 
 @[expose] public section
 
@@ -48,6 +49,7 @@ def RecutPackedCycles (ρ ξ εFinal d₀ : ℝ) (k g : ℕ) : Prop :=
     let k' := k-(q*(2*rounds.r₃)+7*(2*rounds.rDiamond))
     let edges := crossingPhysicalEdges G A B
     F ≤ Hc ∧ Habs ≤ P.reserve 0 ∧ CA ≤ Habs ∧ Q ≤ induced (Habs \ CA) (Uᶜ)ᶜ ∧
+    q*(2*rounds.r₃)+7*(2*rounds.rDiamond) ≤ k ∧
     ∃ C : N.EdgeColoring k',
     ∃ (Pck : CrossingMatchingHistory (crossingExteriorOmissions C A)
         (crossingExteriorOmissions C B) (fun x y => (x,y) ∈ edges) (range k'))
@@ -56,12 +58,13 @@ def RecutPackedCycles (ρ ξ εFinal d₀ : ℝ) (k g : ℕ) : Prop :=
       (∀ v, inDegree D v = rounds.r ∧ outDegree D v = rounds.r) ∧
       let inc := (Equiv.Finset.union A B hAB).toEmbedding.trans (Function.Embedding.subtype (· ∈ U))
       let J := liftDirectedPair inc inc D
+      (∀ x y : ↥(Uᶜ)ᶜ, (induced J (Uᶜ)ᶜ ⊔ induced CA (Uᶜ)ᶜ ⊔ Q).Adj x y →
+        (x.val ∈ A ∧ y.val ∈ B) ∨ (x.val ∈ B ∧ y.val ∈ A)) ∧
       ∃ (CA' : Digraph V) (Pc : PaletteSpecialFactorReplacement
           (paletteWitnessCastCore (compl_compl U).symm P.coarsePaths) (Habs \ CA')),
         CA ≤ CA' ∧ CA' ≤ Habs ∧
-        RecutRemainderCycles (Z := Uᶜ) (r := rounds.r)
-          (paletteWitnessCastCore (compl_compl U).symm P.finePaths)
-          (paletteWitnessCastCore (compl_compl U).symm P.coarsePaths) (P.reserve 0) Habs CA J Q CA' Pc
+        RecutSelectedPhaseMatchingFamilies (Z := Uᶜ) (r := rounds.r)
+          (paletteWitnessCastCore (compl_compl U).symm P.finePaths) (P.reserve 0) Habs CA J Q CA' Pc
 
 end
 
@@ -232,10 +235,43 @@ theorem exists_uniform_recut_packed_cycles
     exact hDense.trans (by exact_mod_cast Nat.le_add_right k' (2*rounds.r))
   obtain ⟨Pck,D,hD,hDreg⟩ := hPack G A B R.m k' rounds.r cap N' C hNpack hA hB hAB
     hNominal hReserve hExpG hCrossG hDegreeG hBds hNDeg hCapSmall hColorSmall
-  refine ⟨rounds,P,Habs,CA,Q,hF,hHabs,hCA,hQ,C,Pck,D,hAB,hD,hDreg,?_⟩
+  let inc := (Equiv.Finset.union A B hAB).toEmbedding.trans (Function.Embedding.subtype (· ∈ U))
+  let J := liftDirectedPair inc inc D
+  have hSwitch : ∀ x y : ↥(Uᶜ)ᶜ, (induced J (Uᶜ)ᶜ ⊔ induced CA (Uᶜ)ᶜ ⊔ Q).Adj x y →
+      (x.val ∈ A ∧ y.val ∈ B) ∨ (x.val ∈ B ∧ y.val ∈ A) := by
+    have hJ := (lift_crossing_ordinary_remainder G A B hAB Pck.used D rounds.r hD hDreg).1
+    have hRetained := (R.ambient_partition emb).2.2.2.2.2
+    have hNot (v : ↥(Uᶜ)ᶜ) : v.val ∉ Y := by
+      have hv : v.val ∈ U := by simpa only [compl_compl] using v.property
+      rcases mem_union.mp hv with h | h
+      · have hf : v.val ∈ (R.shore false).map emb := h
+        rw [← (hRetained false).1] at hf
+        exact (show v.val ∈ A₀ false ∧ v.val ∉ Y by simpa only [mem_sdiff] using hf).2
+      · have ht : v.val ∈ (R.shore true).map emb := h
+        rw [← (hRetained true).1] at ht
+        exact (show v.val ∈ A₀ true ∧ v.val ∉ Y by simpa only [mem_sdiff] using ht).2
+    have hHost (x y : V) (h : (P.reserve 0).Adj x y) : H.Adj x y :=
+      H.mem_edgeSet.mp (P.reserve_in_host 0 ⟨x,y,h,rfl⟩)
+    have hCross0 := R.retained_crossing_support emb H (⊥ : SimpleGraph V) hCross
+    intro x y hx
+    have hxy : H.Adj x.val y.val := by
+      change (J.Adj x.val y.val ∨ CA.Adj x.val y.val) ∨ Q.Adj x y at hx
+      rcases hx with (h | h) | h
+      · exact (hJ _ _ h).1.1
+      · exact hHost _ _ (hHabs (hCA h))
+      · exact hHost _ _ (hHabs (hQ h).1)
+    exact hCross0 x.val y.val ⟨⟨hxy,fun h => h.2.elim (hNot x) (hNot y)⟩,id⟩
   have hG : G ≤ H \ F := fun _ _ h => ⟨h.1.1,h.2⟩
   have hF₀ : F₀ ≤ F := le_sup_right
-  exact hAbs.apply_crossing_orientation H F G hG hAB (compl_compl U) hCore hF₀ Pck.used D hD hDreg
+  obtain ⟨CA',Pc,hCA',hAbs',hCycles⟩ :=
+    hAbs.apply_crossing_orientation H F G hG hAB (compl_compl U) hCore hF₀ Pck.used D hD hDreg
+  have hK' : 0 < k' := by
+    exact_mod_cast (mul_pos ha₁ (show (0:ℝ) < R.m by exact_mod_cast hm)).trans_le hDense
+  have hSpecial : q*(2*rounds.r₃)+7*(2*rounds.rDiamond) ≤ k := by
+    dsimp only [k'] at hK'
+    omega
+  exact ⟨rounds,P,Habs,CA,Q,hF,hHabs,hCA,hQ,hSpecial,C,Pck,D,hAB,hD,hDreg,hSwitch,
+    CA',Pc,hCA',hAbs',hCycles.complete_selected_matchings (compl_compl U) hSwitch⟩
 
 set_option maxHeartbeats 3000000 in
 /-- From the original host through §5.1.6, with the packing thresholds chosen before the original recut. -/

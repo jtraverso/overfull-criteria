@@ -140,4 +140,46 @@ theorem replace_auxiliary_in_restored_matching {V W E L : Type*}
       exact hUnique (e y) hy
   exact replace_auxiliary_matching_occurrences inc physical virtual replacement hOld hCore hUnique hOutside
 
+/-- The local unmarked occurrences enumerate exactly the arcs of the
+global cycle union after the marked intervals have been removed. -/
+noncomputable def unmarked_successors_equiv {t : ℕ} (cycles : Fin t → Equiv.Perm V)
+    (marks : Fin t → Digraph V)
+    (hMark : ∀ i, marks i ≤ ⟨fun x y => cycles i x = y⟩)
+    (hSeparate : ∀ i j, i ≠ j → ∀ v, cycles i v ≠ cycles j v) :
+    (Σ i, {x : V // ¬ (marks i).Adj x (cycles i x)}) ≃
+      {e : V × V // (matchingUnion cycles \ ⨆ i, marks i).Adj e.1 e.2} := by
+  let map (p : Σ i, {x : V // ¬ (marks i).Adj x (cycles i x)}) :
+      {e : V × V // (matchingUnion cycles \ ⨆ i, marks i).Adj e.1 e.2} := by
+    refine ⟨(p.2.val,cycles p.1 p.2.val),⟨⟨p.1,rfl⟩,?_⟩⟩
+    intro h
+    obtain ⟨j,hj⟩ := Digraph.iSup_adj.mp h
+    have hEq : j = p.1 := by
+      by_contra hn
+      exact hSeparate j p.1 hn p.2.val (hMark j hj)
+    exact p.2.property (hEq ▸ hj)
+  apply Equiv.ofBijective map
+  constructor
+  · rintro ⟨i,x⟩ ⟨j,y⟩ he
+    have hTail : x.val = y.val := congrArg (fun e => e.val.1) he
+    have hHead : cycles i x.val = cycles j y.val := congrArg (fun e => e.val.2) he
+    have hEq : i = j := by
+      by_contra hn
+      exact hSeparate i j hn x.val (by simpa only [hTail] using hHead)
+    subst j
+    exact congrArg (Sigma.mk i) (Subtype.ext hTail)
+  · rintro ⟨⟨x,y⟩,hc,hm⟩
+    obtain ⟨i,hi⟩ := hc
+    have hNot : ¬ (marks i).Adj x (cycles i x) := by
+      rw [hi]
+      exact fun h => hm (Digraph.iSup_adj.mpr ⟨i,h⟩)
+    exact ⟨⟨i,⟨x,hNot⟩⟩,Subtype.ext (Prod.ext rfl hi)⟩
+
+@[simp] theorem unmarked_successors_equiv_ends {t : ℕ} (cycles : Fin t → Equiv.Perm V)
+    (marks : Fin t → Digraph V)
+    (hMark : ∀ i, marks i ≤ ⟨fun x y => cycles i x = y⟩)
+    (hSeparate : ∀ i j, i ≠ j → ∀ v, cycles i v ≠ cycles j v)
+    (p : Σ i, {x : V // ¬ (marks i).Adj x (cycles i x)}) :
+    (unmarked_successors_equiv cycles marks hMark hSeparate p).val =
+      (p.2.val, cycles p.1 p.2.val) := rfl
+
 end OverfullWork.ChenShan
