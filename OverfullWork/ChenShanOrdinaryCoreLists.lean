@@ -276,4 +276,53 @@ theorem ordinary_core_balanced_colouring_verified {W : Type u}
   · intro i _ j hj
     simpa [blocked,hj] using hBalance i j
 
+/-- The degree and color-class deficit estimates at the end of
+Step 2 of Lemma 5.15. Here `d` bounds the internal degree deficit
+and `f` bounds the number of blocked vertices per selected color. -/
+theorem ordinary_core_balanced_deficits {M : MultiGraph V} (B : M.EdgeColoring k)
+    (palette : Finset (Fin k)) (d f : ℕ)
+    (hZero : ∀ i ∉ palette, B.colourMass i = 0)
+    (hDegree : ∀ v, palette.card ≤ M.degree v + d)
+    (hBalance : ∀ i ∈ palette, ∀ j ∈ palette,
+      B.colourMass i ≤ B.colourMass j + f + 1) :
+    (∀ i ∈ palette,
+      palette.card*(univ.filter (fun v => (B.colourGraph i).degree v = 0)).card ≤
+        Fintype.card V*d + palette.card*(2*(f+1))) ∧
+    (∀ v, (palette.filter (fun i => (B.colourGraph i).degree v = 0)).card ≤ d) := by
+  have hDegZero (i : Fin k) (hi : i ∉ palette) (v : V) : (B.colourGraph i).degree v = 0 := by
+    have h : ∑ w : V, (B.colourGraph i).degree w = 0 := by
+      rw [(B.colourGraph i).sum_degrees_eq_twice_edgeCount]
+      change 2*B.colourMass i = 0
+      rw [hZero i hi,mul_zero]
+    exact Finset.sum_eq_zero_iff.mp h v (mem_univ v)
+  constructor
+  · intro i hi
+    have hSum := sum_le_sum (s := palette) (fun j hj => hBalance j hj i hi)
+    simp only [sum_add_distrib, sum_const, Nat.nsmul_eq_mul] at hSum
+    have hMass : (∑ j ∈ palette, B.colourMass j) = M.edgeCount := by
+      rw [sum_subset (subset_univ palette) (fun j _ hj => hZero j hj), B.sum_colourMass]
+    rw [hMass] at hSum
+    have hLower := sum_le_sum (s := (univ : Finset V)) (fun v _ => hDegree v)
+    simp only [sum_add_distrib, sum_const, Nat.nsmul_eq_mul, card_univ] at hLower
+    rw [M.sum_degrees_eq_twice_edgeCount] at hLower
+    have hMiss := B.missing_card_add_degree_sum univ i
+    rw [(B.colourGraph i).sum_degrees_eq_twice_edgeCount, card_univ] at hMiss
+    change (univ.filter (fun v => (B.colourGraph i).degree v = 0)).card +
+      2*B.colourMass i = Fintype.card V at hMiss
+    nlinarith only [hSum, hLower,
+      congrArg (fun x : ℕ => palette.card*x) hMiss]
+  · intro v
+    have hCovered : (∑ i ∈ palette, (B.colourGraph i).degree v) = M.degree v := by
+      rw [sum_subset (subset_univ palette) (fun i _ hi => hDegZero i hi v), B.sum_colour_degree]
+    have hSplit : ∑ i ∈ palette, ((if (B.colourGraph i).degree v = 0 then 1 else 0) +
+        (B.colourGraph i).degree v) = ∑ _i ∈ palette, (1 : ℕ) := by
+      apply sum_congr rfl
+      intro i _
+      have hi := B.colourGraph_degree_le_one i v
+      split_ifs <;> omega
+    rw [sum_add_distrib, hCovered, ← card_filter] at hSplit
+    simp only [sum_const, Nat.nsmul_eq_mul, mul_one] at hSplit
+    have h := hDegree v
+    omega
+
 end OverfullWork.ChenShan
