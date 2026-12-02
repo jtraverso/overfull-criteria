@@ -1,6 +1,6 @@
 module
 
-public import OverfullWork.KahnIteration
+public import OverfullWork.KahnBoundedIteration
 import Mathlib.Algebra.Order.Floor.Semiring
 
 @[expose] public section
@@ -82,5 +82,68 @@ theorem asymptotic_simple_list_colouring (hAvoidance : UniformSimpleAvoidance.{u
     (fun v => by rw [residualDegree_univ]; dsimp [T]; exact_mod_cast G.degree_le_maxDegree v)
     hActivity (fun e c hc => (hCap e c hc).trans hCompare) hMass
   exact ⟨D,fun e => hA e (hD e)⟩
+
+/-- The entire stochastic iteration follows from the legal round. The
+only probabilistic input left in this simple-graph list-coloring theorem
+is the initial joint avoidance estimate. -/
+theorem asymptotic_simple_list_colouring_of_avoidance
+    (hAvoidance : UniformSimpleAvoidance.{u}) (η : ℝ) (hη : 0 < η) :
+    ∃ Δ₀ : ℕ, 0 < Δ₀ ∧
+      ∀ (V : Type u) (C : Type w) [Fintype V] [DecidableEq V] [Fintype C] [DecidableEq C]
+        (G : SimpleGraph V) [DecidableRel G.Adj] (L : G.edgeSet → Finset C),
+        Δ₀ ≤ G.maxDegree →
+        (∀ e, (1+η)*((G.maxDegree:ℝ)+1) ≤ ((L e).card:ℝ)) →
+        ∃ D : G.lineGraph.Coloring C, ∀ e : G.edgeSet, D e ∈ L e := by
+  classical
+  obtain ⟨q,hq,hJoint⟩ := hAvoidance η hη
+  have hK : 0 < 1/q := by positivity
+  let P := 3+2*η
+  obtain ⟨T₀,hT₀,hColour⟩ := simple_list_colouring_of_bounded_lists.{u} (1/q) P hK (by dsimp [P]; positivity)
+  refine ⟨⌈T₀⌉₊,Nat.ceil_pos.mpr hT₀,?_⟩
+  intro V C _ _ _ _ G _ L hΔ hLists
+  let T : ℝ := G.maxDegree
+  have hT : T₀ ≤ T := (Nat.le_ceil T₀).trans (by dsimp [T]; exact_mod_cast hΔ)
+  have hTpos := hT₀.trans_le hT
+  have hT₁ : 1 ≤ T := by
+    dsimp [T]
+    exact_mod_cast (Nat.ceil_pos.mpr hT₀).trans_le hΔ
+  let t := ⌈(1+η)*(T+1)⌉₊
+  have hPalette : (1+η)*(T+1) ≤ (t:ℝ) := Nat.le_ceil _
+  have ht : G.maxDegree+1 < t := by
+    have hLt : T+1 < (t:ℝ) :=
+      (by nlinarith only [mul_pos hη (by positivity : 0 < T+1)] :
+        T+1 < (1+η)*(T+1)).trans_le hPalette
+    dsimp [T] at hLt
+    exact_mod_cast hLt
+  have hSize : (t:ℝ) ≤ P*T := by
+    have h := (Nat.ceil_lt_add_one (show 0 ≤ (1+η)*(T+1) by positivity)).le
+    dsimp [P]
+    linarith only [h,mul_nonneg (by positivity : 0 ≤ 2+η) (sub_nonneg.mpr hT₁)]
+  have hSub (e : G.edgeSet) := exists_subset_card_eq (Nat.ceil_le.mpr (hLists e))
+  choose A hA hCard using hSub
+  let σ := Fintype.equivFin C
+  let A' (e : G.edgeSet) := (A e).map σ.toEmbedding
+  have hCard' (e : G.edgeSet) : (A' e).card = t := (card_map _).trans (hCard e)
+  obtain ⟨activity,hActivity,hCap,hMass⟩ :=
+    exists_initial_simple_list_activities_with_cap G A' t ht hCard' q hq
+      (fun c weights hWeights hMarginals =>
+        hJoint V G (univ.filter fun e => c ∈ A' e) weights t hPalette hWeights hMarginals)
+  have hCompare : 1/(q*(t:ℝ)) ≤ (1/q)/T := by
+    rw [div_div]
+    apply div_le_div_of_nonneg_left zero_le_one (mul_pos hq hTpos)
+    apply mul_le_mul_of_nonneg_left _ hq.le
+    have hLt : T+1 < (t:ℝ) := by dsimp [T]; exact_mod_cast ht
+    linarith
+  obtain ⟨D,hD⟩ := hColour V (Fintype.card C) G A' activity T hT le_rfl
+    (fun v => by rw [residualDegree_univ]; dsimp [T]; exact_mod_cast G.degree_le_maxDegree v)
+    (fun e => by rw [hCard']; exact hSize)
+    (fun e c hc => ⟨hActivity c e,(hCap e c hc).trans hCompare⟩) hMass
+  refine ⟨G.lineGraph.recolorOfEquiv σ.symm D,?_⟩
+  intro e
+  obtain ⟨c,hc,he⟩ := mem_map.mp (hD e)
+  have hEq : σ c = D e := he
+  change σ.symm (D e) ∈ L e
+  rw [← hEq,σ.symm_apply_apply]
+  exact hA e hc
 
 end OverfullWork.Kahn

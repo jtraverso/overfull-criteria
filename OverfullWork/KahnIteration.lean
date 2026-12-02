@@ -33,18 +33,16 @@ private noncomputable def roundDegree (ξ : ℝ → ℝ) (n : ℕ) (T : ℝ) (r 
 
 /-- Quantitative scheduling for Kahn's iteration. All the thresholds are
 chosen before the initial degree is known. -/
-theorem exists_iteration_schedule (ξ threshold : ℝ → ℝ)
-    (hξ : ∀ ζ > 0, 0 < ξ ζ) (hThreshold : ∀ ζ > 0, 0 < threshold ζ) (K : ℝ) (hK : 0 < K) :
-    ∃ n : ℕ, ∃ T₀ > (0:ℝ), ∃ ε : ℕ → ℝ,
-      4*K*Real.exp (-(n:ℝ)) < Real.exp (-1) ∧
+theorem exists_iteration_schedule_at (ξ threshold : ℝ → ℝ)
+    (hξ : ∀ ζ > 0, 0 < ξ ζ) (hThreshold : ∀ ζ > 0, 0 < threshold ζ) (n : ℕ) :
+    ∃ T₀ > (0:ℝ), ∃ ε : ℕ → ℝ,
       (∀ r, 0 < ε r ∧ ε r ≤ 1) ∧
       (∀ r, ε (r+1) < ξ (ε r)) ∧
       ∀ T ≥ T₀, ∃ B : ℕ → ℝ,
         T ≤ B n ∧ B 0 = 2*Real.exp (-(n:ℝ))*T ∧
-        (∀ r, 0 < B r ∧ B r ≤ 2*T) ∧
+        (∀ r, 0 < B r ∧ B r ≤ 2*T) ∧ (∀ r, T ≤ Real.exp (n:ℝ)*B r) ∧
         ∀ r < n, threshold (ε r) < B (r+1) ∧
           ((1+ε r)/(1+ξ (ε r)))*Real.exp (-1)*B (r+1) ≤ B r := by
-  obtain ⟨n,hn⟩ := exists_nat_gt (Real.log (4*K)+1)
   let ε := roundTolerance ξ
   have hε : ∀ r, 0 < ε r ∧ ε r ≤ 1 := roundTolerance_bounds ξ hξ
   have hεNext (r : ℕ) : ε (r+1) < ξ (ε r) := by
@@ -55,11 +53,7 @@ theorem exists_iteration_schedule (ξ threshold : ℝ → ℝ)
   have hS : 0 ≤ S := sum_nonneg fun r _ => (hThreshold _ (hε r).1).le
   let T₀ := Real.exp (n:ℝ)*S+1
   have hT₀ : 0 < T₀ := by dsimp [T₀]; positivity
-  have hSmall : 4*K*Real.exp (-(n:ℝ)) < Real.exp (-1) := by
-    rw [← Real.exp_log (show 0 < 4*K by positivity), ← Real.exp_add]
-    apply Real.exp_lt_exp.mpr
-    linarith only [hn]
-  refine ⟨n,T₀,hT₀,ε,hSmall,hε,hεNext,?_⟩
+  refine ⟨T₀,hT₀,ε,hε,hεNext,?_⟩
   intro T hT
   have hTPos := hT₀.trans_le hT
   let B := roundDegree ξ n T
@@ -72,12 +66,23 @@ theorem exists_iteration_schedule (ξ threshold : ℝ → ℝ)
       (by nlinarith only [(hε r).2,Real.exp_le_one_iff.mpr hENonpos,
         mul_nonneg hFactor.le (sub_nonneg.mpr (Real.exp_le_one_iff.mpr hENonpos))])
       hTPos.le⟩
-  refine ⟨B,?_,?_,hB,?_⟩
+  refine ⟨B,?_,?_,hB,?_,?_⟩
   · change T ≤ (1+ε n)*Real.exp (-((n-n:ℕ):ℝ))*T
     simp only [Nat.sub_self,Nat.cast_zero,neg_zero,Real.exp_zero,mul_one]
     nlinarith only [mul_nonneg (hε n).1.le hTPos.le]
   · change (1+(1:ℝ))*Real.exp (-((n-0:ℕ):ℝ))*T = _
     norm_num
+  · intro r
+    have hExpBound : Real.exp (-(n:ℝ)) ≤ Real.exp (-((n-r:ℕ):ℝ)) := by
+      apply Real.exp_le_exp.mpr
+      exact neg_le_neg (by exact_mod_cast Nat.sub_le n r)
+    have hLower : Real.exp (-(n:ℝ))*T ≤ B r := by
+      apply (mul_le_mul_of_nonneg_right hExpBound hTPos.le).trans
+      change _ ≤ (1+ε r)*Real.exp (-((n-r:ℕ):ℝ))*T
+      exact mul_le_mul_of_nonneg_right (le_mul_of_one_le_left (Real.exp_pos _).le
+        (by linarith only [(hε r).1])) hTPos.le
+    have h := mul_le_mul_of_nonneg_left hLower (Real.exp_pos (n:ℝ)).le
+    rwa [← mul_assoc,← Real.exp_add,add_neg_cancel,Real.exp_zero,one_mul] at h
   · intro r hr
     have hOne : 0 < 1+ξ (ε r) := by linarith only [hξ _ (hε r).1]
     have hFactor : 0 < 1+ε (r+1) := by linarith only [(hε (r+1)).1]
@@ -120,6 +125,29 @@ theorem exists_iteration_schedule (ξ threshold : ℝ → ℝ)
           rw [hExpStep]
           have hNonneg : 0 ≤ (1+ε r)*Real.exp (-((n-r:ℕ):ℝ))*T := (hB r).1.le
           simpa only [one_mul] using mul_le_mul_of_nonneg_right hRatio hNonneg
+
+/-- Quantitative scheduling for Kahn's iteration. All the thresholds are
+chosen before the initial degree is known. -/
+theorem exists_iteration_schedule (ξ threshold : ℝ → ℝ)
+    (hξ : ∀ ζ > 0, 0 < ξ ζ) (hThreshold : ∀ ζ > 0, 0 < threshold ζ) (K : ℝ) (hK : 0 < K) :
+    ∃ n : ℕ, ∃ T₀ > (0:ℝ), ∃ ε : ℕ → ℝ,
+      4*K*Real.exp (-(n:ℝ)) < Real.exp (-1) ∧
+      (∀ r, 0 < ε r ∧ ε r ≤ 1) ∧
+      (∀ r, ε (r+1) < ξ (ε r)) ∧
+      ∀ T ≥ T₀, ∃ B : ℕ → ℝ,
+        T ≤ B n ∧ B 0 = 2*Real.exp (-(n:ℝ))*T ∧
+        (∀ r, 0 < B r ∧ B r ≤ 2*T) ∧
+        ∀ r < n, threshold (ε r) < B (r+1) ∧
+          ((1+ε r)/(1+ξ (ε r)))*Real.exp (-1)*B (r+1) ≤ B r := by
+  obtain ⟨n,hn⟩ := exists_nat_gt (Real.log (4*K)+1)
+  have hSmall : 4*K*Real.exp (-(n:ℝ)) < Real.exp (-1) := by
+    rw [← Real.exp_log (show 0 < 4*K by positivity), ← Real.exp_add]
+    exact Real.exp_lt_exp.mpr (by linarith)
+  obtain ⟨T₀,hT₀,ε,hε,hεNext,hSchedule⟩ := exists_iteration_schedule_at ξ threshold hξ hThreshold n
+  refine ⟨n,T₀,hT₀,ε,hSmall,hε,hεNext,?_⟩
+  intro T hT
+  obtain ⟨B,hStart,hEnd,hB,_,hStep⟩ := hSchedule T hT
+  exact ⟨B,hStart,hEnd,hB,hStep⟩
 
 variable {V C : Type*} [Fintype V] [DecidableEq V] [Fintype C] [DecidableEq C]
 
