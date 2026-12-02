@@ -46,6 +46,10 @@ def RecutBiSetupCertificate
           Xor ((reserve 0).Adj x y) ((reserve 0).Adj y x)) ∧
         (∀ i b c, required s (finRotate f) start b c →
           IsLowerSuperregularPair (reserve i) ε d (P b) (P c)) ∧
+        (∀ i b t, UniformProfileCell (outProfile (reserve i)) (P b)
+            ((F b).column t) (Fintype.card T) ε ∧
+          UniformProfileCell (inProfile (reserve i)) (P b)
+            ((F b).column t) (Fintype.card T) ε) ∧
         SpanningBiSetupBoundaryCertificate s start side tail walk P m F (reserve 0)
           ε d inc E endsInCore active rows rep β p₁ p₂ θ k sideSize
 
@@ -122,7 +126,7 @@ theorem AssembledRecutReserveCertificate.to_biSetup
     rw [sum_map]
     simp only [inc,Function.Embedding.trans_apply,Function.Embedding.subtype_apply,hWeight]
     exact hBoundary.trans hBudget
-  refine ⟨M,w,hM,hDisjoint,hHost,hOrientation,hRequired,?_⟩
+  refine ⟨M,w,hM,hDisjoint,hHost,hOrientation,hRequired,hCols,?_⟩
   exact spanning_bi_setup_with_boundary s start side hs tail walk
     hRoute hSame hg (fun a => hReq _ _ (Or.inl (hg a))) hRBip P' m F' hDis' hCover
     (reserve 0) ε d hGBip (hReduced 0) (hRequired 0) (hWalk 0) (hRows 0) (hCols 0)

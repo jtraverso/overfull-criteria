@@ -241,6 +241,25 @@ theorem FixedDensityRecut.exists_anchored_special_interval_order
   rw [← hBase]
   exact R.adj_cross _ _ (hCycle j)
 
+/-- The palette label records the physical copy, shore, and product column
+of each vertex, even after the transfer and insertion steps. -/
+theorem RecutPaletteCells.mem_cell_of_fine_label
+    {V I Q J T : Type*} [Fintype I] [Fintype Q] [Fintype J] [Fintype T]
+    {f : ℕ} {side : I → Bool} {labels : Bool → Fin (Fintype.card (Q × Fin f × T)) → Finset V}
+    {cells : Copy (Fin f) I → J × T → Finset V}
+    (hCells : RecutPaletteCells side labels cells)
+    {v : V} {bit : Bool} {l : Q} {w : Fin f} {t : T}
+    (hv : v ∈ labels bit (recutLabelIndex Q T f (l,w,t))) :
+    ∃ b j, b.1 = w ∧ side b.2.1 = bit ∧ v ∈ cells b (j,t) := by
+  obtain ⟨C,hCell,hLabel⟩ := hCells
+  rw [← hLabel bit l w t] at hv
+  obtain ⟨b,hb,hv⟩ := mem_biUnion.mp hv
+  obtain ⟨j,_,hv⟩ := mem_biUnion.mp hv
+  obtain ⟨hw,hbit⟩ := (mem_filter.mp hb).2
+  refine ⟨b,j,hw,hbit,?_⟩
+  rw [hCell b (j,t)]
+  exact mem_biUnion.mpr ⟨l,mem_univ _,hv⟩
+
 /-- The palette labels supplied by the recut are supported on
 their physical fine interval and shore. -/
 theorem RecutPaletteCells.mem_parent_of_fine_label
@@ -252,14 +271,8 @@ theorem RecutPaletteCells.mem_parent_of_fine_label
     {v : V} {bit : Bool} {l : Q} {w : Fin f} {t : T}
     (hv : v ∈ labels bit (recutLabelIndex Q T f (l,w,t))) :
     ∃ b, b.1 = w ∧ side b.2.1 = bit ∧ v ∈ parts b := by
-  obtain ⟨C,hCell,hLabel⟩ := hCells
-  rw [← hLabel bit l w t] at hv
-  obtain ⟨b,hb,hv⟩ := mem_biUnion.mp hv
-  obtain ⟨j,_,hv⟩ := mem_biUnion.mp hv
-  obtain ⟨hw,hbit⟩ := (mem_filter.mp hb).2
-  refine ⟨b,hw,hbit,hParent b (j,t) ?_⟩
-  rw [hCell b (j,t)]
-  exact mem_biUnion.mpr ⟨l,mem_univ _,hv⟩
+  obtain ⟨b,j,hw,hbit,hvCell⟩ := hCells.mem_cell_of_fine_label hv
+  exact ⟨b,hw,hbit,hParent b (j,t) hvCell⟩
 
 /-- After removing the sampled forward boundary, membership in
 a physical palette block gives a vertex at an interior position of
@@ -285,12 +298,16 @@ theorem RecutPaletteCells.mem_interior_of_palette_block
     let width := Sum.elim (fun _ => 1) (fun _ => f/7) i
     v ∈ block \ boundarySet →
       ∃ p, 0 < p ∧ p < width*(h*3) ∧
-        v ∈ (parts (cycleOrder base s
-          (canonicalSpecialPosition hf (by omega : 0 < h*3) first p))).map emb := by
+        let b := cycleOrder base s (canonicalSpecialPosition hf (by omega : 0 < h*3) first p)
+        v ∈ (parts b).map emb ∧
+        match i with
+        | .inl l => ∃ j, v ∈ (cells b (j,((recutLabelIndex Q T f).symm l).2.2)).map emb
+        | .inr _ => True := by
   intro start boundarySet fineBlock block first width hv
   obtain ⟨hvBlock,hvBoundary⟩ := mem_sdiff.mp hv
   have hFine (l : Q) (w : Fin f) (t : T) (hv' : v ∈ fineBlock (recutLabelIndex Q T f (l,w,t))) :
-      ∃ b : Copy (Fin f) I, b.1 = w ∧ ¬ boundary start b ∧ v ∈ (parts b).map emb := by
+      ∃ (b : Copy (Fin f) I) (j : J), b.1 = w ∧ ¬ boundary start b ∧
+        v ∈ (parts b).map emb ∧ v ∈ (cells b (j,t)).map emb := by
     have hFind : ∃ bit x, x ∈ labels bit (recutLabelIndex Q T f (l,w,t)) ∧ emb x = v := by
       rcases mem_union.mp hv' with hx | hx
       · change v ∈ (labels false (recutLabelIndex Q T f (l,w,t))).map emb at hx
@@ -300,28 +317,31 @@ theorem RecutPaletteCells.mem_interior_of_palette_block
         obtain ⟨x,hx',he⟩ := mem_map.mp hx
         exact ⟨true,x,hx',he⟩
     obtain ⟨bit,x,hx,rfl⟩ := hFind
-    obtain ⟨b,hw,_,hxPart⟩ := hCells.mem_parent_of_fine_label parts hParent hx
-    refine ⟨b,hw,?_,mem_map.mpr ⟨x,hxPart,rfl⟩⟩
+    obtain ⟨b,j,hw,_,hxCell⟩ := hCells.mem_cell_of_fine_label hx
+    have hxPart := hParent b (j,t) hxCell
+    refine ⟨b,j,hw,?_,mem_map.mpr ⟨x,hxPart,rfl⟩,mem_map.mpr ⟨x,hxCell,rfl⟩⟩
     rintro ⟨hi,hj⟩
     have hb : b = (w,start,.forward) := Prod.ext hw (Prod.ext hi hj)
     exact hvBoundary (mem_map.mpr ⟨x,mem_biUnion.mpr ⟨w,mem_univ _,hb ▸ hxPart⟩,rfl⟩)
   cases i with
   | inl l =>
     obtain ⟨⟨tag,w,t⟩,rfl⟩ := (recutLabelIndex Q T f).surjective l
-    obtain ⟨b,hw,hb,hvPart⟩ := hFine tag w t hvBlock
+    obtain ⟨b,j,hw,hb,hvPart,hvCell⟩ := hFine tag w t hvBlock
     obtain ⟨p,hp,hpUpper,he⟩ := cycleOrder_interior_of_label_range hh hf base s w 1 b
       (by rw [hw]) (by rw [hw]; omega) hb
     refine ⟨p,hp,hpUpper,?_⟩
-    simpa only [first,Sum.elim_inl,Equiv.symm_apply_apply,he] using hvPart
+    refine ⟨?_,⟨j,?_⟩⟩
+    · simpa only [first,Sum.elim_inl,Equiv.symm_apply_apply,he] using hvPart
+    · simpa only [first,Sum.elim_inl,Equiv.symm_apply_apply,he] using hvCell
   | inr g =>
     obtain ⟨l,hl,hvFine⟩ := mem_biUnion.mp hvBlock
     have hg := (mem_filter.mp hl).2
     obtain ⟨⟨tag,w,t⟩,rfl⟩ := (recutLabelIndex Q T f).surjective l
-    obtain ⟨b,hw,hb,hvPart⟩ := hFine tag w t hvFine
+    obtain ⟨b,_,hw,hb,hvPart,_⟩ := hFine tag w t hvFine
     have heGroup : b.1.val/(f/7) = g.val := by rw [hw,← hGroup tag w t,hg]
     obtain ⟨p,hp,hpUpper,he⟩ :=
       cycleOrder_interior_of_coarse_label hh hf hSeven base s g b heGroup hb
     refine ⟨p,hp,hpUpper,?_⟩
-    simpa only [first,Sum.elim_inr,he] using hvPart
+    exact ⟨by simpa only [first,Sum.elim_inr,he] using hvPart,trivial⟩
 
 end OverfullWork.ChenShan.ExpandedCycleVisit

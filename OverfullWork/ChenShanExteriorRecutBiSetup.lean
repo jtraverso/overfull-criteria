@@ -367,6 +367,75 @@ theorem exists_sampled_recut_biSetup
 noncomputable local instance (priority := high) {V : Type*} {N : MultiGraph V} :
     DecidableEq (Copies N) := Classical.decEq _
 
+/-- Equal fine labels on each shore give the exact shore size of
+every fine and coarse block. The product formulation avoids rounding. -/
+theorem recut_palette_block_shore_card {V : Type*} {q : ℕ} (hq : 0 < q)
+    (A B : Finset V) (labels : Bool → Fin q → Finset V) (group : Fin q → Fin 7)
+    (hAB : Disjoint A B)
+    (hCover : ∀ b, univ.biUnion (labels b) = if b then B else A)
+    (hDis : Pairwise (fun x y : Bool × Fin q => Disjoint (labels x.1 x.2) (labels y.1 y.2)))
+    (size : ℕ) (hSize : ∀ b l, (labels b l).card = size)
+    (hGroup : ∀ g, recutPaletteProportion group (.inr g) = 1/7) :
+    let fine l := labels false l ∪ labels true l
+    let block := Sum.elim fine (fun g => (univ.filter (fun l => group l = g)).biUnion fine)
+    ∀ i, (A ∩ block i).card * Sum.elim (fun _ => q) (fun _ => 7) i = A.card := by
+  intro fine block i
+  have hDisA : Pairwise fun l j => Disjoint (labels false l) (labels false j) :=
+    fun l j h => @hDis (false,l) (false,j) (fun he => h (congrArg Prod.snd he))
+  have hFine (l : Fin q) : A ∩ fine l = labels false l := by
+    have hLeft : labels false l ⊆ A := (subset_biUnion_of_mem (labels false) (mem_univ l)).trans_eq
+      (by simpa only [Bool.false_eq_true,ite_false] using hCover false)
+    have hRight : labels true l ⊆ B := (subset_biUnion_of_mem (labels true) (mem_univ l)).trans_eq
+      (by simpa only [ite_true] using hCover true)
+    ext x
+    constructor
+    · intro hx
+      obtain ⟨hxA,hxF⟩ := mem_inter.mp hx
+      exact (mem_union.mp hxF).elim id (fun hxB => (disjoint_left.mp hAB hxA (hRight hxB)).elim)
+    · intro hx
+      exact mem_inter.mpr ⟨hLeft hx,mem_union_left _ hx⟩
+  have hACard : A.card = q*size := by
+    have hA : univ.biUnion (labels false) = A := by simpa only [Bool.false_eq_true,ite_false] using hCover false
+    rw [← hA,card_biUnion (fun _ _ _ _ h => hDisA h)]
+    simp only [hSize,sum_const,card_univ,Fintype.card_fin,Nat.nsmul_eq_mul]
+  cases i with
+  | inl l =>
+    change (A ∩ fine l).card*q = A.card
+    rw [hFine,hSize,hACard,Nat.mul_comm size q]
+  | inr g =>
+    let Q := univ.filter (fun l => group l = g)
+    have hInter : A ∩ Q.biUnion fine = Q.biUnion (labels false) := by
+      ext x
+      constructor
+      · intro hx
+        obtain ⟨hA,hU⟩ := mem_inter.mp hx
+        obtain ⟨l,hl,hm⟩ := mem_biUnion.mp hU
+        exact mem_biUnion.mpr ⟨l,hl,hFine l ▸ mem_inter.mpr ⟨hA,hm⟩⟩
+      · intro hx
+        obtain ⟨l,hl,hm⟩ := mem_biUnion.mp hx
+        obtain ⟨hA,hU⟩ := mem_inter.mp ((hFine l).symm ▸ hm)
+        exact mem_inter.mpr ⟨hA,mem_biUnion.mpr ⟨l,hl,hU⟩⟩
+    have hQ : Q.card*7 = q := by
+      let Q' : Finset (Fin q) :=
+        @Finset.filter (Fin q) (fun l => group l = g) (fun _ => Classical.propDecidable _) univ
+      have hSame : Q' = Q := by
+        ext l
+        simp only [Q',Q,mem_filter]
+      have h : (Q'.card:ℝ)/(q:ℝ) = 1/7 := hGroup g
+      rw [hSame] at h
+      have hqR : (0:ℝ) < q := by exact_mod_cast hq
+      have hr : (Q.card:ℝ)*7 = q := by
+        have hEq := (div_eq_iff hqR.ne').mp h
+        linarith
+      exact_mod_cast hr
+    change (A ∩ Q.biUnion fine).card*7 = A.card
+    rw [hInter,card_biUnion (fun _ _ _ _ h => hDisA h)]
+    simp only [hSize,sum_const,Nat.nsmul_eq_mul]
+    rw [hACard]
+    calc
+      Q.card*size*7 = (Q.card*7)*size := by ring
+      _ = q*size := congrArg (fun n => n*size) hQ
+
 /-- The two selected matching families and the remainder, with their
 support measured on the very partition and boundary used by the reserves. -/
 def SampledRecutMatchingFamilies
@@ -394,6 +463,7 @@ def SampledRecutMatchingFamilies
         | .inl l => (labels false l).map emb ∪ (labels true l).map emb
         | .inr g => (univ.filter (fun l => group l = g)).biUnion
             (fun l => (labels false l).map emb ∪ (labels true l).map emb)) ∧
+      (∀ i, (A ∩ block i).card * Sum.elim (fun _ => q) (fun _ => 7) i = R.m) ∧
       ExteriorRecutBiSetup (T := T) (Q := Labels) R N special low start labels
         θ θmin (β/2) εFinal d₀ k (ready := fun boundary =>
           ∃ S : Fin q ⊕ Fin 7 → Finset (Copies N),
@@ -450,7 +520,7 @@ theorem SampledRecutBiSetup.exists_matching_families
   let coreOrder := Fintype.equivFin (R.shore false ∪ R.shore true : Finset W)
   let order : LinearOrder (R.shore false ∪ R.shore true : Finset W) :=
     LinearOrder.lift' coreOrder coreOrder.injective
-  obtain ⟨M₀,w,_,_,_,_,_,hBST⟩ := hReserves order
+  obtain ⟨M₀,w,_,_,_,_,_,_,hBST⟩ := hReserves order
   let e := (Function.Embedding.subtype (· ∈ R.shore false ∪ R.shore true)).trans emb
   let _ : DecidableEq (R.shore false ∪ R.shore true : Finset W) := Classical.decEq _
   let boundary := ((univ : Finset (Fin f)).biUnion (fun i => parts (i,start,.forward))).map e
@@ -513,7 +583,20 @@ theorem SampledRecutBiSetup.exists_matching_families
   have hCard : ∀ i, (P i).card = Sum.elim (fun _ => k₁) (fun _ => k₂) i := by
     obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,hSizes',_⟩ := hPalette
     exact fun i => (hSizes' i).2
-  refine ⟨P,block,start,labels₀,low,θ,cap,rfl,⟨k₁,k₂,hSizes,hCard⟩,?_,g,tail,walk,hStartSide,hNext,parts,m,F,
+  have hBlockCard (i : Fin q ⊕ Fin 7) :
+      (A ∩ block i).card * Sum.elim (fun _ => q) (fun _ => 7) i = R.m := by
+    have hCover b : univ.biUnion (labels b) = if b then B else A :=
+      (hLabels.2.2.2.2.2.1 b).trans (hShore b)
+    have hLabelsDis := hLabels.2.2.2.2.2.2.1
+    have hLabelSize := hLabels.2.2.2.2.2.2.2
+    have h := recut_palette_block_shore_card (by omega : 0 < q) A B labels group hAB hCover hLabelsDis _
+      hLabelSize hGroup i
+    have hA : A.card = R.m := (card_map emb).trans (R.shore_card false)
+    rw [hA] at h
+    cases i with
+    | inl l => simpa only [hBlock (.inl l),Sum.elim_inl] using h
+    | inr g => simpa only [hBlock (.inr g),Sum.elim_inr] using h
+  refine ⟨P,block,start,labels₀,low,θ,cap,rfl,⟨k₁,k₂,hSizes,hCard⟩,?_,hBlockCard,g,tail,walk,hStartSide,hNext,parts,m,F,
     hPartsDisjoint,hPartsCover,hPartsSide,hPartsSize,hCells,?_,hReserves⟩
   · intro i
     simpa only [hLabelMap] using hBlock i
