@@ -316,4 +316,32 @@ theorem product_centered_exp_moment_le {ι : Type*} [Fintype ι] [DecidableEq ι
   rw [hMean X,hBudget] at hBound
   exact (hMean (fun x => Real.exp (η*(X x-productMean q X)))) ▸ hBound
 
+
+/-- A bounded-differences tail on a finite product. The allowed
+deviation range is determined by the largest coordinate budget. -/
+theorem product_bounded_difference_tail {ι : Type*} [Fintype ι] [DecidableEq ι]
+    {A : ι → Type*} [∀ i, Fintype (A i)]
+    (q : ∀ i, A i → ℝ) (a₀ : ∀ i, A i) (c : ι → ℝ) (X : (∀ i, A i) → ℝ)
+    (hq : ∀ i a, 0 ≤ q i a) (hNorm : ∀ i, ∑ a, q i a = 1) (hc : ∀ i, 0 ≤ c i)
+    (hX : ∀ i (x y : ∀ j, A j), (∀ j, j ≠ i → x j = y j) → |X y-X x| ≤ c i)
+    (B s l : ℝ) (hB : 0 < B) (hl : 0 ≤ l)
+    (hSquares : ∑ i, (c i)^2 ≤ B) (hCap : ∀ i, s*c i ≤ 1) (hRange : l ≤ s*(4*B)) :
+    (∑ x : ∀ i, A i, if l ≤ |X x-productMean q X| then ∏ i, q i (x i) else 0) ≤
+      2*Real.exp (-l^2/(8*B)) := by
+  have hw (x : ∀ i, A i) : 0 ≤ ∏ i, q i (x i) := prod_nonneg fun i _ => hq i (x i)
+  have hTail := two_sided_tail_of_exp_moment (fun x : ∀ i, A i => ∏ i, q i (x i))
+    (fun x => X x-productMean q X) hw s (4*B) l (by positivity) hl hRange
+  rw [show 2*(4*B)=8*B by ring] at hTail
+  apply hTail
+  intro η hη
+  have hMoment := product_centered_exp_moment_le q (fun i _ => c i) a₀ c X η
+    hq hNorm hc (fun i _ => ⟨hc i,le_rfl⟩)
+    (fun i => (mul_le_mul_of_nonneg_right hη (hc i)).trans (hCap i))
+    (fun i x y _ => hX i x y)
+  have hFactor (i : ι) : (∑ a, q i a*c i) = c i := by rw [← sum_mul,hNorm,one_mul]
+  simp_rw [hFactor,← pow_two] at hMoment
+  refine hMoment.trans (Real.exp_le_exp.mpr ?_)
+  have hPay := mul_le_mul_of_nonneg_left hSquares (show 0 ≤ 2*η^2 by positivity)
+  linarith only [hPay]
+
 end OverfullWork.Kahn
