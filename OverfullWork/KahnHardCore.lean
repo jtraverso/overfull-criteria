@@ -71,6 +71,35 @@ theorem partition_pos (conflict : E → E → Prop) (activity : E → ℝ) (U : 
     (fun M _ => prod_nonneg (fun e _ => hAct e)) hEmpty
   exact (by norm_num [weight] : 0 < weight activity ∅).trans_le h
 
+/-- The unnormalized expectation on matchings containing a fixed
+matching. The equality also holds when the fixed matching has weight zero. -/
+theorem matching_observable_requiring_matching {conflict : E → E → Prop}
+    (hSymm : Std.Symm conflict) (activity : E → ℝ) {U F : Finset E}
+    (hF : F ∈ matchings conflict U) (X : Finset E → ℝ) :
+    (∑ M ∈ (matchings conflict U).filter (fun M => F ⊆ M), weight activity M * X M) =
+      weight activity F *
+        (∑ R ∈ matchings conflict (residual conflict U F), weight activity R * X (F ∪ R)) := by
+  have hDel (R : Finset E) (hR : R ∈ matchings conflict (residual conflict U F)) :
+      (F ∪ R) \ F = R := by
+    ext e
+    simp only [mem_sdiff,mem_union]
+    exact ⟨fun h => h.1.resolve_left h.2,fun h =>
+      ⟨Or.inr h,(mem_residual.mp ((mem_matchings.mp hR).1 h)).2.1⟩⟩
+  rw [mul_sum]
+  refine (sum_bij (fun R _ => F ∪ R) ?_ ?_ ?_ ?_).symm
+  · intro R hR
+    exact mem_filter.mpr ⟨union_mem_matchings hSymm hF hR,subset_union_left⟩
+  · intro R hR S hS hEq
+    simpa only [hDel R hR,hDel S hS] using congrArg (fun M : Finset E => M \ F) hEq
+  · intro M hM
+    obtain ⟨hMU,hFM⟩ := mem_filter.mp hM
+    exact ⟨M \ F,sdiff_mem_residual_matchings hMU hFM,union_sdiff_of_subset hFM⟩
+  · intro R hR
+    have hDis : Disjoint F R := Finset.disjoint_left.mpr fun _ hf hr =>
+      (mem_residual.mp ((mem_matchings.mp hR).1 hr)).2.1 hf
+    unfold weight
+    rw [prod_union hDis,mul_assoc]
+
 /-- Requiring the matching `F` factors its weight out of the
 partition function. This is the conditioning identity in Kahn §2. -/
 private theorem partition_requiring_matching_filter {conflict : E → E → Prop} (hSymm : Std.Symm conflict)

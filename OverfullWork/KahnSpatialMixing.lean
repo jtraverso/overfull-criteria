@@ -44,7 +44,7 @@ theorem vacancy_le_one (G : SimpleGraph V) (activity : G.edgeSet → ℝ)
   apply (div_le_one (partition_pos _ _ _ hAct)).mpr
   exact partition_mono _ _ hAct (filter_subset _ _)
 
-private theorem residual_eq_delete_endpoints (G : SimpleGraph V) (U : Finset G.edgeSet)
+theorem residual_eq_delete_endpoints (G : SimpleGraph V) (U : Finset G.edgeSet)
     (e : G.edgeSet) (v : V) (hv : v ∈ e.val) :
     residual (edgeConflict G) U {e} =
       deleteVertexEdges G (deleteVertexEdges G U v) (Sym2.Mem.other hv) := by
