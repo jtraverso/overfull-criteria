@@ -253,15 +253,40 @@ theorem historyMatchingMass_pos (conflict : E → E → Prop) (activity : E → 
   div_pos (prod_pos fun f _ => hAct f) (partition_pos _ _ _ (fun f => (hAct f).le))
 
 omit [DecidableEq E] in
-theorem historyMatchingMass_sum (conflict : E → E → Prop) (activity : E → ℝ)
-    (hAct : ∀ f, 0 < activity f) (U : Finset E) :
-    ∑ M, historyMatchingMass conflict activity U M = 1 := by
-  let S := matchings conflict U
-  let Z := partition conflict activity U
-  change (∑ M ∈ S.attach, weight activity M.val / Z) = 1
+theorem historyMatchingMass_nonnegative (conflict : E → E → Prop) (a : E → ℝ)
+    (ha : ∀ e, 0 ≤ a e) (S : Finset E) (x : ↥(matchings conflict S)) :
+    0 ≤ historyMatchingMass conflict a S x :=
+  div_nonneg (prod_nonneg fun e _ => ha e) (partition_pos conflict a S ha).le
+
+omit [DecidableEq E] in
+theorem historyMatchingMass_sum_of_nonnegative (conflict : E → E → Prop)
+    (a : E → ℝ) (ha : ∀ e, 0 ≤ a e) (S : Finset E) :
+    (∑ x, historyMatchingMass conflict a S x) = 1 := by
+  change (∑ x ∈ (matchings conflict S).attach, weight a x.val / partition conflict a S) = 1
   simp only [div_eq_mul_inv,← sum_mul]
   rw [sum_attach]
-  exact div_self (partition_pos _ _ _ (fun f => (hAct f).le)).ne'
+  exact div_self (partition_pos conflict a S ha).ne'
+
+theorem sum_historyMatchingMass_of_mem (conflict : E → E → Prop) (a : E → ℝ)
+    (S : Finset E) (e : E) :
+    (∑ x, if e ∈ x.val then historyMatchingMass conflict a S x else 0) =
+      marginal conflict a S e := by
+  let M := matchings conflict S
+  let Z := partition conflict a S
+  change (∑ x ∈ M.attach, if e ∈ x.val then weight a x.val / Z else 0) =
+    (∑ x ∈ M.filter (fun x => e ∈ x), weight a x) / Z
+  rw [sum_filter]
+  simp only [div_eq_mul_inv,sum_mul]
+  rw [← sum_attach M (fun x => (if e ∈ x then weight a x else 0)*Z⁻¹)]
+  apply sum_congr rfl
+  intro x _
+  by_cases he : e ∈ x.val <;> simp [he]
+
+omit [DecidableEq E] in
+theorem historyMatchingMass_sum (conflict : E → E → Prop) (activity : E → ℝ)
+    (hAct : ∀ f, 0 < activity f) (U : Finset E) :
+    ∑ M, historyMatchingMass conflict activity U M = 1 :=
+  historyMatchingMass_sum_of_nonnegative conflict activity (fun f => (hAct f).le) U
 
 /-- The posterior marginal of an unexposed edge after the membership
 of the earlier edges has been revealed. -/

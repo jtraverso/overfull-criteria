@@ -38,7 +38,7 @@ theorem marginal_congr_support {conflict : E → E → Prop}
   congr 1
   exact sum_congr rfl fun _ hm => weight_congr_support h (mem_filter.mp hm).1
 
-private theorem marginal_zero_absent {conflict : E → E → Prop}
+theorem marginal_zero_absent {conflict : E → E → Prop}
     (a : E → ℝ) (U : Finset E) (e : E) (he : e ∉ U) :
     marginal conflict a U e = 0 := by
   have hEmpty : (matchings conflict U).filter (fun M => e ∈ M) = ∅ := by

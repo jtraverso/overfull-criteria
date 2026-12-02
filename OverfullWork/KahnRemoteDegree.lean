@@ -73,6 +73,62 @@ private theorem conditioned_color_mass_map {conflict : E → E → Prop}
     simp [hc]
   · exact fun h => (h b.prop).elim
 
+/-- Fixing a present/absent pattern independently in each color
+gives the independent hard-core law on the unfixed matchings.
+The test can depend jointly on all colors. -/
+theorem conditioned_matching_product_eq_residual {C : Type*} [Fintype C] [DecidableEq C]
+    {conflict : E → E → Prop} (hSymm : Std.Symm conflict)
+    (U F B : C → Finset E) (a : C → E → ℝ) (ha : ∀ c e, 0 ≤ a c e)
+    (hF : ∀ c, F c ∈ matchings conflict (U c \ B c))
+    (hWeight : ∀ c, 0 < weight (a c) (F c)) (X : (C → Finset E) → ℝ) :
+    let A := fun c => ↥(matchings conflict (U c))
+    let W := fun c => residual conflict (U c \ B c) (F c)
+    let P := fun (c : C) (x : A c) => F c ⊆ x.val ∧ Disjoint (B c) x.val
+    let q := fun (c : C) (x : A c) => weight (a c) x.val
+    (∑ x : ∀ c, A c, if ∀ c, P c (x c)
+        then (∏ c, q c (x c))*X (fun c => (x c).val \ F c) else 0) /
+      (∑ x : ∀ c, A c, if ∀ c, P c (x c) then ∏ c, q c (x c) else 0) =
+      productMean (fun (c : C) (x : ↥(matchings conflict (W c))) =>
+        weight (a c) x.val / partition conflict (a c) (W c))
+        (fun x => X (fun c => (x c).val)) := by
+  intro A W P q
+  let p (c : C) (x : A c) :=
+    (if P c x then q c x else 0) / ∑ y, if P c y then q c y else 0
+  let f (c : C) (x : A c) := unfixedMatching conflict (U c) (F c) (B c) x
+  have hMass (c : C) : 0 < ∑ x, if P c x then q c x else 0 := by
+    let x : A c :=
+      ⟨F c,mem_matchings.mpr ⟨(mem_matchings.mp (hF c)).1.trans sdiff_subset,(mem_matchings.mp (hF c)).2⟩⟩
+    have hx : P c x :=
+      ⟨Subset.rfl,Finset.disjoint_left.mpr fun e he h => (mem_sdiff.mp ((mem_matchings.mp (hF c)).1 h)).2 he⟩
+    have h := single_le_sum (s := univ) (f := fun y => if P c y then q c y else 0)
+      (fun y _ => by split <;> first | exact prod_nonneg (fun e _ => ha c e) | exact le_rfl) (mem_univ x)
+    rw [ite_eq_left hx] at h
+    exact (hWeight c).trans_le h
+  let Y (y : ∀ c, ↥(matchings conflict (W c))) := X (fun c => (y c).val)
+  have hNum :
+      (∑ x : ∀ c, A c, if ∀ c, P c (x c)
+        then (∏ c, q c (x c))*X (fun c => (x c).val \ F c) else 0) =
+        ∑ x : ∀ c, A c, if ∀ c, P c (x c)
+          then (∏ c, q c (x c))*Y (fun c => f c (x c)) else 0 := by
+    apply sum_congr rfl
+    intro x _
+    split
+    next hx =>
+      congr 2
+      funext c
+      change _ = (unfixedMatching conflict (U c) (F c) (B c) (x c)).val
+      rw [unfixedMatching,dite_eq_left (hx c)]
+    next => rfl
+  rw [hNum]
+  have hExpect := (product_condition_on_restrictions q P hMass).2.2 (fun x => Y (fun c => f c (x c)))
+  rw [← hExpect,productMean_map p f Y]
+  have hMap (c : C) (y : ↥(matchings conflict (W c))) :
+      (∑ x, if f c x = y then p c x else 0) =
+        weight (a c) y.val / partition conflict (a c) (W c) :=
+    conditioned_color_mass_map hSymm (a c) (U c) (F c) (B c) (hF c) (hWeight c) y
+  simp_rw [hMap]
+  rfl
+
 end OneColor
 
 section Round
