@@ -214,10 +214,10 @@ theorem ordinary_core_colouring_of_kahn_avoidance {W : Type u}
     (fun L => hList W (Fin k) G L hΔ)
 
 /-- Step 1 of Lemma 5.15 with the simple-list-coloring input proved. -/
-theorem ordinary_core_colouring_verified {W : Type u}
+theorem ordinary_core_colouring_verified
     (η : ℝ) (hη : 0 < η) :
     ∃ Δ₀ : ℕ, 0 < Δ₀ ∧
-      ∀ [Fintype W] [DecidableEq W] (G : SimpleGraph W) [DecidableRel G.Adj]
+      ∀ {W : Type u} [Fintype W] [DecidableEq W] {k : ℕ} (G : SimpleGraph W) [DecidableRel G.Adj]
         (palette : Finset (Fin k)) (forbidden : W → Finset (Fin k)) (a : ℕ),
         Δ₀ ≤ G.maxDegree →
         (∀ v, (forbidden v).card ≤ a) →
@@ -227,17 +227,17 @@ theorem ordinary_core_colouring_verified {W : Type u}
           ∀ i ∉ palette, B.colourMass i = 0 := by
   obtain ⟨Δ₀,hΔ₀,hList⟩ := Kahn.asymptotic_simple_list_colouring_verified η hη
   refine ⟨Δ₀,hΔ₀,?_⟩
-  intro _ _ G _ palette forbidden a hΔ hForbidden hSize
+  intro W _ _ k G _ palette forbidden a hΔ hForbidden hSize
   exact ordinary_core_colouring_of_list_theorem G palette forbidden a η hη.le hForbidden hSize
     (fun L => hList W (Fin k) G L hΔ)
 
 /-- The first two steps of Lemma 5.15 produce a single internal
 coloring, balanced on the selected palette and compatible with the
 fixed exterior colors. -/
-theorem ordinary_core_balanced_colouring_verified {W : Type u}
+theorem ordinary_core_balanced_colouring_verified
     (η : ℝ) (hη : 0 < η) :
     ∃ Δ₀ : ℕ, 0 < Δ₀ ∧
-      ∀ [Fintype W] [DecidableEq W] (G : SimpleGraph W) [DecidableRel G.Adj]
+      ∀ {W : Type u} [Fintype W] [DecidableEq W] {k : ℕ} (G : SimpleGraph W) [DecidableRel G.Adj]
         (palette : Finset (Fin k)) (forbidden : W → Finset (Fin k)) (a : ℕ),
         Δ₀ ≤ G.maxDegree →
         (∀ v, (forbidden v).card ≤ a) →
@@ -247,9 +247,9 @@ theorem ordinary_core_balanced_colouring_verified {W : Type u}
           (∀ i ∉ palette, B.colourMass i = 0) ∧
           ∀ i ∈ palette, ∀ j ∈ palette,
             B.colourMass i ≤ B.colourMass j + (univ.filter (fun v => j ∈ forbidden v)).card + 1 := by
-  obtain ⟨Δ₀,hΔ₀,hColour⟩ := ordinary_core_colouring_verified (W := W) (k := k) η hη
+  obtain ⟨Δ₀,hΔ₀,hColour⟩ := ordinary_core_colouring_verified.{u} η hη
   refine ⟨Δ₀,hΔ₀,?_⟩
-  intro _ _ G _ palette forbidden a hΔ hForbidden hSize
+  intro W _ _ k G _ palette forbidden a hΔ hForbidden hSize
   obtain ⟨C,hAvoid,hZero⟩ := hColour G palette forbidden a hΔ hForbidden hSize
   let blocked (i : Fin k) : Finset W :=
     if i ∈ palette then univ.filter (fun v => i ∈ forbidden v) else univ

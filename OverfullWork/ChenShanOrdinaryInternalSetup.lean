@@ -29,7 +29,7 @@ private theorem neighboursIn_sdiff_add_of_le {V : Type*} [Fintype V] [DecidableE
     tauto
   rw [hEq,card_sdiff_add_card_eq_card hSub]
 
-private theorem residual_internal_degree {V : Type*} [Fintype V] [DecidableEq V]
+theorem ordinary_internal_piece_degree {V : Type*} [Fintype V] [DecidableEq V]
     (G : SimpleGraph V) [DecidableRel G.Adj] (A : Finset V) (v : V) :
     let Hin := G \ G.between (A : Set V) (Aᶜ : Finset V)
     Hin.degree v = neighboursIn G (if v ∈ A then A else Aᶜ) v := by
@@ -130,7 +130,7 @@ theorem exists_sampled_ordinary_internal_setup
   · intro F Hin v
     let i := !(decide (v ∈ A))
     have hEq : Hin.degree v = neighboursIn F (shore i) v := by
-      have h := residual_internal_degree F A v
+      have h := ordinary_internal_piece_degree F A v
       by_cases hv : v ∈ A
       · simpa [Hin,shore,i,hv,← ncard_neighborSet] using h
       · simpa [Hin,shore,i,hv,← ncard_neighborSet] using h

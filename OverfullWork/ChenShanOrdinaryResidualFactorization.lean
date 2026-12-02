@@ -130,7 +130,8 @@ theorem ordinary_finish_factorization_of_residual
     (α : ℝ) (z : ℕ) (hα : 0 < α) :
     ∃ τ₀ : ℝ, 0 < τ₀ ∧ ∀ ν τ : ℝ, 0 < ν → ν ≤ τ → τ ≤ τ₀ →
     ∃ (ε : ℝ) (m₀ : ℕ), 0 < ε ∧
-      ∀ (emb : W ↪ V) (J : SimpleGraph W) [DecidableRel J.Adj]
+      ∀ {W : Type u} {V : Type v} [Fintype W] [Fintype V] [DecidableEq W] [DecidableEq V]
+        (emb : W ↪ V) (J : SimpleGraph W) [DecidableRel J.Adj]
         (E F G : MultiGraph V) (A : Finset W) (m k r a : ℕ),
         r ≤ k → m₀ ≤ m → α*m ≤ ((k-r:ℕ):ℝ) → (a:ℝ) ≤ ε*m →
         Fintype.card V - Fintype.card W ≤ z →
@@ -147,7 +148,7 @@ theorem ordinary_finish_factorization_of_residual
   intro ν τ hν hντ hτ
   obtain ⟨ε,m₀,hε,hFinish⟩ := hFactor ν τ hν hντ hτ
   refine ⟨ε,m₀,hε,?_⟩
-  intro emb J _ E F G A m k r a hr hm hDense ha hZ hA hB hCross hAB hBA
+  intro W V _ _ _ _ emb J _ E F G A m k r a hr hm hDense ha hZ hA hB hCross hAB hBA
     hEven hG hF ⟨C,hC⟩ hEq hDegree hColour
   have hReg : (E.addCopies (ofSimpleGraph (J.map emb))).IsRegularOfDegree (k-r) := by
     rw [← hEq]
@@ -285,7 +286,9 @@ theorem ordinary_finish_factorization_of_completed_matchings
     (α : ℝ) (z : ℕ) (hα : 0 < α) :
     ∃ τ₀ : ℝ, 0 < τ₀ ∧ ∀ ν τ : ℝ, 0 < ν → ν ≤ τ → τ ≤ τ₀ →
     ∃ (ε : ℝ) (m₀ : ℕ), 0 < ε ∧
-      ∀ (emb : W ↪ V) (H J : SimpleGraph W) (E : MultiGraph V) (A : Finset W)
+      ∀ {W : Type u} {V : Type v} [Fintype W] [Fintype V] [DecidableEq W] [DecidableEq V]
+        (emb : W ↪ V) (H J : SimpleGraph W) [DecidableRel H.Adj] [DecidableRel J.Adj]
+        (E : MultiGraph V) (A : Finset W)
         (m k a b : ℕ) (B : E.EdgeColoring k) (S : Finset (Fin k))
         (e : Fin S.card ≃ ↥S) (P : Fin S.card → SimpleGraph W),
         let U := ⨆ i, P i
@@ -304,12 +307,12 @@ theorem ordinary_finish_factorization_of_completed_matchings
         (∀ w, E.degree (emb w) ≤ a) → (∀ w, Q.degree w ≤ b) →
         ∃ C : (E.addCopies (ofSimpleGraph (H.map emb))).EdgeColoring k, C.IsFactorization := by
   obtain ⟨τ₀,hτ₀,hTheorem⟩ :=
-    ordinary_finish_factorization_of_residual (W := W) (V := V) α z hα
+    ordinary_finish_factorization_of_residual.{u,v} α z hα
   refine ⟨τ₀,hτ₀,?_⟩
   intro ν τ hν hντ hτ
   obtain ⟨ε,m₀,hε,hFinish⟩ := hTheorem ν τ hν hντ hτ
   refine ⟨ε,m₀,hε,?_⟩
-  intro emb H J E A m k a b B S e P U Q _ hm hDense hSmall hSlack hZ hA hB hCross
+  intro W V _ _ _ _ emb H J _ _ E A m k a b B S e P U Q _ hm hDense hSmall hSlack hZ hA hB hCross
     hAB hBA hEven hReg hDis hPH hJ hCover hOutside hExterior hInternal
   let c : Fin S.card ↪ Fin k := e.toEmbedding.trans (Function.Embedding.subtype _)
   let P' := fun i => (P i).map emb

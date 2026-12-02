@@ -34,7 +34,7 @@ private theorem colour_support_degree {M : MultiGraph V} (C : M.EdgeColoring k)
 
 /-- The internal color classes of a simple graph give the disjoint
 simple matchings required by Lemma 5.13. -/
-private theorem internal_matchings {H R : SimpleGraph V} [DecidableRel H.Adj]
+theorem ordinary_internal_matchings {H R : SimpleGraph V} [DecidableRel H.Adj]
     (C : (ofSimpleGraph H).EdgeColoring k) (hSep : Disjoint H R) :
     let M := fun i => (C.colourGraph i).supportGraph
     (Pairwise fun i j => Disjoint (M i) (M j)) ∧ (∀ i, M i ≤ H) ∧
@@ -172,7 +172,8 @@ theorem exists_ordinary_completion_of_balanced_colouring
     (hτ : 0 < τ) (hτCap : τ ≤ 1/32) (hτDegree : τ ≤ ζ/384)
     (μ : ℝ) (hμ : 0 < μ) (hμν : μ ≤ ν/2) :
     ∃ (δ : ℝ) (N₀ : ℕ), 0 < δ ∧
-      ∀ (H R : SimpleGraph V) [DecidableRel H.Adj]
+      ∀ {V : Type u} [Fintype V] [DecidableEq V] {k : ℕ}
+        (H R : SimpleGraph V) [DecidableRel H.Adj]
         (palette : Finset (Fin k)) (C : (ofSimpleGraph H).EdgeColoring k)
         (X : Fin k → Finset V) (d f : ℕ),
       let n := Fintype.card V
@@ -198,9 +199,9 @@ theorem exists_ordinary_completion_of_balanced_colouring
   obtain ⟨δ,N₀,hδ,hComplete⟩ := exists_ordinary_exterior_matching_completions.{u}
     b ζ ν τ hb hζ hν hντ hτ hτCap hτDegree μ hμ hμν
   refine ⟨δ,N₀,hδ,?_⟩
-  intro H R _ palette C X d f n r e M hN hr hRob hMin hSep hEven hAvoid
+  intro V _ _ k H R _ palette C X d f n r e M hN hr hRob hMin hSep hEven hAvoid
     hParity hBlocks hZero hDegree hBal hF hD hScale
-  obtain ⟨hDis,_,hRes,hDeg⟩ := internal_matchings C hSep
+  obtain ⟨hDis,_,hRes,hDeg⟩ := ordinary_internal_matchings C hSep
   have hMDeg (i : Fin r) (v : V) : (M i).degree v = (C.colourGraph (e i).val).degree v :=
     hDeg _ _
   obtain ⟨hMissingVertices,hMissingColours⟩ := ordinary_core_balanced_deficits C palette d f hZero
