@@ -13,6 +13,22 @@ open scoped Classical
 
 variable {V I : Type*} [Fintype V] [Fintype I] [DecidableEq V]
 
+/-- The degree of an edge-disjoint union is the sum of the constituent degrees. -/
+theorem degree_iSup_of_pairwise_disjoint
+    (M : I → SimpleGraph V) [∀ i, DecidableRel (M i).Adj]
+    (hDisjoint : Pairwise fun i j => Disjoint (M i) (M j)) (v : V) :
+    (⨆ i, M i).degree v = ∑ i, (M i).degree v := by
+  have hN : (⨆ i, M i).neighborFinset v = univ.biUnion (fun i => (M i).neighborFinset v) := by
+    ext w
+    simp only [mem_neighborFinset, iSup_adj, mem_biUnion, mem_univ, true_and]
+  rw [← card_neighborFinset_eq_degree, hN, card_biUnion]
+  · simp only [card_neighborFinset_eq_degree]
+  · intro i _ j _ hij
+    apply Finset.disjoint_left.mpr
+    intro w hw hw'
+    exact SimpleGraph.disjoint_left.mp (hDisjoint hij) v w (((M i).mem_neighborFinset _ _).mp hw)
+      (((M j).mem_neighborFinset _ _).mp hw')
+
 /-- The union of the previous matchings has one edge at a vertex for
 each round in which that vertex was available. -/
 theorem ordinary_history_degree
@@ -21,21 +37,12 @@ theorem ordinary_history_degree
     (hMatching : ∀ i v, (M i).degree v = if v ∈ S i then 0 else 1)
     (v : V) :
     (⨆ i, M i).degree v + (univ.filter fun i => v ∈ S i).card = Fintype.card I := by
-  have hN : (⨆ i, M i).neighborFinset v = univ.biUnion (fun i => (M i).neighborFinset v) := by
-    ext w
-    simp only [mem_neighborFinset, iSup_adj, mem_biUnion, mem_univ, true_and]
-  rw [← card_neighborFinset_eq_degree, hN, card_biUnion]
-  · simp only [card_neighborFinset_eq_degree, hMatching]
-    rw [show (∑ i : I, if v ∈ S i then 0 else 1) =
-      (univ.filter fun i : I => v ∉ S i).card by simp only [card_filter, ite_not]]
-    have h := card_filter_add_card_filter_not (s := (univ : Finset I)) (fun i => v ∈ S i)
-    rw [card_univ] at h
-    omega
-  · intro i _ j _ hij
-    apply Finset.disjoint_left.mpr
-    intro w hw hw'
-    exact SimpleGraph.disjoint_left.mp (hDisjoint hij) v w (((M i).mem_neighborFinset _ _).mp hw)
-      (((M j).mem_neighborFinset _ _).mp hw')
+  rw [degree_iSup_of_pairwise_disjoint M hDisjoint, show
+    (∑ i : I, (M i).degree v) = (univ.filter fun i : I => v ∉ S i).card by
+      simp only [hMatching, card_filter, ite_not]]
+  have h := card_filter_add_card_filter_not (s := (univ : Finset I)) (fun i => v ∈ S i)
+  rw [card_univ] at h
+  omega
 
 omit [DecidableEq V] in
 private theorem degree_of_three_way_deletion
@@ -175,7 +182,7 @@ theorem exists_ordinary_round_matching
   exact ⟨N,hN,hSize,fun v hv => hCover (mem_filter.mpr ⟨mem_univ _,hv⟩)⟩
 
 omit [DecidableEq V] in
-private theorem sum_degrees_eq_twice_natCard (G : SimpleGraph V) [DecidableRel G.Adj] :
+theorem sum_degrees_eq_twice_natCard (G : SimpleGraph V) [DecidableRel G.Adj] :
     (∑ v, G.degree v) = 2*Nat.card G.edgeSet := by
   rw [G.sum_degrees_eq_twice_card_edges,G.edgeFinset_card,Nat.card_eq_fintype_card]
 
