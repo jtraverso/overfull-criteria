@@ -65,6 +65,39 @@ private theorem internal_matchings {H R : SimpleGraph V} [DecidableRel H.Adj]
   have h₂ := hCol j x y hj
   omega
 
+/-- Every edge of the internal graph has its unique color in the
+selected palette. -/
+theorem ordinary_internal_matchings_cover {H : SimpleGraph V} [DecidableRel H.Adj]
+    (C : (ofSimpleGraph H).EdgeColoring k) (palette : Finset (Fin k))
+    (hZero : ∀ i ∉ palette, C.colourMass i = 0) :
+    let e : Fin palette.card ≃ ↥palette :=
+      (Fintype.equivFinOfCardEq (Fintype.card_coe palette)).symm
+    (⨆ i : Fin palette.card, (C.colourGraph (e i).val).supportGraph) = H := by
+  intro e
+  ext x y
+  rw [iSup_adj]
+  have hSum := C.sum_col s(x,y)
+  change (∑ j, C.col s(x,y) j) = if H.Adj x y then 1 else 0 at hSum
+  constructor
+  · rintro ⟨i,hi⟩
+    have hi' : 0 < C.col s(x,y) (e i).val := hi
+    by_contra hn
+    rw [ite_eq_right hn] at hSum
+    exact (Nat.ne_of_gt hi') (Finset.sum_eq_zero_iff.mp hSum _ (mem_univ _))
+  · intro h
+    by_contra hn
+    have hz (j : Fin k) : C.col s(x,y) j = 0 := by
+      by_cases hj : j ∈ palette
+      · by_contra hj'
+        have hPos := Nat.pos_of_ne_zero hj'
+        apply hn
+        refine ⟨e.symm ⟨j,hj⟩,?_⟩
+        change 0 < C.col s(x,y) (e (e.symm ⟨j,hj⟩)).val
+        simpa only [Equiv.apply_symm_apply] using hPos
+      · exact Finset.sum_eq_zero_iff.mp (hZero j hj) _ (mem_univ _)
+    rw [ite_eq_left h, sum_eq_zero (fun j _ => hz j)] at hSum
+    contradiction
+
 /-- The exterior block of any color has even order when the exterior
 has even order and every exterior vertex already sees that color. -/
 theorem ordinary_exterior_block_even {M : MultiGraph V} (C : M.EdgeColoring k)
