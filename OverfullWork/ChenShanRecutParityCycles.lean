@@ -12,6 +12,46 @@ open scoped Classical
 
 universe u
 
+/-- The two marked cycle families produced from the same retained
+core, with the exact partition of the physical arcs after removing the marks. -/
+def RecutMarkedParityCycles
+    {V : Type*} [Fintype V] {Z A B : Finset V} {DF GF DC GC : Digraph V}
+    {p f ℓF q sF sC nF nC r : ℕ}
+    {fine : PaletteSpecialFactorInput p f ℓF sF nF Zᶜ A B DF GF}
+    {coarse : PaletteSpecialFactorInput 1 7 q sC nC Zᶜ A B DC GC}
+    (finePaths : PaletteSpecialFactorWitness fine) (coarsePaths : PaletteSpecialFactorWitness coarse)
+    (reserve : Digraph V) : Prop :=
+  ∃ (H CA : Digraph V) (T : Digraph ↥Zᶜ),
+    H ≤ reserve ∧ CA ≤ H ∧ T ≤ induced (H \ CA) Zᶜ ∧
+    (∀ v, inDegree T v = 5*sC ∧ outDegree T v = 5*sC) ∧
+    ∃ (C : Digraph V) (P : PaletteSpecialFactorReplacement coarsePaths (H \ C)),
+    CA ≤ C ∧ C ≤ H ∧
+    ∀ J : Digraph V,
+      (∀ v, inDegree J v ≤ r ∧ outDegree J v ≤ r) →
+      (∀ v : ↥Zᶜ, inDegree (induced J Zᶜ) v = r ∧ outDegree (induced J Zᶜ) v = r) →
+      (∀ x y : ↥Zᶜ, (induced J Zᶜ).Adj x y →
+        (x.val ∈ A ∧ y.val ∈ B) ∨ (x.val ∈ B ∧ y.val ∈ A)) →
+      Disjoint J CA → Disjoint T (induced J Zᶜ) →
+      ∃ (Late : PaletteSpecialFactorReplacement finePaths ((reserve \ H) \ J))
+        (F : Fin (r*(f*(f*(2*ℓF)))) → Equiv.Perm ↥Zᶜ)
+        (Q : Fin (sC*7) → Equiv.Perm ↥Zᶜ)
+        (mark : (Fin sF × (Fin p × Fin f)) ≃ Fin (r*(f*(f*(2*ℓF))))),
+      (∀ i, HasSpanningCycle (fun x y => F i x = y)) ∧
+      (∀ i, HasSpanningCycle (fun x y => Q i x = y)) ∧
+      (∀ i j, i ≠ j → ∀ v, F i v ≠ F j v) ∧
+      (∀ i j, i ≠ j → ∀ v, Q i v ≠ Q j v) ∧
+      (∀ b, induced (Late.paths b.2 b.1).unionPaths Zᶜ ≤ ⟨fun x y => F (mark b) x = y⟩) ∧
+      (∀ i j, induced (P.paths (0,parityIntervalOrder j) i).unionPaths Zᶜ ≤
+        ⟨fun x y => Q (finProdFinEquiv (i,j)) x = y⟩) ∧
+      (∀ i, ∃! b : Fin sF × (Fin p × Fin f),
+        induced (Late.paths b.2 b.1).unionPaths Zᶜ ≤ ⟨fun x y => F i x = y⟩) ∧
+      (∀ i, ∃! b : Fin sC × Fin 7,
+        induced (P.paths (0,parityIntervalOrder b.2) b.1).unionPaths Zᶜ ≤
+          ⟨fun x y => Q i x = y⟩) ∧
+      let X := matchingUnion F \ induced Late.arcUnion Zᶜ
+      let Y := matchingUnion Q \ induced P.arcUnion Zᶜ
+      Disjoint X Y ∧ X ⊔ Y = induced J Zᶜ ⊔ induced CA Zᶜ ⊔ T
+
 set_option maxHeartbeats 3500000 in
 /-- Complete the parity stage on the same recut as the chord stage. For
 each allowed remainder, the two families partition its physical arcs
@@ -21,53 +61,25 @@ theorem RecutChordCycleCompletion.exists_parity_cycles
     let a := parityRoutingTolerance (d₀/2)/256
     ∃ N : ℕ, ∀ {V : Type u} [Fintype V]
       {Z A B : Finset V} {DF GF DC GC reserve : Digraph V}
-      {p f ℓF sF sC nF m r₁ r₂ r : ℕ}
+      {p f ℓF sF sC nF nC m r₁ r₂ r : ℕ}
       {param : ChordReserveParameters (d₀/2)}
       {fine : PaletteSpecialFactorInput p f ℓF sF nF Zᶜ A B DF GF}
-      {coarse : PaletteSpecialFactorInput 1 7 q sC (2*m) Zᶜ A B DC GC}
+      {coarse : PaletteSpecialFactorInput 1 7 q sC nC Zᶜ A B DC GC}
       {finePaths : PaletteSpecialFactorWitness fine} {coarsePaths : PaletteSpecialFactorWitness coarse},
       RecutChordCycleCompletion param (r₁ := r₁) (r₂ := r₂) (r := r) finePaths coarsePaths reserve →
       f*(2*ℓF) = 7*(2*q) →
       sC+(p*f-1)*sF = r₁+r₂+r →
-      param.ε₀ ≤ a → 0 < m → N ≤ 2*m →
+      nC = 2*m → param.ε₀ ≤ a → 0 < m → N ≤ 2*m →
       ((r₁+r₂+sF:ℕ):ℝ) ≤ a*((2*m:ℕ)*(4*a)) →
       (sC:ℝ) ≤ a*((2*m:ℕ)*(10*a)) →
       ((6*sC:ℕ):ℝ) ≤ a*((2*m:ℕ)*(22*a)) → 3 ≤ a^2*(2*m:ℕ) →
-      ∃ (H CA : Digraph V) (T : Digraph ↥Zᶜ),
-        H ≤ reserve ∧ CA ≤ H ∧ T ≤ induced (H \ CA) Zᶜ ∧
-        (∀ v, inDegree T v = 5*sC ∧ outDegree T v = 5*sC) ∧
-        ∃ (C : Digraph V) (P : PaletteSpecialFactorReplacement coarsePaths (H \ C)),
-        CA ≤ C ∧ C ≤ H ∧
-        ∀ J : Digraph V,
-          (∀ v, inDegree J v ≤ r ∧ outDegree J v ≤ r) →
-          (∀ v : ↥Zᶜ, inDegree (induced J Zᶜ) v = r ∧ outDegree (induced J Zᶜ) v = r) →
-          (∀ x y : ↥Zᶜ, (induced J Zᶜ).Adj x y →
-            (x.val ∈ A ∧ y.val ∈ B) ∨ (x.val ∈ B ∧ y.val ∈ A)) →
-          Disjoint J CA → Disjoint T (induced J Zᶜ) →
-          ∃ (Late : PaletteSpecialFactorReplacement finePaths ((reserve \ H) \ J))
-            (F : Fin (r*(f*(f*(2*ℓF)))) → Equiv.Perm ↥Zᶜ)
-            (Q : Fin (sC*7) → Equiv.Perm ↥Zᶜ)
-            (mark : (Fin sF × (Fin p × Fin f)) ≃ Fin (r*(f*(f*(2*ℓF))))),
-          (∀ i, HasSpanningCycle (fun x y => F i x = y)) ∧
-          (∀ i, HasSpanningCycle (fun x y => Q i x = y)) ∧
-          (∀ i j, i ≠ j → ∀ v, F i v ≠ F j v) ∧
-          (∀ i j, i ≠ j → ∀ v, Q i v ≠ Q j v) ∧
-          (∀ b, induced (Late.paths b.2 b.1).unionPaths Zᶜ ≤ ⟨fun x y => F (mark b) x = y⟩) ∧
-          (∀ i j, induced (P.paths (0,parityIntervalOrder j) i).unionPaths Zᶜ ≤
-            ⟨fun x y => Q (finProdFinEquiv (i,j)) x = y⟩) ∧
-          (∀ i, ∃! b : Fin sF × (Fin p × Fin f),
-            induced (Late.paths b.2 b.1).unionPaths Zᶜ ≤ ⟨fun x y => F i x = y⟩) ∧
-          (∀ i, ∃! b : Fin sC × Fin 7,
-            induced (P.paths (0,parityIntervalOrder b.2) b.1).unionPaths Zᶜ ≤
-              ⟨fun x y => Q i x = y⟩) ∧
-          let X := matchingUnion F \ induced Late.arcUnion Zᶜ
-          let Y := matchingUnion Q \ induced P.arcUnion Zᶜ
-          Disjoint X Y ∧ X ⊔ Y = induced J Zᶜ ⊔ induced CA Zᶜ ⊔ T := by
+      RecutMarkedParityCycles (Z := Z) (r := r) finePaths coarsePaths reserve := by
   intro a
   obtain ⟨N,hParity⟩ := exists_coarse_parity_absorber.{u} q hq (d₀/2) (by linarith) (by linarith)
   refine ⟨N,?_⟩
-  intro V _ Z A B DF GF DC GC reserve p f ℓF sF sC nF m r₁ r₂ r param fine coarse finePaths coarsePaths
-    hRun hWidth hCount hE hm hN hLoss hPack hSix hInt
+  intro V _ Z A B DF GF DC GC reserve p f ℓF sF sC nF nC m r₁ r₂ r param fine coarse finePaths coarsePaths
+    hRun hWidth hCount hNCEven hE hm hN hLoss hPack hSix hInt
+  subst nC
   obtain ⟨H,First,CA,Base,c,hH,hHalf,hCA,⟨η,_,hEta,hPairs⟩,hDeg,⟨P⟩,hCol,hComplete⟩ := hRun
   let C := CA ⊔ First.arcUnion
   have hCH : C ≤ H := sup_le (hCA.trans (fun _ _ h => h.1)) First.arcUnion_le

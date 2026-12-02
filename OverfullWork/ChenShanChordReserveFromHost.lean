@@ -47,7 +47,8 @@ theorem exists_sampled_recut_chord_reserve_from_host
     (hηMax : 0 < ηMax)
     (hSeven : 7 ∣ f) (hd₀ : 0 < d₀) (hd₀One : d₀ ≤ 1)
     (hReducedDensity : 512 ≤ d₀^2*((f*(kMin*3):ℕ):ℝ))
-    (hFloor : d₀ ≤ (min (densityCut/4) ((α/4)/4)/4)/40) :
+    (hFloor : d₀ ≤ (min (densityCut/4) ((α/4)/4)/4)/40)
+    (extraCell : ℕ → ℕ := fun _ => 0) :
     let L := ⌈72/(ν/4)^4⌉₊
     let q := Fintype.card (Unit × Fin f × T)
     ∃ param : ChordReserveParameters (d₀/2),
@@ -80,7 +81,7 @@ theorem exists_sampled_recut_chord_reserve_from_host
                 ((M.neighboursInto (A true) x).card:ℝ))) →
           special.card ≤ z →
           ∃ (I : Type u) (hI : Fintype I), letI := hI
-            ∃ minCell ≥ cellMin,
+            ∃ minCell ≥ cellMin, extraCell K ≤ minCell ∧
             ∃ R : FixedDensityRecut (I := I) D side ν τ α (densityCut/2) ε θMax
               (max lower (coarsePaletteClusterThreshold param.ρ α (β/2) (θ₀/(2^16*((z:ℝ)+1))^z))) K f q L minCell bOther m₀,
             k ≤ 2*R.m ∧
@@ -121,7 +122,7 @@ theorem exists_sampled_recut_chord_reserve_from_host
   choose cellCut hNumbers using hNumbersAt
   let ξCap (K : ℕ) : {x : ℝ // 0 < x} :=
     if h : 0 < K then ⟨ξMax K h,hξMax K h⟩ else ⟨1,by norm_num⟩
-  let extra (K : ℕ) (_ξ : ℝ) := if h : 0 < K then cellCut K h else 0
+  let extra (K : ℕ) (_ξ : ℝ) := max (extraCell K) (if h : 0 < K then cellCut K h else 0)
   let εFine := min (d₀/64) (δ/4)
   let scale := max (2:ℝ) (refinement:ℝ)
   let εFinal := εFine/scale
@@ -151,9 +152,11 @@ theorem exists_sampled_recut_chord_reserve_from_host
     hHost emb H M side m₀ k a special hm₀ hk ha hSides hCross hExp hMin hUpper hHostSize
       hEven hRegular hCore hColour hRows hz
   let _ := hI
+  have hExtra : extra K ξ ≤ minCell := (le_max_right cellMin (extra K ξ)).trans hCell
+  have hExtraCell : extraCell K ≤ minCell := (le_max_left _ _).trans hExtra
   have hCut : cellCut K hK ≤ minCell := by
-    have h := (le_max_right cellMin (extra K ξ)).trans hCell
-    simpa only [extra,dite_eq_left hK] using h
+    have h := (le_max_right (extraCell K) _).trans hExtra
+    simpa only [dite_eq_left hK] using h
   have hRound : ξ ≤ ξMax K hK := by simpa only [ξCap,dite_eq_left hK] using hξCap
   have hq : q = f*refinement := by simp [q,refinement]
   obtain ⟨ht,htBound,hFineWidth,hCoarseWidth,hBase,hWalk,hFineMin,hSizeB,hSizeF,hSizeCore,
@@ -198,7 +201,7 @@ theorem exists_sampled_recut_chord_reserve_from_host
         F C (paths.reserve 0) εFinal d₀)
       (paletteInputCastCore_clusters e paths.fine)
       (paletteInputCastCore_clusters e paths.coarse)).mpr paths.absorber
-  refine ⟨I,hI,minCell,(le_max_left _ _).trans hCell,R,hkCore,rounds,paths,?_⟩
+  refine ⟨I,hI,minCell,(le_max_left _ _).trans hCell,hExtraCell,R,hkCore,rounds,paths,?_⟩
   exact hBuild K hK emb R Z (paletteWitnessCastCore e paths.finePaths)
     (paletteWitnessCastCore e paths.coarsePaths) (paths.reserve 0) εFinal εFine m
     rounds.r₁ rounds.r₂ rounds.r hFinal.le (by linarith only [hFinalD,hd₀]) hFinalScale

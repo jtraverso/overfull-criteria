@@ -125,9 +125,10 @@ theorem exists_sampled_recut_chord_cycles_from_host
     (hβ : 0 < β) (hβOne : β ≤ 1) (hθ : 0 < θ₀) (hθβ : θ₀ ≤ β/2)
     (hC : 0 < C) (hDegreeRate : 0 < degreeRate) (hηMax : 0 < ηMax)
     (hd₀ : 0 < d₀) (hd₀One : d₀ ≤ 1)
-    (hFloor : d₀ ≤ (min (densityCut/4) ((α/4)/4)/4)/40) :
+    (hFloor : d₀ ≤ (min (densityCut/4) ((α/4)/4)/4)/40)
+    (extraCell : ℕ → ℝ → ℕ → ℕ := fun _ _ _ => 0) :
     let L := ⌈72/(ν/4)^4⌉₊
-    ∃ f ≥ 1, ∃ param : ChordReserveParameters (d₀/2), param.ηB ≤ ηBMax ∧
+    ∃ f ≥ 1, 7 ∣ f ∧ ∃ param : ChordReserveParameters (d₀/2), param.ηB ≤ ηBMax ∧ param.ρ ≤ ρMax ∧
       ∃ εFinal : ℝ, 0 < εFinal ∧
         ∃ Hmin : ℕ, 0 < Hmin ∧
         ∃ θMax ε ξ cap : ℝ, 0 < ε ∧ 0 < ξ ∧ 0 < cap ∧
@@ -153,7 +154,7 @@ theorem exists_sampled_recut_chord_cycles_from_host
                 ((M.neighboursInto (A true) x).card:ℝ))) →
           special.card ≤ z →
           ∃ (I : Type u) (hI : Fintype I), letI := hI
-            ∃ rMin ≥ kMin, ∃ minCell ≥ cellMin,
+            ∃ rMin ≥ kMin, ∃ minCell ≥ cellMin, extraCell f param.ρ K ≤ minCell ∧
             ∃ R : FixedDensityRecut (I := I) D side ν τ α (densityCut/2) ε θMax
               rMin K f (Fintype.card (Unit × Fin f × Fin f)) L minCell bOther m₀,
             k ≤ 2*R.m ∧
@@ -180,11 +181,15 @@ theorem exists_sampled_recut_chord_cycles_from_host
     exists_sampled_recut_chord_reserve_from_host.{u,v} ν τ α densityCut
       low f cut bClean bOther z g (Fin f) β θ₀ C degreeRate ηMax d₀ ηBMax ρMax
       hηB hρMax hρSmall hν hα hαOne hντ hτα hd hdν hdα hf hbClean hbOther hβ hβOne hθ hθβ hC
-      hDegreeRate hηMax hSeven hd₀ hd₀One hDense hFloor
-  refine ⟨f,hf,param,hη,εFinal,hFinal,Hmin,hHmin,θMax,ε,ξ,cap,hε,hξ,hCap,N,K,Nk,?_⟩
+      hDegreeRate hηMax hSeven hd₀ hd₀One hDense hFloor (extraCell f ρ)
+  have hBoundρ : param.ρ ≤ ρMax := by
+    rw [hρEq]
+    unfold chordReserveBaseDensity
+    exact min_le_left _ _
+  refine ⟨f,hf,hSeven,param,hη,hBoundρ,εFinal,hFinal,Hmin,hHmin,θMax,ε,ξ,cap,hε,hξ,hCap,N,K,Nk,?_⟩
   intro W V _ _ _ emb H _ M side m₀ k a special D A
     hN hK ha hSides hCross hExp hMin hUpper hBound hEven hReg hCore hColour hRows hz
-  obtain ⟨I,hI,minCell,hCell,R,hSize,hReserve⟩ := hHost emb H M side m₀ k a special
+  obtain ⟨I,hI,minCell,hCell,hExtraCell,R,hSize,hReserve⟩ := hHost emb H M side m₀ k a special
     hN hK ha hSides hCross hExp hMin hUpper hBound hEven hReg hCore hColour hRows hz
   let _ := hI
   have hfMin : f ≤ max (max (max low (2*Hmin)) (max ⌈16/α⌉₊ ⌈16/ν⌉₊))
@@ -193,7 +198,7 @@ theorem exists_sampled_recut_chord_cycles_from_host
       ((le_max_left _ _).trans (le_max_left _ _)))
   refine ⟨I,hI,_,(le_max_left kMin f).trans ((le_max_left low _).trans
       ((le_max_left _ _).trans (le_max_left _ _))),
-    minCell,(le_max_left _ _).trans hCell,R,hSize,?_⟩
+    minCell,(le_max_left _ _).trans hCell,(by simpa only [hρEq] using hExtraCell),R,hSize,?_⟩
   exact hCycles emb H M R param εFinal ξ (Fintype.card_fin f) hfMin
     ((le_max_right _ _).trans hCell) hρEq hηSmall hReserve
 
