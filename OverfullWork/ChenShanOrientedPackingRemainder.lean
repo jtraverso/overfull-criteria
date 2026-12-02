@@ -92,6 +92,30 @@ theorem special_rounds_remaining_color_budget {t f q visits g mcl k : ℕ} {ρ �
   change 2*s ≤ k at hK
   omega
 
+/-- The total selected colors also bound the degree of the physical
+deletion in (5.15). A lower bound on the cluster count makes the loss
+small on the scale of the retained shore. -/
+theorem special_rounds_used_degree_bound {t f q visits g mcl m : ℕ} {ρ ξ δ : ℝ}
+    (R : SpecialFactorRounds t f q visits g mcl ρ ξ)
+    (hRounding : 1 ≤ ρ*(mcl:ℝ)) (hMass : t*mcl = 2*m)
+    (hSmall : 60*ρ ≤ δ*(t:ℝ)) :
+    ((2*(q*R.r₃+7*R.rDiamond):ℕ):ℝ) ≤ δ*(m:ℝ) := by
+  have hCoarse : (R.rDiamond:ℝ) ≤ R.r₁+R.r₂+R.r := by
+    have hEq : (R.rDiamond:ℝ)+(((q-1)*R.r₃:ℕ):ℝ) = R.r₁+R.r₂+R.r := by
+      exact_mod_cast R.coarse_eq
+    linarith only [hEq,Nat.cast_nonneg (α := ℝ) ((q-1)*R.r₃)]
+  have hSlack : (100:ℝ)*((R.r₂:ℝ)+R.r+(q:ℝ)*R.r₃) ≤ R.r₁ := by
+    exact_mod_cast R.slack
+  have hNonneg : 0 ≤ (q:ℝ)*R.r₃ := by positivity
+  have hSum : 2*((q:ℝ)*R.r₃+7*R.rDiamond) ≤ 15*R.r₁ := by
+    linarith only [hCoarse,hSlack,hNonneg,Nat.cast_nonneg (α := ℝ) R.r₁]
+  have hBound : 15*(R.r₁:ℝ) ≤ 30*ρ*mcl := by
+    linarith only [R.r₁_upper,hRounding]
+  have hCast : (t:ℝ)*mcl = 2*m := by exact_mod_cast hMass
+  have hPaid := mul_le_mul_of_nonneg_right hSmall (Nat.cast_nonneg (α := ℝ) mcl)
+  push_cast
+  nlinarith only [hSum,hBound,hPaid,congrArg (fun x : ℝ => δ*x) hCast]
+
 /-- A lower bound on the residual semidegree supplies the positive
 reserve required by Theorem 3.15, uniformly in every realized cluster
 count up to `T`. -/

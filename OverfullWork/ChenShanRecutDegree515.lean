@@ -6,13 +6,14 @@ public import OverfullWork.ChenShanFinalCoreDegree
 public import OverfullWork.ChenShanOrientedPackingRemainder
 public import OverfullWork.ChenShanAbsorberFootprint
 public import OverfullWork.ChenShanParityCyclesFromHost
+public import OverfullWork.ChenShanCrossingPhysicalGraph
 
 @[expose] public section
 
 namespace OverfullWork.ChenShan.ExpandedCycleVisit
 
 open Finset SimpleGraph MultiGraph.GeneralCopies DirectedRobustExpansion BiUniversalWalkPadding
-  InducedDigraphSampling DirectedSpanningConfiguration
+  InducedDigraphSampling DirectedSpanningConfiguration PrunedCore
 open scoped Classical
 
 variable {V : Type*} [Fintype V]
@@ -233,5 +234,39 @@ theorem RecutSpecialPathsWithParityCycles.residual_graph {k g : ℕ} {εFinal d�
   intro v hv
   have h := hCount.2 v (by rwa [compl_compl])
   simpa only [← ncard_neighborSet] using h
+
+/-- The deletion bound in (5.15) pays for the loss in forward robust
+expansion on the retained shores. Lemma 5.12 then gives the narrower
+range required by the fixed-list matching packing. -/
+theorem recut_physical_deletion_expands {g : ℕ} {ρ ξ : ℝ}
+    (rounds : SpecialFactorRounds (Fintype.card (Copy (Fin f) I)) f
+      (Fintype.card (Unit × Fin f × T)) (2*(L+1)) g (R.m/(3*R.h*f)) ρ ξ)
+    (G F : SimpleGraph V) (a b τ₀ p : ℝ)
+    (hf : 0 < f) (hq : 0 < Fintype.card (Unit × Fin f × T))
+    (ha : 0 < a) (haOne : a ≤ 1) (hb : 0 < b) (hτ : 0 < τ₀) (hp : 0 < p)
+    (hτa : τ₀ < a/16) (hRounding : 1 ≤ ρ*((R.m/(3*R.h*f):ℕ):ℝ))
+    (hSmall : 60*ρ ≤ (min a b/2)*(Fintype.card (Copy (Fin f) I):ℝ))
+    (hForward : ∀ x ∈ shoreA, a*(R.m:ℝ) ≤ (neighboursIn G shoreB x:ℝ))
+    (hBackward : ∀ y ∈ shoreB, a*(R.m:ℝ) ≤ (neighboursIn G shoreA y:ℝ))
+    (hExpand : ExpandsToReal G shoreA shoreB b τ₀)
+    (hDelete : ∀ v ∈ shoreA ∪ shoreB,
+      F.degree v ≤ 2*(Fintype.card (Unit × Fin f × T)*rounds.r₃+7*rounds.rDiamond-rounds.r)) :
+    let σ := min τ₀ (p*a/200)
+    let μ := min (b/2) (a*σ/8)
+    0 < μ ∧ μ ≤ σ ∧ σ < p*a/100 ∧
+      CrossingExpandsReal (crossingPhysicalEdges (G \ F) shoreA shoreB) μ σ := by
+  have hDiv : f ∣ Fintype.card (Unit × Fin f × T) := by
+    exact ⟨Fintype.card T,by simp⟩
+  have hMass := (R.special_factor_dimensions hf hq hDiv).2.2.2.symm
+  have hBudget := special_rounds_used_degree_bound rounds hRounding hMass hSmall
+  have hA : (shoreA).card = R.m := (card_map _).trans (R.shore_card false)
+  have hB : (shoreB).card = R.m := (card_map _).trans (R.shore_card true)
+  refine crossingPhysicalEdges_after_deletion G F shoreA shoreB a b τ₀ p (hA.trans hB.symm)
+    ha haOne hb hτ hp hτa (by simpa only [hB] using hForward)
+    (by simpa only [hA] using hBackward) hExpand ?_
+  intro v hv
+  rw [hB]
+  apply le_trans _ hBudget
+  exact_mod_cast (hDelete v hv).trans (Nat.mul_le_mul_left 2 (Nat.sub_le _ _))
 
 end OverfullWork.ChenShan.ExpandedCycleVisit
