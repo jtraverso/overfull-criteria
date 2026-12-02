@@ -118,15 +118,15 @@ theorem exists_chord_margins_on_fixed_density_recut
       ∀ (K : ℕ), 0 < K → ∃ ξMax : ℝ, 0 < ξMax ∧
         ∀ baseMin walkMin fineMin : ℕ, ∃ cutoff : ℕ,
         ∀ {V : Type u} {I : Type v} [Fintype V] [Fintype I] {D : Digraph V} {side : V → Bool}
-          {ν τ α d ε θMax : ℝ} {kMin cellMin bOther m₀ : ℕ}
-          (R : FixedDensityRecut (I := I) D side ν τ α d ε θMax kMin K f (f*refinement) L
+          {ν τ α d ε θMax : ℝ} {kMin q cellMin bOther m₀ : ℕ}
+          (R : FixedDensityRecut (I := I) D side ν τ α d ε θMax kMin K f q L
             cellMin bOther m₀),
           let t := Fintype.card (Copy (Fin f) I)
           let mB := R.m/(3*R.h*f)
           let m := mB/(4*(2*(L+1)))
           let nF := mB/refinement
-          cutoff ≤ cellMin → ∀ ξ : ℝ, ξ ≤ ξMax →
-          ∀ rounds : SpecialFactorRounds t f (f*refinement) (2*(L+1)) g mB P.ρ ξ,
+          q = f*refinement → cutoff ≤ cellMin → ∀ ξ : ℝ, ξ ≤ ξMax →
+          ∀ rounds : SpecialFactorRounds t f q (2*(L+1)) g mB P.ρ ξ,
             0 < t ∧ t ≤ 3*f*K ∧
             f*(2*(t/(2*f))) = t ∧ 7*(2*(t/14)) = t ∧
             baseMin ≤ mB ∧ walkMin ≤ m ∧ fineMin ≤ nF ∧
@@ -145,7 +145,8 @@ theorem exists_chord_margins_on_fixed_density_recut
   refine ⟨ξMax,hξMax,?_⟩
   intro baseMin walkMin fineMin
   refine ⟨max (max M baseMin) (max (4*(2*(L+1))*walkMin) (refinement*fineMin)),?_⟩
-  intro V I _ _ D side ν τ α d ε θMax kMin cellMin bOther m₀ R t mB m nF hCut ξ hξ rounds
+  intro V I _ _ D side ν τ α d ε θMax kMin q cellMin bOther m₀ R t mB m nF hq hCut ξ hξ rounds
+  subst q
   obtain ⟨ht,hT,hBase,hFine,hCore,hWalk,hmB,hm,hnF⟩ :=
     R.chord_reserve_scales hf hRef hSeven (max M baseMin) walkMin fineMin hCut
   obtain ⟨hCount,_,_,_,_,hFineSize,hCoarseSize⟩ := R.special_factor_partition_scales hf hRef hSeven

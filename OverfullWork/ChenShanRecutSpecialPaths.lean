@@ -54,41 +54,54 @@ def RecutPathsAbsorber
       ((Fintype.equivFin T).symm j.1)).map inc) ∧
     ∀ j, coarse j = (parts (cycleOrder base s (finCongr hCoarse j.2))).map inc
 
-/-- Special paths on the host, tied to the selected palette copies
-and to the coloring of the exterior remainder. -/
-def RecutSpecialPaths
-    {W V I : Type*} {T : Type} [Fintype W] [Fintype V] [Fintype I] [Fintype T]
+section
+
+variable {W V I : Type*} {T : Type} [Fintype W] [Fintype V] [Fintype I] [Fintype T]
     (emb : W ↪ V) (H : SimpleGraph V) (M : MultiGraph V)
     {side : W → Bool} {ν τ α d ε θMax : ℝ}
-    {kMin K f L cellMin bOther m₀ k : ℕ}
+    {kMin K f L cellMin bOther m₀ : ℕ}
     (R : FixedDensityRecut (I := I) (retainedDigraph (H.comap emb)) side ν τ α d ε θMax
       kMin K f (Fintype.card (Unit × Fin f × T)) L cellMin bOther m₀)
-    (roundsF roundsC : ℕ) (εFinal d₀ : ℝ) : Prop :=
-  let q := Fintype.card (Unit × Fin f × T)
-  let t := Fintype.card (Copy (Fin f) I)
-  let mcl := R.m/(3*R.h*f)
-  let A := (R.shore false).map emb
-  let B := (R.shore true).map emb
-  let N := M.addCopies (MultiGraph.ofSimpleGraph
-    (restoredCoreEdges H ((R.del false ∪ R.del true).map emb)))
-  let cap := (A ∪ B).sup N.degree
-  ∃ (reserve : Fin 5 → Digraph V)
-    (fine : PaletteSpecialFactorInput (Fintype.card T) f (t/(2*f)) roundsF (mcl/Fintype.card T)
-      (A ∪ B) A B (reserve 1) (reserve 2))
-    (coarse : PaletteSpecialFactorInput 1 7 (t/14) roundsC mcl (A ∪ B) A B (reserve 3) (reserve 4)),
-    ∃ (P : PaletteSpecialFactorWitness fine) (Q : PaletteSpecialFactorWitness coarse)
-      (S : Fin q ⊕ Fin 7 → Finset (Copies N)),
-      Pairwise (fun i j => Disjoint (S i) (S j)) ∧
-      (∀ c, fine.graph c = paletteCopySubgraph N
-        (S (.inl (columnPaletteIndex T f ((Fintype.equivFin T).symm c.1,c.2))))) ∧
-      (∀ c, coarse.graph c = paletteCopySubgraph N (S (.inr c.2))) ∧
-      (∃ C : (paletteCopySubgraph N (univ \ univ.biUnion S)).EdgeColoring
-          (k - (q*(2*roundsF)+7*(2*roundsC))),
-        PaletteMatchingBounds C A B (A.card*cap)) ∧
-      Disjoint P.realEdges Q.realEdges ∧
-      Disjoint (P.realEdges ∪ Q.realEdges) (unorderedReserveEdges (reserve 0)) ∧
-      P.realEdges ∪ Q.realEdges ⊆ H.edgeSet ∧
-      RecutPathsAbsorber (T := T) emb R fine.clusters coarse.clusters (reserve 0) εFinal d₀
+
+local notation "qCount" => Fintype.card (Unit × Fin f × T)
+local notation "tCount" => Fintype.card (Copy (Fin f) I)
+local notation "parentSize" => R.m/(3*R.h*f)
+local notation "shoreA" => Finset.map emb (R.shore false)
+local notation "shoreB" => Finset.map emb (R.shore true)
+local notation "restored" => MultiGraph.addCopies M (MultiGraph.ofSimpleGraph
+  (restoredCoreEdges H (Finset.map emb (R.del false ∪ R.del true))))
+
+/-- The concrete paths and selected exterior copies on the retained recut.
+The reserve and both witnesses can be used by subsequent constructions
+while retaining the coloring of the unused copies. -/
+structure RecutSpecialPathRealization (k roundsF roundsC : ℕ) (εFinal d₀ : ℝ) where
+  reserve : Fin 5 → Digraph V
+  fine : PaletteSpecialFactorInput (Fintype.card T) f (tCount/(2*f)) roundsF
+    (parentSize/Fintype.card T) (shoreA ∪ shoreB) shoreA shoreB (reserve 1) (reserve 2)
+  coarse : PaletteSpecialFactorInput 1 7 (tCount/14) roundsC parentSize
+    (shoreA ∪ shoreB) shoreA shoreB (reserve 3) (reserve 4)
+  finePaths : PaletteSpecialFactorWitness fine
+  coarsePaths : PaletteSpecialFactorWitness coarse
+  selected : Fin qCount ⊕ Fin 7 → Finset (Copies restored)
+  selected_disjoint : Pairwise (fun i j => Disjoint (selected i) (selected j))
+  fine_graph : ∀ c, fine.graph c = paletteCopySubgraph restored
+    (selected (.inl (columnPaletteIndex T f ((Fintype.equivFin T).symm c.1,c.2))))
+  coarse_graph : ∀ c, coarse.graph c = paletteCopySubgraph restored (selected (.inr c.2))
+  remainder : ∃ C : (paletteCopySubgraph restored (univ \ univ.biUnion selected)).EdgeColoring
+      (k - (qCount*(2*roundsF)+7*(2*roundsC))),
+    PaletteMatchingBounds C shoreA shoreB
+      (Finset.card shoreA * Finset.sup (shoreA ∪ shoreB) (MultiGraph.degree restored))
+  paths_disjoint : Disjoint finePaths.realEdges coarsePaths.realEdges
+  absorber_disjoint :
+    Disjoint (finePaths.realEdges ∪ coarsePaths.realEdges) (unorderedReserveEdges (reserve 0))
+  paths_in_host : finePaths.realEdges ∪ coarsePaths.realEdges ⊆ H.edgeSet
+  absorber : RecutPathsAbsorber (T := T) emb R fine.clusters coarse.clusters (reserve 0) εFinal d₀
+
+/-- There is a realization of both kinds of special paths. -/
+def RecutSpecialPaths {k : ℕ} (roundsF roundsC : ℕ) (εFinal d₀ : ℝ) : Prop :=
+  Nonempty (RecutSpecialPathRealization emb H M R k roundsF roundsC εFinal d₀)
+
+end
 
 set_option maxHeartbeats 1200000 in
 /-- Build both systems of special paths on the sampled recut. All fine
@@ -342,7 +355,7 @@ theorem SampledRecutMatchingIntervals.exists_special_paths
       (reserve 1) (reserve 2) := hNSize ▸ fine
   obtain ⟨P',Q',hApart',hAbs,hBoth⟩ := exists_fine_and_coarse_special_factors t f cardT mcl
     roundsF roundsC (A ∪ B) A B reserve H.edgeSet hSep' hHost' fine' coarse
-  refine ⟨reserve,fine',coarse,P',Q',S,hSelected,?_,fun _ => rfl,?_,hApart',hAbs,hBoth,?_⟩
+  refine ⟨⟨reserve,fine',coarse,P',Q',S,hSelected,?_,fun _ => rfl,?_,hApart',hAbs,hBoth,?_⟩⟩
   · intro c
     exact congrFun (factor_graph_of_size_cast fine hNSize) c
   · have hSum : (∑ i, (P i).card) = q*(2*roundsF)+7*(2*roundsC) := by

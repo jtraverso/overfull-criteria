@@ -13,6 +13,106 @@ open scoped Classical
 
 universe u v w
 
+/-- The physical chord reserve and the three replacements of a fixed
+pair of original palette witnesses. -/
+def RecutChordAndReplacementReserves
+    {V : Type*} [Fintype V] {d₀ : ℝ}
+    (param : ChordReserveParameters (d₀/2))
+    {Z A B : Finset V} {DF GF DC GC : Digraph V}
+    {h f ℓF ℓC sF sC nF nC : ℕ}
+    {fine : PaletteSpecialFactorInput h f ℓF sF nF Zᶜ A B DF GF}
+    {coarse : PaletteSpecialFactorInput 1 7 ℓC sC nC Zᶜ A B DC GC}
+    (P : PaletteSpecialFactorWitness fine) (Q : PaletteSpecialFactorWitness coarse)
+    (reserve : Digraph V) (m r₁ r₂ r : ℕ) : Prop :=
+  ∃ H : Digraph V, H ⊔ (reserve \ H) = reserve ∧ Disjoint H (reserve \ H) ∧
+    ∃ First : PaletteSpecialFactorReplacement P H,
+    ∃ (len : ℕ) (rows : Fin len → Finset V)
+      (parent : Fin len → Fin (7*(2*ℓC))) (colour : Fin len → Bool)
+      (Base : Digraph ↥Zᶜ) (quarters : Fin len × Fin 4 → Finset ↥Zᶜ)
+      (M : ∀ i, Fin r₂ → quarters i ≃ quarters (((finRotate len).prodCongr (Equiv.refl (Fin 4))) i)),
+    let e : ↥Zᶜ ↪ V := Function.Embedding.subtype (· ∈ Zᶜ)
+    let Lbase := liftDirectedPair e e Base
+    let U := liftDirectedPair e e (successorCellMatchingUnion quarters
+      ((finRotate len).prodCongr (Equiv.refl (Fin 4))) M)
+    let CA := Lbase ⊔ U
+    CA ≤ H \ First.arcUnion ∧ Disjoint Lbase U ∧
+    (∀ v, let k := if v ∈ Z then 0 else r₁+r₂
+      inDegree CA v = k ∧ outDegree CA v = k) ∧
+    (∀ i, rows i ⊆ coarse.clusters (0,parent i)) ∧
+    (∀ j b, partDegree parent colour b j = partDegree (parent ∘ finRotate len) colour b j) ∧
+    (∀ j v, (∃ z, v ∈ quarters (j,z)) ↔ v.val ∈ rows j) ∧
+    (∀ i, (quarters i).card = m) ∧ Pairwise (fun i j => Disjoint (quarters i) (quarters j)) ∧
+    (∀ i a b, a ≠ b → ∀ x, M i a x ≠ M i b x) ∧
+    (∀ i, IsSuperregularPair Base param.ηB ((r₁:ℝ)/nC)
+      ((coarse.clusters (0,i)).subtype (· ∈ Zᶜ))
+      ((coarse.clusters (0,finRotate _ i)).subtype (· ∈ Zᶜ))) ∧
+    (∀ x y, Base.Adj x y → ∃ i, x.val ∈ coarse.clusters (0,i) ∧
+      y.val ∈ coarse.clusters (0,finRotate _ i)) ∧
+    Nonempty (PaletteSpecialFactorReplacement Q (H \ (CA ⊔ First.arcUnion))) ∧
+    ∀ J : Digraph V, (∀ v, inDegree J v ≤ r ∧ outDegree J v ≤ r) →
+      Nonempty (PaletteSpecialFactorReplacement P ((reserve \ H) \ J))
+
+/-- Change the spelling of the core in a palette without changing its
+clusters, colored edges, or paths. -/
+def paletteInputCastCore
+    {V : Type*} [Fintype V] {core core' A B : Finset V}
+    {h f ℓ s n : ℕ} {D G : Digraph V}
+    (e : core = core')
+    (I : PaletteSpecialFactorInput h f ℓ s n core A B D G) :
+    PaletteSpecialFactorInput h f ℓ s n core' A B D G :=
+  e ▸ I
+
+def paletteWitnessCastCore
+    {V : Type*} [Fintype V] {core core' A B : Finset V}
+    {h f ℓ s n : ℕ} {D G : Digraph V}
+    {I : PaletteSpecialFactorInput h f ℓ s n core A B D G}
+    (e : core = core') (P : PaletteSpecialFactorWitness I) :
+    PaletteSpecialFactorWitness (paletteInputCastCore e I) := by
+  subst core'
+  exact P
+
+@[simp] theorem paletteInputCastCore_clusters
+    {V : Type*} [Fintype V] {core core' A B : Finset V}
+    {h f ℓ s n : ℕ} {D G : Digraph V}
+    (e : core = core') (I : PaletteSpecialFactorInput h f ℓ s n core A B D G) :
+    (paletteInputCastCore e I).clusters = I.clusters := by
+  subst core'
+  rfl
+
+@[simp] theorem paletteWitnessCastCore_arc
+    {V : Type*} [Fintype V] {core core' A B : Finset V}
+    {h f ℓ s n : ℕ} {D G : Digraph V}
+    {I : PaletteSpecialFactorInput h f ℓ s n core A B D G}
+    (e : core = core') (P : PaletteSpecialFactorWitness I) (i : Fin s)
+    (a : (Fin h × Fin f) × (Fin (2*ℓ) × Fin n)) :
+    (paletteWitnessCastCore e P).arc i a = P.arc i a := by
+  subst core'
+  rfl
+
+@[simp] theorem paletteWitnessCastCore_realEdges
+    {V : Type*} [Fintype V] {core core' A B : Finset V}
+    {h f ℓ s n : ℕ} {D G : Digraph V}
+    {I : PaletteSpecialFactorInput h f ℓ s n core A B D G}
+    (e : core = core') (P : PaletteSpecialFactorWitness I) :
+    (paletteWitnessCastCore e P).realEdges = P.realEdges := by
+  subst core'
+  rfl
+
+/-- Express the chord result on the core used by the path constructor,
+which indexes the two shores by their union. -/
+def RecutChordOnCore
+    {V : Type*} [Fintype V] {d₀ : ℝ}
+    (param : ChordReserveParameters (d₀/2))
+    {core A B : Finset V} {DF GF DC GC : Digraph V}
+    {h f ℓF ℓC sF sC nF nC : ℕ}
+    {fine : PaletteSpecialFactorInput h f ℓF sF nF core A B DF GF}
+    {coarse : PaletteSpecialFactorInput 1 7 ℓC sC nC core A B DC GC}
+    (P : PaletteSpecialFactorWitness fine) (Q : PaletteSpecialFactorWitness coarse)
+    (reserve : Digraph V) (m r₁ r₂ r : ℕ) : Prop :=
+  let e : core = (coreᶜ)ᶜ := (compl_compl core).symm
+  RecutChordAndReplacementReserves (Z := coreᶜ) param
+    (paletteWitnessCastCore e P) (paletteWitnessCastCore e Q) reserve m r₁ r₂ r
+
 set_option maxHeartbeats 2000000 in
 /-- Construct the chord reserve and the replacements in the order of
 Granet's three claims, from the same recut and the same round margins.
@@ -45,30 +145,7 @@ theorem exists_recut_chord_and_replacement_reserves
           0 < m → nC = (2*(L+1))*(4*m) →
           ChordReserveRoundMargins param nC m nF r₁ r₂ sF r sC γ →
           RecutPathsAbsorber (T := T) emb R fine.clusters coarse.clusters reserve εFinal d₀ →
-          ∃ H : Digraph V, H ⊔ (reserve \ H) = reserve ∧ Disjoint H (reserve \ H) ∧
-            ∃ First : PaletteSpecialFactorReplacement P H,
-            ∃ (len : ℕ) (rows : Fin len → Finset V)
-              (Base : Digraph ↥Zᶜ) (quarters : Fin len × Fin 4 → Finset ↥Zᶜ)
-              (M : ∀ i, Fin r₂ → quarters i ≃ quarters (((finRotate len).prodCongr (Equiv.refl (Fin 4))) i)),
-            let e : ↥Zᶜ ↪ V := Function.Embedding.subtype (· ∈ Zᶜ)
-            let Lbase := liftDirectedPair e e Base
-            let U := liftDirectedPair e e (successorCellMatchingUnion quarters
-              ((finRotate len).prodCongr (Equiv.refl (Fin 4))) M)
-            let CA := Lbase ⊔ U
-            CA ≤ H \ First.arcUnion ∧ Disjoint Lbase U ∧
-            (∀ v, let k := if v ∈ Z then 0 else r₁+r₂
-              inDegree CA v = k ∧ outDegree CA v = k) ∧
-            (∀ j v, (∃ z, v ∈ quarters (j,z)) ↔ v.val ∈ rows j) ∧
-            (∀ i, (quarters i).card = m) ∧ Pairwise (fun i j => Disjoint (quarters i) (quarters j)) ∧
-            (∀ i a b, a ≠ b → ∀ x, M i a x ≠ M i b x) ∧
-            (∀ i, IsSuperregularPair Base param.ηB ((r₁:ℝ)/nC)
-              ((coarse.clusters (0,i)).subtype (· ∈ Zᶜ))
-              ((coarse.clusters (0,finRotate _ i)).subtype (· ∈ Zᶜ))) ∧
-            (∀ x y, Base.Adj x y → ∃ i, x.val ∈ coarse.clusters (0,i) ∧
-              y.val ∈ coarse.clusters (0,finRotate _ i)) ∧
-            Nonempty (PaletteSpecialFactorReplacement Q (H \ (CA ⊔ First.arcUnion))) ∧
-            ∀ J : Digraph V, (∀ v, inDegree J v ≤ r ∧ outDegree J v ≤ r) →
-              Nonempty (PaletteSpecialFactorReplacement P ((reserve \ H) \ J)) := by
+          RecutChordAndReplacementReserves param P Q reserve m r₁ r₂ r := by
   obtain ⟨δ,hδ,hδCap,hγ,cellMin₀,hSplit⟩ :=
     exists_recut_replacement_reserves.{u,v,w} d₀ hd hdOne
       (εCap := ⟨param.ε₀,param.initial_pos⟩)
@@ -85,7 +162,7 @@ theorem exists_recut_chord_and_replacement_reserves
     m r₁ r₂ r hε hDensity hRef hFineSmall hCount hLen hN hMassF hMassC hFineCut hCoarseCut
     hBase hWalk hm hSizeEq bounds hSetup
   obtain ⟨H,hUnion,hSep,⟨First⟩,hCoarse,hFine,hBasePairs,len,mW,rows,hLenEq,
-    hRowsCard,hParentToRow,hRowsDis,hRowsCover,hRowPairs⟩ :=
+    hRowsCard,hParentToRow,hRowsDis,hRowsCover,hRowPairs,parent,colour,hParent,hParentBalance⟩ :=
     hApply emb R P Q reserve εFinal εFine hε hDensity hRef hFineSmall hCount hN
       hMassF hMassC hFineCut hCoarseCut bounds.fine_rounds bounds.coarse_rounds hSetup
   let i₀ : Fin (7*(2*ℓC)) := ⟨0,by have := coarse.hℓ; omega⟩
@@ -123,7 +200,8 @@ theorem exists_recut_chord_and_replacement_reserves
     change outDegree CA x = _ at hCO
     rw [hi,ho,hCI,hCO,hFI,hFO]
     by_cases hx : x ∈ Z <;> simp [hx]
-  refine ⟨H,hUnion,hSep,First,len,rows,Base,quarters,M,hCASub,hCompDis,hDeg,?_,hQSize,
+  refine ⟨H,hUnion,hSep,First,len,rows,parent,colour,Base,quarters,M,hCASub,hCompDis,hDeg,hParent,
+    fun j b => (hParentBalance j b).1.trans (hParentBalance j b).2.symm,?_,hQSize,
     hQDis,hM,hBaseReg,?_,hCoarse _ _ bounds.coarse_delete hLoss,
     fun J hJ => hFine J r bounds.fine_delete hJ⟩
   · intro j v

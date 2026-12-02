@@ -145,4 +145,23 @@ theorem replace_marked_interval_cycle_family {V E S : Type*}
       (fun e : {e : E // owner e = s} => external e.val)) :=
   fun s => replace_interval_occurrence_cycle (P s) (Q s) _ (hDis s) (hEnds s) (hC s)
 
+/-- A bijection assigning nonempty systems to disjoint cycles
+identifies the unique complete marked system in each cycle. -/
+theorem unique_complete_mark_of_disjoint_cycles {V I J : Type*}
+    (cycles : I → Digraph V) (marked : J → Digraph V) (owner : J ≃ I)
+    (hDis : Pairwise (fun i j => Disjoint (cycles i) (cycles j)))
+    (hNonempty : ∀ j, ∃ x y, (marked j).Adj x y)
+    (hContains : ∀ j, marked j ≤ cycles (owner j)) :
+    ∀ i, ∃! j, marked j ≤ cycles i := by
+  intro i
+  refine ⟨owner.symm i,?_,?_⟩
+  · simpa only [owner.apply_symm_apply] using hContains (owner.symm i)
+  · intro j hj
+    apply owner.injective
+    rw [owner.apply_symm_apply]
+    by_contra hn
+    obtain ⟨x,y,he⟩ := hNonempty j
+    exact disjoint_iff_inf_le.mp (hDis hn) (show (cycles (owner j) ⊓ cycles i).Adj x y from
+      ⟨hContains j he,hj he⟩)
+
 end OverfullWork.ChenShan

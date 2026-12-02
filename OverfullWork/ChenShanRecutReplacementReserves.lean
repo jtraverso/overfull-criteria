@@ -58,7 +58,11 @@ theorem exists_recut_replacement_reserves (d₀ : ℝ) (hd : 0 < d₀) (hdOne : 
             (∀ i, (coarse.clusters i).card = (2*(L+1))*mW) ∧
             Pairwise (fun i j => Disjoint (rows i) (rows j)) ∧
             (∀ x, (∃ i, x ∈ rows i) ↔ ∃ i, x ∈ coarse.clusters i) ∧
-            ∀ i, IsLowerSuperregularPair H δ (d₀/2) (rows i) (rows (finRotate len i)) := by
+            (∀ i, IsLowerSuperregularPair H δ (d₀/2) (rows i) (rows (finRotate len i))) ∧
+            ∃ (parent : Fin len → Fin (7*(2*ℓC))) (colour : Fin len → Bool),
+              (∀ i, rows i ⊆ coarse.clusters (0,parent i)) ∧
+              ∀ j b, partDegree parent colour b j = L+1 ∧
+                partDegree (parent ∘ finRotate len) colour b j = L+1 := by
   let γ := paletteReplacementFraction (d₀/2)
   obtain ⟨ε₀,hε₀,hγ,nMin,hPack⟩ := exists_uniform_palette_replacement_after_deletion.{v}
     (d₀/2) (by positivity) (by linarith only [hdOne])
@@ -75,7 +79,7 @@ theorem exists_recut_replacement_reserves (d₀ : ℝ) (hd : 0 < d₀) (hdOne : 
     hε hDensity hRef hFineSmall hCount hn hMassF hMassC hSizeF hSizeC hRoundF hRoundC hSetup
   have hCoarseSize : 0 < 7*(2*ℓC) := by have := coarse.hℓ; omega
   let i₀ : Fin (7*(2*ℓC)) := ⟨0,hCoarseSize⟩
-  obtain ⟨len,mW,rows,hLen,hRowsCard,hCoarseCard,hRowsDis,hRowsCover,hRows⟩ :=
+  obtain ⟨len,mW,rows,hLen,hRowsCard,hCoarseCard,hRowsDis,hRowsCover,hRows,hParents⟩ :=
     hSetup.exists_walk_rows emb R fine.clusters coarse.clusters reserve εFinal d₀
   have hSizeIdentity : (nC:ℝ) = (2*((L:ℝ)+1))*(mW:ℝ) := by
     have he := (coarse.cluster_size (0,i₀)).symm.trans (hCoarseCard (0,i₀))
@@ -124,7 +128,7 @@ theorem exists_recut_replacement_reserves (d₀ : ℝ) (hd : 0 < d₀) (hdOne : 
   have hFirst := hPack P H ⊥ δ 0 hδSmall hSizeF hZero hRoundF hBot
     (fun j i => (hFine j i).1)
   refine ⟨H,hUnion,hSep,hEq ▸ hFirst,?_,?_,fun i => (hCoarse i).1,len,mW,rows,hLen,
-    hRowsCard,hCoarseCard,hRowsDis,?_,?_⟩
+    hRowsCard,hCoarseCard,hRowsDis,?_,?_,hParents⟩
   · intro removed k hk hLoss
     exact hPack Q H removed δ k hδSmall hSizeC hk hRoundC hLoss
       (fun j i => by

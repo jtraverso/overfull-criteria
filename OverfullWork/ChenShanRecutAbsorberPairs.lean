@@ -80,7 +80,11 @@ theorem RecutPathsAbsorber.exists_walk_rows
       (∀ i, (coarse i).card = (2*(L+1))*mW) ∧
       Pairwise (fun i j => Disjoint (rows i) (rows j)) ∧
       univ.biUnion rows = univ.biUnion coarse ∧
-      ∀ i, IsLowerSuperregularPair reserve εFinal d₀ (rows i) (rows (finRotate len i)) := by
+      (∀ i, IsLowerSuperregularPair reserve εFinal d₀ (rows i) (rows (finRotate len i))) ∧
+      ∃ (parent : Fin len → Fin (7*(2*ℓC))) (colour : Fin len → Bool),
+        (∀ i, rows i ⊆ coarse (0,parent i)) ∧
+        ∀ j b, partDegree parent colour b j = L+1 ∧
+          partDegree (parent ∘ finRotate len) colour b j = L+1 := by
   classical
   rcases hSetup with ⟨hh,base,start,parts,m,F,G,hF,hC,hStart,hBase,hApart,hLift,hGeo,hFine,hCoarse⟩
   rcases hGeo with ⟨g,tail,walk,hg,hGeo⟩
@@ -90,9 +94,11 @@ theorem RecutPathsAbsorber.exists_walk_rows
   let inc := (Function.Embedding.subtype (· ∈ core)).trans emb
   let rows (i : Fin walk.length) :=
     ((F (walk.visits i).1).row (walk.visits i).2).map inc
+  let s := R.order.permCongr (finRotate (Fintype.card I))
+  let order := (finCongr hC).trans (cycleOrder base s)
   have hSub (b : Copy (Fin f) I) (j : Fin (2*(L+1))) : (F b).row j ⊆ parts b :=
     (subset_biUnion_of_mem (F b).row (mem_univ j)).trans_eq (F b).rows_cover
-  refine ⟨walk.length,Fintype.card T*m,rows,?_,?_,?_,?_,?_,?_⟩
+  refine ⟨walk.length,Fintype.card T*m,rows,?_,?_,?_,?_,?_,?_,?_⟩
   · simpa only [Fintype.card_fin,Fintype.card_prod] using Fintype.card_congr walk.visits
   · intro i
     exact (card_map inc).trans ((F (walk.visits i).1).row_card (walk.visits i).2)
@@ -110,9 +116,7 @@ theorem RecutPathsAbsorber.exists_walk_rows
         hij (walk.visits.injective (Prod.ext h₁ he))
       exact disjoint_left.mp ((F (walk.visits i).1).rows_disjoint h₂) ha (h₁.symm ▸ hb)
     · exact disjoint_left.mp (hApart h₁) (hSub _ _ ha) (hSub _ _ hb)
-  · let s := R.order.permCongr (finRotate (Fintype.card I))
-    let order := (finCongr hC).trans (cycleOrder base s)
-    ext x
+  · ext x
     simp only [mem_biUnion,mem_univ,true_and]
     constructor
     · rintro ⟨i,hi⟩
@@ -136,6 +140,25 @@ theorem RecutPathsAbsorber.exists_walk_rows
   · intro i
     rw [hLift]
     exact lift_lowerSuperregularPair_on_maps _ _ _ _ _ _ (hPairs i)
+  · let parent (i : Fin walk.length) := order.symm (walk.visits i).1
+    refine ⟨parent,walk.part,?_,?_⟩
+    · intro i x hx
+      rw [hCoarse]
+      obtain ⟨a,ha,rfl⟩ := mem_map.mp hx
+      change inc a ∈ (parts (order (order.symm (walk.visits i).1))).map inc
+      rw [order.apply_symm_apply]
+      exact mem_map.mpr ⟨a,hSub _ _ ha,rfl⟩
+    · intro j b
+      have hIndex (endpt : Fin walk.length → Copy (Fin f) I) :
+          partDegree (order.symm ∘ endpt) walk.part b j =
+            partDegree endpt walk.part b (order j) := by
+        unfold partDegree
+        congr 1
+        ext i
+        simp only [mem_filter,mem_univ,true_and,Function.comp_apply,Equiv.symm_apply_eq]
+      obtain ⟨hOut,hIn⟩ := walk.degrees b (order j)
+      exact ⟨(hIndex (fun i => (walk.visits i).1)).trans hOut,
+        (hIndex (fun i => (walk.visits (finRotate walk.length i)).1)).trans hIn⟩
 
 /-- Split the actual oriented recut reserve once, keeping the fine and
 coarse consecutive pairs superregular in both halves. -/
