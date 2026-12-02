@@ -34,7 +34,7 @@ theorem quotient_symmetric (H : Digraph V) (f : V → Option I)
 
 variable [Fintype V] [Fintype I]
 
-private theorem side_card_eq_filter {W : Type*} [Fintype W] (a : W → Bool) (b : Bool) :
+theorem side_card_eq_filter {W : Type*} [Fintype W] (a : W → Bool) (b : Bool) :
     Fintype.card (Side a b) = ((univ : Finset W).filter (fun v => a v = b)).card := by
   let e : ↥((univ : Finset W).filter (fun v => a v = b)) ≃ Side a b :=
     Equiv.subtypeEquivRight (by intro v; simp)
