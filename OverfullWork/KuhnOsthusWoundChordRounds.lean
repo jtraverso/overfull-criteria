@@ -4,15 +4,17 @@ public import OverfullWork.KuhnOsthusWoundChordFactors
 public import OverfullWork.KuhnOsthusIndexedChordBlocks
 public import OverfullWork.KuhnOsthusCanonicalChordIntervals
 public import OverfullWork.KuhnOsthusGlobalChordPreparation
+public import OverfullWork.ChenShanBiChordBlockBalance
 
 @[expose] public section
 
 
 /-! Prepare the rounds of Lemma 9.7 from the physical exceptional
-factors and the ordered universal walk. -/
+factors and the ordered universal or bi-universal walk. -/
 namespace OverfullWork.DirectedRobustExpansion
 
 open Finset DirectedRegularPairs DirectedDemandHall InducedDigraphSampling
+open ChenShan.ExpandedCycleVisit
 open scoped Classical
 
 set_option maxHeartbeats 900000 in
@@ -33,7 +35,6 @@ theorem prepare_chord_systems_from_wound_factors {V : Type*} [Fintype V]
     let scale := (8*g^2*m)/f
     let K := scale+2*(ell*(13*scale))
     ∀ (c : ↥Zᶜ → Fin k) (order : Fin w ≃ Fin ell × Fin k)
-      (l : Fin k → List (Fin k)) (W : Fin ell → Equiv.Perm (Fin k))
       (Q : Fin w × Fin 4 → Finset ↥Zᶜ)
       (M : ∀ j : Fin w × Fin 4, Fin (r*bank) → Q j ≃ Q (finRotate w j.1,j.2))
       (C : Fin p × Fin k → Finset V) (mStyle : ℕ) (_hTouch : mStyle*(g*u) ≤ 2*g^2*m),
@@ -46,11 +47,6 @@ theorem prepare_chord_systems_from_wound_factors {V : Type*} [Fintype V]
     (∀ i j, i ≠ j → Disjoint (Q i) (Q j)) →
     (∀ j i i', i ≠ i' → ∀ x, M j i x ≠ M j i' x) →
     (∀ v, ∃ j, v ∈ Q j) →
-    (∀ j, parent (finRotate w j) = W (order j).1 (parent j)) →
-    (∀ j, (j :: l j).getLast? = some (s j)) →
-    (∀ x y, ((univ : Finset (Fin ell)).filter (fun j => W j x = y)).card =
-      elementaryChordMultiplicity s l x y + if s x = y then
-        ell - (∑ z, elementaryChordMultiplicity s l x z) else 0) →
     (∀ j, (C j).card = mStyle) → (∀ j, Disjoint (C j) Z) → (∀ i j, i ≠ j → Disjoint (C i) (C j)) →
     (∀ x ∉ Z, ∃ j, x ∈ C j) → (∀ j (v : ↥Zᶜ), v.val ∈ C j → c v = j.2) →
     Pairwise (fun i j => Disjoint (⨆ v, (F i v).digraph) (⨆ v, (F j v).digraph)) →
@@ -62,6 +58,14 @@ theorem prepare_chord_systems_from_wound_factors {V : Type*} [Fintype V]
       (∀ x, inDegree (induced H Zᶜ) x = r ∧ outDegree (induced H Zᶜ) x = r) →
       (∀ x, ¬ H.Adj x x) →
       Disjoint H (liftDirectedPair e e U) → Disjoint (H ⊔ liftDirectedPair e e U) E →
+      ((∃ (l : Fin k → List (Fin k)) (W : Fin ell → Equiv.Perm (Fin k)),
+          (∀ j, parent (finRotate w j) = W (order j).1 (parent j)) ∧
+          (∀ j, (j :: l j).getLast? = some (s j)) ∧
+          (∀ x y, ((univ : Finset (Fin ell)).filter (fun j => W j x = y)).card =
+            elementaryChordMultiplicity s l x y + if s x = y then
+              ell - (∑ z, elementaryChordMultiplicity s l x z) else 0)) ∨
+        ∃ (parts : ℕ) (colour : Fin w → Bool) (W : BiWalkOccurrenceLayout s parent colour parts),
+          ∀ x y : ↥Zᶜ, (induced H Zᶜ).Adj x y → W.shore (c y) = !W.shore (c x)) →
       ∃ P : PreparedChordSystems (H ⊔ liftDirectedPair e e U ⊔ E)
         Z c s K (Fin r × Fin (f*k)),
         ∃ mark : (Fin (r*t) × (Fin p × Fin f)) ≃ Fin r × Fin (f*k),
@@ -70,8 +74,8 @@ theorem prepare_chord_systems_from_wound_factors {V : Type*} [Fintype V]
   have hw : w = z+2 := by omega
   clear hz
   subst w
-  intro f k s bank scale K cluster order l W Q M C mStyle hTouch parent next A S F
-    hQ hParent hQDis hM hCoverQ hStep hEnd hMult hC hCZ hDisC hCoverC hLabel hF E U e H hSupp hHReg hHLoop hHU hE
+  intro f k s bank scale K cluster order Q M C mStyle hTouch parent next A S F
+    hQ hParent hQDis hM hCoverQ hC hCZ hDisC hCoverC hLabel hF E U e H hSupp hHReg hHLoop hHU hE hMode
   let loc (v : ↥Zᶜ) := (hCoverQ v).choose
   let rank (v : ↥Zᶜ) := (loc v).1
   let quarter (v : ↥Zᶜ) := (loc v).2
@@ -96,11 +100,16 @@ theorem prepare_chord_systems_from_wound_factors {V : Type*} [Fintype V]
   let root : Fin k := ⟨0,hKPos⟩
   have hCycle (x : Fin k) : s.SameCycle root x :=
     (isCycle_finRotate_of_le hK₂).sameCycle (finRotate_interval_ne_self hK₂ _) (finRotate_interval_ne_self hK₂ _)
-  obtain ⟨hFibre,walkOwner,hBlock⟩ := indexed_walk_chord_blocks s l root W order hStep hEnd (fun x y => by
-    convert hMult x y using 1
-    · congr 1
-      exact filter_congr_decidable _ _ _
-    · by_cases h : s x = y <;> simp [h])
+  have hFibre (x : Fin k) : (finiteSatisfying (fun j => parent j = x)).card = ell := by
+    have he : (finiteSatisfying (fun j => parent j = x)).card = (univ : Finset (Fin ell)).card := by
+      apply card_bij (fun j _ => (order j).1)
+      · exact fun _ _ => mem_univ _
+      · intro i hi j hj h
+        exact order.injective (Prod.ext h ((mem_finiteSatisfying.mp hi).trans (mem_finiteSatisfying.mp hj).symm))
+      · intro i _
+        have h := order.apply_symm_apply (i,x)
+        exact ⟨order.symm (i,x),mem_finiteSatisfying.mpr (congrArg Prod.snd h),congrArg Prod.fst h⟩
+    simpa only [card_univ,Fintype.card_fin] using he
   have hCluster (x : Fin k) : (finiteSatisfying (fun v => c v = x)).card = m :=
     (physical_walk_quarter_cluster_card rank quarter parent Q ell a hFibre hCoverQ hRank hQ x).trans hm.symm
   obtain ⟨hScale,hLo,hHi,_,hRoom,hCapB,_⟩ :=
@@ -168,12 +177,37 @@ theorem prepare_chord_systems_from_wound_factors {V : Type*} [Fintype V]
     rintro x y ⟨hx,hy⟩
     exact disjoint_iff_inf_le.mp hHU ⟨hx,(liftDirectedPair_adj e e U x y).mpr hy⟩
   rw [←hUnion,←hLift] at hE ⊢
-  have hPrepared := prepare_chord_systems_from_interval_cells Z rank quarter parent s root (induced H Zᶜ)
-    coarse area owner (finRotate f) cells slot D walkOwner Q M hHReg (fun x => hHLoop x.val)
+  have hPrepared := prepare_chord_systems_from_interval_cells Z rank quarter parent s (induced H Zᶜ)
+    coarse area owner (finRotate f) cells slot D Q M hHReg (fun x => hHLoop x.val)
     hd hSize hg hCount hSlots hCoarse
-    (Nat.mul_le_mul_right u (by omega)) ht hArea hOwnerSize hSub hApart hCycle (Nat.mul_pos (by positivity) ha)
-    hScale hRoom hQ hRank hM (by rw [hBC]; exact hLo) (by rw [hBC]; exact hHi) hFibre
-    (fun x => (hCluster x).trans (hCluster (s x)).symm) hBlock hCap
+    (Nat.mul_le_mul_right u (by omega)) ht hArea hOwnerSize hSub hApart (Nat.mul_pos (by positivity) ha)
+    hScale hRoom hQ hRank hM (by rw [hBC]; exact hLo) hFibre
+    (fun x => (hCluster x).trans (hCluster (s x)).symm) hCap
+    (by
+      intro U₀ σ hSub hσ P
+      have hCl (x : Fin k) : (finiteSatisfying (fun v => c v = x)).card =
+          (finiteSatisfying (fun v => c v = s x)).card := (hCluster x).trans (hCluster (s x)).symm
+      have hLower : (b*10)*(12*scale) ≤ 4*(bank*a) := by
+        rw [hBC]
+        exact hLo
+      have hUpper : 4*(bank*a) ≤ (b*10)*(12*(scale+1)) := by rw [hBC]; exact hHi
+      rcases hMode with ⟨l,W,hStep,hEnd,hMult⟩ | ⟨parts,colour,W,hCross⟩
+      · obtain ⟨_,walkOwner,hBlock⟩ := indexed_walk_chord_blocks s l root W order hStep hEnd (fun x y => by
+          convert hMult x y using 1
+          · congr 1
+            exact filter_congr_decidable _ _ _
+          · by_cases h : s x = y <;> simp [h])
+        obtain ⟨tag,hTag⟩ := P.exists_source_labels σ hσ
+        exact exists_balanced_matching_chord_loads s root σ c P.matching tag parent
+          (parent ∘ finRotate _) walkOwner hCycle (fun x => by
+            have h := hCl x
+            unfold finiteSatisfying at h
+            convert h using 1) hTag
+          (fun i => (P.small i).trans (by omega)) hBlock hScale
+          hLower hUpper
+      · let _ : Nonempty (Fin k) := ⟨root⟩
+        exact W.loads_of_ordered_residue c (induced H Zᶜ) coarse root hCycle hCross hCl
+          hCap hScale hLower hUpper U₀ σ hSub hσ P)
     (fun _ _ h => hDDis h) (fun i j => ⟨(hData i j).1,(hData i j).2.1⟩)
     (fun i j => (hData i j).2.2.1) hApartHU hE
     (fun i j v hv => by simpa only [mem_union] using (hData i j).2.2.2.1 hv)

@@ -27,20 +27,19 @@ theorem forward_load_telescope (s : Equiv.Perm I) (a x : I) (n : ℕ) :
     simp only [s.injective.eq_iff]
     omega
 
-/-- Every request uses each elementary block at most once. When the
-initial and terminal requests have the same distribution, each
-elementary block has the same total load. -/
-theorem exists_balanced_forward_chord_loads (s : Equiv.Perm I) (x₀ : I) (a b : J → I)
-    (hCycle : ∀ x, s.SameCycle x₀ x)
+/-- Short forward routes with balanced endpoints have constant load
+on each orbit of the successor permutation. -/
+theorem exists_balanced_forward_chord_loads_on_cycles (s : Equiv.Perm I) (a b : J → I)
+    (hReachable : ∀ j, s.SameCycle (a j) (b j))
     (hBalance : ∀ x,
       (∑ j, if a j = x then (1:ℕ) else 0) = ∑ j, if b j = x then (1:ℕ) else 0) :
     ∃ len : J → ℕ,
       let load (j : J) (x : I) := ∑ i ∈ range (len j), if (s : I → I)^[i] (a j) = x then (1:ℕ) else 0
       (∀ j, len j < minimalPeriod (s : I → I) (a j) ∧ (s : I → I)^[len j] (a j) = b j) ∧
       (∀ j x, load j x ≤ 1) ∧
-      ∃ k ≤ Fintype.card J, ∀ x, ∑ j, load j x = k := by
+      ∀ x y, s.SameCycle x y → (∑ j, load j x) = ∑ j, load j y := by
   have hReach (j : J) : ∃ n < minimalPeriod (s : I → I) (a j), (s : I → I)^[n] (a j) = b j := by
-    have h := (orbit_mem_iff s (a j) (b j)).mpr ((hCycle (a j)).symm.trans (hCycle (b j)))
+    have h := (orbit_mem_iff s (a j) (b j)).mpr (hReachable j)
     rw [orbit_eq_forward_trace] at h
     obtain ⟨i,hi,he⟩ := mem_image.mp h
     exact ⟨i,mem_range.mp hi,he⟩
@@ -64,17 +63,32 @@ theorem exists_balanced_forward_chord_loads (s : Equiv.Perm I) (x₀ : I) (a b :
     change total (s x) + (∑ j, if b j = s x then 1 else 0) =
       total x + (∑ j, if a j = s x then 1 else 0) at hh
     omega
-  have hIter (n : ℕ) : total ((s : I → I)^[n] x₀) = total x₀ := by
+  refine ⟨len,fun j => ⟨hLen j,hEnd j⟩,hSmall,fun x y hCycle => ?_⟩
+  have hIter (n : ℕ) : total ((s : I → I)^[n] x) = total x := by
     induction n with
     | zero => rfl
     | succ n ih => rw [iterate_succ_apply',hStep,ih]
-  refine ⟨len,fun j => ⟨hLen j,hEnd j⟩,hSmall,total x₀,?_,?_⟩
-  · simpa [total] using
-      sum_le_sum (s := (univ : Finset J)) (fun j _ => hSmall j x₀)
-  · intro x
-    obtain ⟨n,_,hn⟩ := (hCycle x).exists_pow_eq'
-    rw [Equiv.Perm.coe_pow] at hn
-    exact hn ▸ hIter n
+  obtain ⟨n,hn⟩ := hCycle.exists_nat_pow_eq
+  rw [Equiv.Perm.coe_pow] at hn
+  exact (hn ▸ hIter n).symm
+
+/-- Every request uses each elementary block at most once. When the
+initial and terminal requests have the same distribution, each
+elementary block has the same total load. -/
+theorem exists_balanced_forward_chord_loads (s : Equiv.Perm I) (x₀ : I) (a b : J → I)
+    (hCycle : ∀ x, s.SameCycle x₀ x)
+    (hBalance : ∀ x,
+      (∑ j, if a j = x then (1:ℕ) else 0) = ∑ j, if b j = x then (1:ℕ) else 0) :
+    ∃ len : J → ℕ,
+      let load (j : J) (x : I) := ∑ i ∈ range (len j), if (s : I → I)^[i] (a j) = x then (1:ℕ) else 0
+      (∀ j, len j < minimalPeriod (s : I → I) (a j) ∧ (s : I → I)^[len j] (a j) = b j) ∧
+      (∀ j x, load j x ≤ 1) ∧
+      ∃ k ≤ Fintype.card J, ∀ x, ∑ j, load j x = k := by
+  obtain ⟨len,hEnd,hSmall,hTotal⟩ := exists_balanced_forward_chord_loads_on_cycles s a b
+    (fun j => (hCycle (a j)).symm.trans (hCycle (b j))) hBalance
+  let load (j : J) (x : I) := ∑ i ∈ range (len j), if (s : I → I)^[i] (a j) = x then (1:ℕ) else 0
+  refine ⟨len,hEnd,hSmall,∑ j, load j x₀,?_,fun x => hTotal x x₀ (hCycle x).symm⟩
+  simpa [load] using sum_le_sum (s := (univ : Finset J)) (fun j _ => hSmall j x₀)
 
 omit [Fintype I] in
 /-- For a 1-factor the shifted reversed requests of Claim 2 do

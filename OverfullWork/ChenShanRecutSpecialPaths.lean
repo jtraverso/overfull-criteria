@@ -49,7 +49,9 @@ def RecutPathsAbsorber
     (hFine : f*(2*ℓF) = f*(h*3)) (hCoarse : 7*(2*ℓC) = f*(h*3)),
     base ⟨0,hh⟩ = start ∧ (∀ i, base (finRotate h i) = s (base i)) ∧
     Pairwise (fun b c => Disjoint (parts b) (parts c)) ∧
-    reserve = liftDirectedPair inc inc G ∧ RecutAbsorberGeometry R start parts m F G εFinal d₀ ∧
+    reserve = liftDirectedPair inc inc G ∧
+    (∀ b, (parts b).map inc ⊆ if R.side b.2.1 then (R.shore true).map emb else (R.shore false).map emb) ∧
+    RecutAbsorberGeometry R start parts m F G εFinal d₀ ∧
     (∀ j, fine j = ((F (cycleOrder base s (finCongr hFine j.2))).column
       ((Fintype.equivFin T).symm j.1)).map inc) ∧
     ∀ j, coarse j = (parts (cycleOrder base s (finCongr hCoarse j.2))).map inc
@@ -365,7 +367,7 @@ theorem SampledRecutMatchingIntervals.exists_special_paths
       PaletteMatchingBounds C A B (A.card*cap) at hRemainder
     rw [hSum] at hRemainder
     exact hRemainder
-  · refine ⟨hh,base,start,parts,m,F,D 0,hTotF,hTotC,hRoot,hStep,hDis,rfl,hGeometry,?_,fun _ => rfl⟩
+  · refine ⟨hh,base,start,parts,m,F,D 0,hTotF,hTotC,hRoot,hStep,hDis,rfl,hShorePart,hGeometry,?_,fun _ => rfl⟩
     intro c
     exact congrFun (factor_clusters_of_size_cast fine hNSize) c
 

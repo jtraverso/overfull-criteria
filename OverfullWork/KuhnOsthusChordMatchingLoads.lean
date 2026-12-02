@@ -14,6 +14,20 @@ open Finset Function DirectedDemandHall
 open scoped Classical
 variable {W I E : Type*} [Fintype W] [Fintype I] [Fintype E]
 
+/-- The numerical input to the physical matching selection, independent
+of how the chord routes were assigned. -/
+def HasBalancedChordLoads {q ell : ℕ}
+    (H : Fin q → Digraph W) (cluster : W → I) (s : Equiv.Perm I)
+    (parent : Fin ell → I) (scale target : ℕ) : Prop :=
+  ∃ load : Fin q → Fin ell → ℕ,
+    (∀ i e, 11*scale ≤ load i e ∧ load i e ≤ 13*scale) ∧
+    (∀ e, (∑ i, load i e) = target) ∧
+    ∀ i x,
+      (∑ e, if parent e = x then load i e else 0) +
+        (∑ a : Arc (H i), if cluster a.val.1 = x then (1:ℕ) else 0) =
+      (∑ e, if parent (finRotate ell e) = s x then load i e else 0) +
+        (∑ a : Arc (H i), if cluster a.val.2 = s x then (1:ℕ) else 0)
+
 /-- Express the arc partition of a permutation by the label of
 the source of each arc. -/
 theorem OrderedResidueMatchings.exists_source_labels {H : Digraph W} {g q c m h : ℕ}

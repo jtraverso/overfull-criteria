@@ -42,25 +42,21 @@ The assignment of exceptional systems is supplied in the order
 guaranteed by Lemma 9.6. -/
 theorem prepare_basic_chord_round {n b g count cap scale ell k m : ℕ} [NeZero g]
     (rank : W → Fin (n+2)) (quarter : W → Fin 4) (parent : Fin (n+2) → I)
-    (s : Equiv.Perm I) (root : I) (σ : Equiv.Perm W)
+    (s : Equiv.Perm I)
     (H : Digraph W) (kind : W → Fin g)
     (P : OrderedResidueMatchings H kind (b*10) count cap 10)
-    (C : Fin (b*10) → Digraph W) (owner : Fin (n+2) → I)
+    (C : Fin (b*10) → Digraph W)
     (Q : Fin (n+2) × Fin 4 → Finset W)
     (M : ∀ j : Fin (n+2) × Fin 4, Fin k → Q j ≃ Q (finRotate (n+2) j.1,j.2))
-    (hCycle : ∀ i, s.SameCycle root i) (hσ : ∀ x y, H.Adj x y ↔ σ x = y)
     (hM : 0 < k*m) (hQ : 110 < 10*b) (hScale : 24 ≤ scale)
     (hRoom : 3*(130*scale) ≤ m) (hSize : ∀ j, (Q j).card = m)
     (hCell : ∀ j v, v ∈ Q j → rank v = j.1 ∧ quarter v = j.2)
     (hBank : ∀ j p q, p ≠ q → ∀ x, M j p x ≠ M j q x)
-    (hLo : (b*10)*(12*scale) ≤ 4*(k*m)) (hHi : 4*(k*m) ≤ (b*10)*(12*(scale+1)))
+    (hLo : (b*10)*(12*scale) ≤ 4*(k*m))
     (hFibre : ∀ x, (finiteSatisfying (fun j => parent j = x)).card = ell)
     (hCluster : ∀ x, (finiteSatisfying (fun v => parent (rank v) = x)).card =
       (finiteSatisfying (fun v => parent (rank v) = s x)).card)
-    (hBlock : ∀ j x,
-      (∑ e, if owner e = j ∧ parent e = x then (1:ℕ) else 0) + (if j = x then 1 else 0) =
-      (∑ e, if owner e = j ∧ parent (finRotate (n+2) e) = s x then (1:ℕ) else 0) +
-        (if j = s x then 1 else 0))
+    (hLoads : HasBalancedChordLoads P.matching (parent ∘ rank) s parent scale (4*(k*m)))
     (hCap : 3*cap ≤ scale)
     (hCPath : ∀ i, IsDirectedPathSystem (C i))
     (hCApart : ∀ i, Disjoint (finiteSatisfying (IncidentTo (P.matching i)))
@@ -84,19 +80,7 @@ theorem prepare_basic_chord_round {n b g count cap scale ell k m : ℕ} [NeZero 
         ∀ x, (finiteSatisfying (fun v => c v = x ∧ IncidentTo J v)).card ≤
           scale+2*(ell*(13*scale)) := by
   intro e next U c
-  obtain ⟨tag,hTag⟩ := P.exists_source_labels σ hσ
-  have hF (x : I) :
-      ((univ : Finset W).filter (fun v => c v = x)) = finiteSatisfying (fun v => c v = x) := by
-    ext v
-    simp
-  have hCl (x : I) :
-      ((univ : Finset W).filter (fun v => c v = x)).card =
-        ((univ : Finset W).filter (fun v => c v = s x)).card := by
-    rw [hF,hF]
-    exact hCluster x
-  obtain ⟨w,hw,hTotal,hBalance⟩ := exists_balanced_matching_chord_loads s root σ c
-    P.matching tag parent (parent ∘ next) owner hCycle hCl hTag
-    (fun i => (P.small i).trans (by omega)) hBlock hScale hLo hHi
+  obtain ⟨w,hw,hTotal,hBalance⟩ := hLoads
   have hWidth : 3*scale*(10*b) ≤ k*m := by
     have hh : 4*(3*scale*(10*b)) ≤ 4*(k*m) := by
       convert hLo using 1

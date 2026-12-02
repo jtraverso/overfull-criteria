@@ -216,8 +216,8 @@ theorem kuhn_osthus_lemma_11_2_from_physical_reserves (ρ : ℝ) (hρ : 0 < ρ) 
     have hE' : (⨆ i, ⨆ j, (F' i j).digraph) = E :=
       factorIndex.symm.iSup_comp (g := fun i => ⨆ j, (F.factors i j).digraph)
     have hRounds := prepare_chord_systems_from_wound_factors Z hg hu hWalkPos hell hm hLarge hFine
-      hb.symm (hb.symm.trans hd) hD hSize hPC hSlots hWalkSize c order l W Q M' F.cell mStyle hTouch F'
-      hQSize hQParent hQDis (fun i b c h => hM i _ _ (transform.symm.injective.ne h)) hQCover hStep hEnd hMult
+      hb.symm (hb.symm.trans hd) hD hSize hPC hSlots hWalkSize c order Q M' F.cell mStyle hTouch F'
+      hQSize hQParent hQDis (fun i b c h => hM i _ _ (transform.symm.injective.ne h)) hQCover
       (fun i => (F.size i).1) (fun i => (hOrdinary i.2).mono_left (F.size i).2) F.disjoint hFE
       (fun i v hv => (hCoord i.2 v).mpr ((F.size i).2 hv))
       (fun i j h => F.apart (factorIndex.symm.injective.ne h))
@@ -225,6 +225,7 @@ theorem kuhn_osthus_lemma_11_2_from_physical_reserves (ρ : ℝ) (hρ : 0 < ρ) 
     rw [hU',hE'] at hRounds
     obtain ⟨prepared,_,_⟩ :=
       hRounds H hSupp hReg (fun v h => hLoop v (hH h).1) hHU (disjoint_sup_left.mpr ⟨hHE,hUDis⟩)
+        (.inl ⟨l,W,hStep,hEnd,hMult⟩)
     exact ⟨prepared⟩
   have hRoom : r*(f*k) ≤ r₁+r₂+r+r₃ := by
     rw [hChord]

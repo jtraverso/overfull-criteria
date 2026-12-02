@@ -104,6 +104,50 @@ theorem FixedDensityRecut.absorber_divisibilities
   · exact ⟨2*refinement*(bOther*j),hmcl.trans (by ring)⟩
   · exact ⟨8*(L+1)*(bOther*j),hmcl.trans (by ring)⟩
 
+/-- Fix the style count to be the number of windings. These choices
+can be made before the reduced order is known. They give integral
+groups of fine factors and ten-system batches for the chord proof. -/
+theorem exists_wound_chord_batch_parameters (g lower : ℕ) (hg : 2 ≤ g) :
+    ∃ f ≥ lower, 0 < f ∧ 7*g*(g-1) ∣ f ∧
+      ∀ k r r₃ : ℕ, 0 < k → f ∣ k → f*f*r₃ = r*f*k →
+        ∃ u t b d : ℕ, 0 < u ∧ 0 < d ∧
+          f = g*u ∧ f*t = k ∧ r₃ = r*t ∧ b*10 = f*k ∧ b*10 = d*3*g.choose 2 := by
+  have hTri : 0 < g.choose 2 := Nat.choose_pos hg
+  have hgPos : 0 < g := by omega
+  have hgPred : 0 < g-1 := by omega
+  let modulus := (7*g*(g-1))*10*(3*g.choose 2)
+  have hMod : 0 < modulus := by dsimp [modulus]; positivity
+  let f := modulus*(lower+1)
+  have hf : 0 < f := by dsimp [f]; positivity
+  have hSeven : 7*g*(g-1) ∣ f :=
+    (dvd_mul_right _ 10).trans ((dvd_mul_right _ (3*g.choose 2)).trans (dvd_mul_right _ _))
+  have hTen : 10 ∣ f :=
+    (dvd_mul_left 10 (7*g*(g-1))).trans ((dvd_mul_right _ (3*g.choose 2)).trans (dvd_mul_right _ _))
+  have hThree : 3*g.choose 2 ∣ f :=
+    (dvd_mul_left (3*g.choose 2) ((7*g*(g-1))*10)).trans (dvd_mul_right _ _)
+  have hG : g ∣ f := (dvd_mul_left g 7).trans ((dvd_mul_right _ (g-1)).trans hSeven)
+  refine ⟨f, (Nat.le_succ lower).trans (Nat.le_mul_of_pos_left _ hMod),hf,hSeven,?_⟩
+  intro k r r₃ hk hkDiv hFine
+  obtain ⟨u,hu⟩ := hG
+  obtain ⟨t,ht⟩ := hkDiv
+  obtain ⟨b,hb⟩ := hTen.trans (dvd_mul_right f k)
+  obtain ⟨d,hd⟩ := hThree.trans (dvd_mul_right f k)
+  have huPos : 0 < u := by
+    by_contra! h
+    simp [Nat.eq_zero_of_le_zero h] at hu
+    exact hf.ne' hu
+  have hdPos : 0 < d := by
+    by_contra! h
+    simp only [Nat.eq_zero_of_le_zero h,mul_zero] at hd
+    exact (Nat.mul_pos hf hk).ne' hd
+  have hRounds : r₃ = r*t := by
+    apply Nat.eq_of_mul_eq_mul_left (Nat.mul_pos hf hf)
+    calc
+      f*f*r₃ = r*f*k := hFine
+      _ = f*f*(r*t) := by rw [ht]; ring
+  have hB : b*10 = f*k := (Nat.mul_comm _ _).trans hb.symm
+  exact ⟨u,t,b,d,huPos,hdPos,hu,ht.symm,hRounds,hB,hB.trans (by rw [hd]; ring)⟩
+
 /-- A column of the actual matching partition has the fine size
 used in (5.12) when all the refinement labels are column indices. -/
 theorem FixedDensityRecut.special_factor_column_size

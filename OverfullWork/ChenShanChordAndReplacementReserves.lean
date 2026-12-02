@@ -26,7 +26,7 @@ def RecutChordAndReplacementReserves
     (reserve : Digraph V) (m r₁ r₂ r : ℕ) : Prop :=
   ∃ H : Digraph V, H ⊔ (reserve \ H) = reserve ∧ Disjoint H (reserve \ H) ∧
     ∃ First : PaletteSpecialFactorReplacement P H,
-    ∃ (len : ℕ) (rows : Fin len → Finset V)
+    ∃ (len slots : ℕ) (rows : Fin len → Finset V)
       (parent : Fin len → Fin (7*(2*ℓC))) (colour : Fin len → Bool)
       (Base : Digraph ↥Zᶜ) (quarters : Fin len × Fin 4 → Finset ↥Zᶜ)
       (M : ∀ i, Fin r₂ → quarters i ≃ quarters (((finRotate len).prodCongr (Equiv.refl (Fin 4))) i)),
@@ -38,9 +38,13 @@ def RecutChordAndReplacementReserves
     CA ≤ H \ First.arcUnion ∧ Disjoint Lbase U ∧
     (∀ v, let k := if v ∈ Z then 0 else r₁+r₂
       inDegree CA v = k ∧ outDegree CA v = k) ∧
+    (∃ eqWidth : f*(2*ℓF) = 7*(2*ℓC), ∀ j i,
+      fine.clusters (j,i) ⊆ coarse.clusters (0,finCongr eqWidth i)) ∧
     (∀ i, rows i ⊆ coarse.clusters (0,parent i)) ∧
-    (∀ j b, partDegree parent colour b j = partDegree (parent ∘ finRotate len) colour b j) ∧
+    (∃ layout : BiWalkOccurrenceLayout (finRotate _) parent colour slots,
+      ∀ j, coarse.clusters (0,j) ⊆ if layout.shore j then B else A) ∧
     (∀ j v, (∃ z, v ∈ quarters (j,z)) ↔ v.val ∈ rows j) ∧
+    (∀ v, ∃ i, v ∈ quarters i) ∧
     (∀ i, (quarters i).card = m) ∧ Pairwise (fun i j => Disjoint (quarters i) (quarters j)) ∧
     (∀ i a b, a ≠ b → ∀ x, M i a x ≠ M i b x) ∧
     (∀ i, IsSuperregularPair Base param.ηB ((r₁:ℝ)/nC)
@@ -144,6 +148,7 @@ theorem exists_recut_chord_and_replacement_reserves
           cellMin₀ ≤ nF → cellMin₀ ≤ nC → baseMin ≤ nC → walkMin ≤ 4*m →
           0 < m → nC = (2*(L+1))*(4*m) →
           ChordReserveRoundMargins param nC m nF r₁ r₂ sF r sC γ →
+          A = (R.shore false).map emb → B = (R.shore true).map emb →
           RecutPathsAbsorber (T := T) emb R fine.clusters coarse.clusters reserve εFinal d₀ →
           RecutChordAndReplacementReserves param P Q reserve m r₁ r₂ r := by
   obtain ⟨δ,hδ,hδCap,hγ,cellMin₀,hSplit⟩ :=
@@ -160,9 +165,9 @@ theorem exists_recut_chord_and_replacement_reserves
   intro W V I T _ _ _ _ emb D side ν τ α d ε θMax kMin K f q L cellMin bOther m₀
     ℓF ℓC sF sC nF nC R Z A B DF GF DC GC fine coarse P Q reserve εFinal εFine
     m r₁ r₂ r hε hDensity hRef hFineSmall hCount hLen hN hMassF hMassC hFineCut hCoarseCut
-    hBase hWalk hm hSizeEq bounds hSetup
+    hBase hWalk hm hSizeEq bounds hA hB hSetup
   obtain ⟨H,hUnion,hSep,⟨First⟩,hCoarse,hFine,hBasePairs,len,mW,rows,hLenEq,
-    hRowsCard,hParentToRow,hRowsDis,hRowsCover,hRowPairs,parent,colour,hParent,hParentBalance⟩ :=
+    hRowsCard,hParentToRow,hRowsDis,hRowsCover,hRowPairs,parent,colour,hParent,_,hLayout⟩ :=
     hApply emb R P Q reserve εFinal εFine hε hDensity hRef hFineSmall hCount hN
       hMassF hMassC hFineCut hCoarseCut bounds.fine_rounds bounds.coarse_rounds hSetup
   let i₀ : Fin (7*(2*ℓC)) := ⟨0,by have := coarse.hℓ; omega⟩
@@ -200,12 +205,18 @@ theorem exists_recut_chord_and_replacement_reserves
     change outDegree CA x = _ at hCO
     rw [hi,ho,hCI,hCO,hFI,hFO]
     by_cases hx : x ∈ Z <;> simp [hx]
-  refine ⟨H,hUnion,hSep,First,len,rows,parent,colour,Base,quarters,M,hCASub,hCompDis,hDeg,hParent,
-    fun j b => (hParentBalance j b).1.trans (hParentBalance j b).2.symm,?_,hQSize,
+  have hFineSub := hSetup.fine_le_coarse emb R fine.clusters coarse.clusters reserve εFinal d₀
+  refine ⟨H,hUnion,hSep,First,len,L+1,rows,parent,colour,Base,quarters,M,hCASub,hCompDis,hDeg,
+    hFineSub,hParent,?_,?_,?_,hQSize,
     hQDis,hM,hBaseReg,?_,hCoarse _ _ bounds.coarse_delete hLoss,
     fun J hJ => hFine J r bounds.fine_delete hJ⟩
+  · simpa only [hA,hB] using hLayout
   · intro j v
     exact (hQRows j v).trans mem_subtype
+  · intro v
+    obtain ⟨j,hj⟩ := (hRowsCore v.val).mpr v.prop
+    obtain ⟨a,ha⟩ := (hQRows j v).mpr (mem_subtype.mpr hj)
+    exact ⟨(j,a),ha⟩
   · intro x y he
     obtain ⟨i,hx,hy⟩ := hBaseSupport x y he
     exact ⟨i,mem_subtype.mp hx,mem_subtype.mp hy⟩

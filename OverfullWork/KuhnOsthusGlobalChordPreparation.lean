@@ -21,12 +21,12 @@ systems partition the required physical arcs. -/
 theorem prepare_chord_systems_from_interval_cells
     {r n b d g f t u scale ell k m : ℕ} [NeZero g] [NeZero (b*10)]
     (Z : Finset V) (rank : ↥Zᶜ → Fin (n+2)) (quarter : ↥Zᶜ → Fin 4)
-    (parent : Fin (n+2) → I) (s : Equiv.Perm I) (root : I)
+    (parent : Fin (n+2) → I) (s : Equiv.Perm I)
     (H : Digraph ↥Zᶜ) (coarse : ↥Zᶜ → Fin g)
     (A : Fin f → Finset ↥Zᶜ) (owner : Fin f → Fin g) (next : Equiv.Perm (Fin f))
     (cells : Fin f × S → Finset ↥Zᶜ) (slot : Fin (b*10) ≃ Fin f × (S × Fin t))
     (C : Fin r → Fin f × (S × Fin t) → Digraph V)
-    (walkOwner : Fin (n+2) → I) (Q : Fin (n+2) × Fin 4 → Finset ↥Zᶜ)
+    (Q : Fin (n+2) × Fin 4 → Finset ↥Zᶜ)
     (M : ∀ j : Fin (n+2) × Fin 4, Fin (r*k) → Q j ≃ Q (finRotate (n+2) j.1,j.2))
     (hReg : ∀ v, inDegree H v = r ∧ outDegree H v = r)
     (hLoop : ∀ v, ¬ H.Adj v v) (hd : 0 < d) (hSize : 3*d ≤ Fintype.card ↥Zᶜ)
@@ -36,20 +36,19 @@ theorem prepare_chord_systems_from_interval_cells
     (hOwnerSize : ∀ a, (finiteSatisfying (fun j => owner j = a)).card ≤ u)
     (hCellSub : ∀ j, cells j ⊆ A j.1)
     (hApart : ∀ i j, i ≠ j → Disjoint (cells i) (cells j))
-    (hCycle : ∀ i, s.SameCycle root i)
     (hPos : 0 < k*m) (hScale : 24 ≤ scale) (hRoom : 3*(130*scale) ≤ m)
     (hWalkSize : ∀ j, (Q j).card = m)
     (hWalkCell : ∀ j v, v ∈ Q j → rank v = j.1 ∧ quarter v = j.2)
     (hBank : ∀ j p q, p ≠ q → ∀ x, M j p x ≠ M j q x)
-    (hLo : (b*10)*(12*scale) ≤ 4*(k*m)) (hHi : 4*(k*m) ≤ (b*10)*(12*(scale+1)))
+    (hLo : (b*10)*(12*scale) ≤ 4*(k*m))
     (hFibre : ∀ x, (finiteSatisfying (fun j => parent j = x)).card = ell)
     (hCluster : ∀ x, (finiteSatisfying (fun v => parent (rank v) = x)).card =
       (finiteSatisfying (fun v => parent (rank v) = s x)).card)
-    (hBlock : ∀ j x,
-      (∑ e, if walkOwner e = j ∧ parent e = x then (1:ℕ) else 0) + (if j = x then 1 else 0) =
-      (∑ e, if walkOwner e = j ∧ parent (finRotate (n+2) e) = s x then (1:ℕ) else 0) +
-        (if j = s x then 1 else 0))
     (hCap : 3*(2*g^2*Fintype.card ↥Zᶜ/(b*10)) ≤ scale)
+    (hLoads : ∀ (F : Digraph ↥Zᶜ) (σ : Equiv.Perm ↥Zᶜ),
+      F ≤ H → (∀ x y, F.Adj x y ↔ σ x = y) →
+      ∀ P : OrderedResidueMatchings F coarse (b*10) (d*3) (2*g^2*Fintype.card ↥Zᶜ/(b*10)) 10,
+        HasBalancedChordLoads P.matching (parent ∘ rank) s parent scale (4*(k*m)))
     (hDisC : ∀ i j : Fin r × (Fin f × (S × Fin t)), i ≠ j →
       Disjoint (C i.1 i.2) (C j.1 j.2))
     (hC : ∀ a i, IsDirectedPathSystem (C a i) ∧ CoversExceptional (C a i) Z)
@@ -122,11 +121,11 @@ theorem prepare_chord_systems_from_interval_cells
       apply hDis.mono ?_ (hE a)
       rw [lift_directed_pair_sup, sup_comm]
       exact sup_le_sup (liftDirectedPair_mono e e (hF a)) (liftDirectedPair_mono e e (hU a))
-    have hPrepared := prepare_original_chord_round Z rank quarter parent s root (σ a) (F a) coarse
-      (P a) (E' a) D walkOwner Q (banks a) hCycle (hσ a) hPos (by omega) hScale hRoom
+    have hPrepared := prepare_original_chord_round Z rank quarter parent s (F a) coarse
+      (P a) (E' a) D Q (banks a) hPos (by omega) hScale hRoom
       hWalkSize hWalkCell
       (fun j p q hp x => hBank j _ _ (fun he => hp (congrArg Prod.snd (finProdFinEquiv.injective he))) x)
-      hLo hHi hFibre hCluster hBlock hCap
+      hLo hFibre hCluster (hLoads (F a) (σ a) (hF a) (hσ a) (P a)) hCap
       (fun i => le_iSup (C a) (assign i)) hDO (fun i => hC a (assign i))
       (fun i => hNo a (assign i))
       (hHU.symm.mono (hU a) (hF a)) hRoundDis hLocal

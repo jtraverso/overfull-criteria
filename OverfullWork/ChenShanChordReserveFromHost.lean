@@ -200,6 +200,6 @@ theorem exists_sampled_recut_chord_reserve_from_host
     rounds.r₁ rounds.r₂ rounds.r hFinal.le (by linarith only [hFinalD,hd₀]) hFinalScale
     (min_le_right _ _) (by simpa only [hFineWidth,hCoarseWidth] using hCount) hLen hFinite
     hMassF (by simpa only [visits,Nat.cast_mul,Nat.cast_add,Nat.cast_ofNat,Nat.cast_one] using hMassC)
-    hFineFloor hBaseFloor hBase hWalkFloor hmPos hRowSize margins hAbsorber
+    hFineFloor hBaseFloor hBase hWalkFloor hmPos hRowSize margins rfl rfl hAbsorber
 
 end OverfullWork.ChenShan.ExpandedCycleVisit

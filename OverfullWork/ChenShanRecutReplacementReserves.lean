@@ -61,8 +61,11 @@ theorem exists_recut_replacement_reserves (d₀ : ℝ) (hd : 0 < d₀) (hdOne : 
             (∀ i, IsLowerSuperregularPair H δ (d₀/2) (rows i) (rows (finRotate len i))) ∧
             ∃ (parent : Fin len → Fin (7*(2*ℓC))) (colour : Fin len → Bool),
               (∀ i, rows i ⊆ coarse.clusters (0,parent i)) ∧
-              ∀ j b, partDegree parent colour b j = L+1 ∧
-                partDegree (parent ∘ finRotate len) colour b j = L+1 := by
+              (∀ j b, partDegree parent colour b j = L+1 ∧
+                partDegree (parent ∘ finRotate len) colour b j = L+1) ∧
+              ∃ layout : BiWalkOccurrenceLayout (finRotate _) parent colour (L+1),
+                ∀ j, coarse.clusters (0,j) ⊆
+                  if layout.shore j then (R.shore true).map emb else (R.shore false).map emb := by
   let γ := paletteReplacementFraction (d₀/2)
   obtain ⟨ε₀,hε₀,hγ,nMin,hPack⟩ := exists_uniform_palette_replacement_after_deletion.{v}
     (d₀/2) (by positivity) (by linarith only [hdOne])
@@ -80,7 +83,7 @@ theorem exists_recut_replacement_reserves (d₀ : ℝ) (hd : 0 < d₀) (hdOne : 
   have hCoarseSize : 0 < 7*(2*ℓC) := by have := coarse.hℓ; omega
   let i₀ : Fin (7*(2*ℓC)) := ⟨0,hCoarseSize⟩
   obtain ⟨len,mW,rows,hLen,hRowsCard,hCoarseCard,hRowsDis,hRowsCover,hRows,hParents⟩ :=
-    hSetup.exists_walk_rows emb R fine.clusters coarse.clusters reserve εFinal d₀
+    hSetup.exists_walk_rows emb R fine.clusters coarse.clusters reserve εFinal d₀ (by have := fine.hf; omega)
   have hSizeIdentity : (nC:ℝ) = (2*((L:ℝ)+1))*(mW:ℝ) := by
     have he := (coarse.cluster_size (0,i₀)).symm.trans (hCoarseCard (0,i₀))
     exact_mod_cast he

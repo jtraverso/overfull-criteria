@@ -19,25 +19,21 @@ the free-pair data used by the chord completion. The original
 exceptional paths remain attached to the prescribed cycles. -/
 theorem prepare_original_chord_round {n b g count cap scale ell k m : ℕ} [NeZero g]
     (Z : Finset V) (rank : ↥Zᶜ → Fin (n+2)) (quarter : ↥Zᶜ → Fin 4)
-    (parent : Fin (n+2) → I) (s : Equiv.Perm I) (root : I)
-    (σ : Equiv.Perm ↥Zᶜ) (H : Digraph ↥Zᶜ) (kind : ↥Zᶜ → Fin g)
+    (parent : Fin (n+2) → I) (s : Equiv.Perm I)
+    (H : Digraph ↥Zᶜ) (kind : ↥Zᶜ → Fin g)
     (P : OrderedResidueMatchings H kind (b*10) count cap 10)
-    (E : Digraph V) (C : Fin (b*10) → Digraph V) (owner : Fin (n+2) → I)
+    (E : Digraph V) (C : Fin (b*10) → Digraph V)
     (Q : Fin (n+2) × Fin 4 → Finset ↥Zᶜ)
     (M : ∀ j : Fin (n+2) × Fin 4, Fin k → Q j ≃ Q (finRotate (n+2) j.1,j.2))
-    (hCycle : ∀ i, s.SameCycle root i) (hσ : ∀ x y, H.Adj x y ↔ σ x = y)
     (hPos : 0 < k*m) (hQ : 110 < 10*b) (hScale : 24 ≤ scale)
     (hRoom : 3*(130*scale) ≤ m) (hSize : ∀ j, (Q j).card = m)
     (hCell : ∀ j v, v ∈ Q j → rank v = j.1 ∧ quarter v = j.2)
     (hBank : ∀ j p q, p ≠ q → ∀ x, M j p x ≠ M j q x)
-    (hLo : (b*10)*(12*scale) ≤ 4*(k*m)) (hHi : 4*(k*m) ≤ (b*10)*(12*(scale+1)))
+    (hLo : (b*10)*(12*scale) ≤ 4*(k*m))
     (hFibre : ∀ x, (finiteSatisfying (fun j => parent j = x)).card = ell)
     (hCluster : ∀ x, (finiteSatisfying (fun v => parent (rank v) = x)).card =
       (finiteSatisfying (fun v => parent (rank v) = s x)).card)
-    (hBlock : ∀ j x,
-      (∑ e, if owner e = j ∧ parent e = x then (1:ℕ) else 0) + (if j = x then 1 else 0) =
-      (∑ e, if owner e = j ∧ parent (finRotate (n+2) e) = s x then (1:ℕ) else 0) +
-        (if j = s x then 1 else 0))
+    (hLoads : HasBalancedChordLoads P.matching (parent ∘ rank) s parent scale (4*(k*m)))
     (hCap : 3*cap ≤ scale)
     (hCE : ∀ i, C i ≤ E) (hEO : ∀ x y, E.Adj x y → ∃! i, (C i).Adj x y)
     (hC : ∀ i, IsDirectedPathSystem (C i) ∧ CoversExceptional (C i) Z)
@@ -58,9 +54,9 @@ theorem prepare_original_chord_round {n b g count cap scale ell k m : ℕ} [NeZe
       (scale+2*(ell*(13*scale))) (Fin (b*10)), ∀ i, C i ≤ Q.system i := by
   intro basic c e U hUH hDis hCApart hSep hTouch hBalance
   let slot : Fin b × Fin 10 ≃ Fin (b*10) := finProdFinEquiv
-  obtain ⟨D,hPart,hLe,hAway,hReady⟩ := prepare_basic_chord_round rank quarter parent s root σ H
-    kind P basic owner Q M hCycle hσ hPos hQ hScale hRoom hSize hCell hBank hLo hHi hFibre
-    hCluster hBlock hCap (fun i => basicExceptionalPathSystem.isDirectedPathSystem (hC i).1)
+  obtain ⟨D,hPart,hLe,hAway,hReady⟩ := prepare_basic_chord_round rank quarter parent s H
+    kind P basic Q M hPos hQ hScale hRoom hSize hCell hBank hLo hFibre
+    hCluster hLoads hCap (fun i => basicExceptionalPathSystem.isDirectedPathSystem (hC i).1)
     hCApart hSep hTouch hBalance
   let walk (i : Fin (b*10)) := D (slot.symm i)
   have hWalkOwn (x y : ↥Zᶜ) (he : U.Adj x y) : ∃! i, (walk i).Adj x y := by

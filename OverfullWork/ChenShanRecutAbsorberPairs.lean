@@ -2,6 +2,7 @@ module
 
 public import OverfullWork.ChenShanRecutSpecialPaths
 public import OverfullWork.ChenShanReserveHalfSplit
+public import OverfullWork.ChenShanWalkOccurrenceMatchings
 import Mathlib.Tactic
 
 @[expose] public section
@@ -30,7 +31,7 @@ theorem RecutPathsAbsorber.successor_pairs
     (hSetup : RecutPathsAbsorber (T := T) emb R fine coarse reserve εFinal d₀) :
     (∀ j i, IsLowerSuperregularPair reserve εFine d₀ (fine (j,i)) (fine (j,finRotate _ i))) ∧
     ∀ i, IsLowerSuperregularPair reserve εFinal d₀ (coarse (0,i)) (coarse (0,finRotate _ i)) := by
-  rcases hSetup with ⟨hh,base,start,parts,m,F,G,hF,hC,hStart,hBase,_,hLift,hGeo,hFineEq,hCoarseEq⟩
+  rcases hSetup with ⟨hh,base,start,parts,m,F,G,hF,hC,hStart,hBase,_,hLift,_,hGeo,hFineEq,hCoarseEq⟩
   rcases hGeo with ⟨g,tail,walk,hg,hGeo⟩
   obtain ⟨_,_,_,hSuccessor,_,_,_,hColumns⟩ := hGeo
   let s := R.order.permCongr (finRotate (Fintype.card I))
@@ -62,6 +63,28 @@ theorem RecutPathsAbsorber.successor_pairs
       hc.symm ▸ (hSuccessor b).2
     exact lift_lowerSuperregularPair_on_maps _ _ _ _ _ _ hPair
 
+/-- The fine and coarse witnesses number the same physical clusters
+in the same order. Each fine cell belongs to its stated coarse cluster. -/
+theorem RecutPathsAbsorber.fine_le_coarse
+    {W V I : Type*} {T : Type} [Fintype W] [Fintype V] [Fintype I] [Fintype T]
+    (emb : W ↪ V) {D : Digraph W} {side : W → Bool}
+    {ν τ α d ε θMax : ℝ} {kMin K f q L cellMin bOther m₀ ℓF ℓC : ℕ}
+    (R : FixedDensityRecut (I := I) D side ν τ α d ε θMax kMin K f q L cellMin bOther m₀)
+    (fine : Fin (Fintype.card T) × Fin (f*(2*ℓF)) → Finset V)
+    (coarse : Fin 1 × Fin (7*(2*ℓC)) → Finset V)
+    (reserve : Digraph V) (εFinal d₀ : ℝ)
+    (hSetup : RecutPathsAbsorber (T := T) emb R fine coarse reserve εFinal d₀) :
+    ∃ h : f*(2*ℓF) = 7*(2*ℓC), ∀ j i, fine (j,i) ⊆ coarse (0,finCongr h i) := by
+  classical
+  rcases hSetup with ⟨_,base,_,parts,_,F,_,hF,hC,_,_,_,_,_,_,hFine,hCoarse⟩
+  refine ⟨hF.trans hC.symm,fun j i => ?_⟩
+  rw [hFine,hCoarse]
+  have he : finCongr hC (finCongr (hF.trans hC.symm) i) = finCongr hF i := Fin.ext rfl
+  simp only [he]
+  apply map_subset_map.mpr
+  letI : DecidableEq ↥(R.shore false ∪ R.shore true) := Classical.decEq _
+  exact (subset_biUnion_of_mem _ (mem_univ ((Fintype.equivFin T).symm j))).trans_eq (F _).columns_cover
+
 /-- Read the row partition of the same physical reserve in walk order.
 Its union is the union of the coarse path clusters. This is the row
 partition needed to build the walk part of the chord absorber. -/
@@ -72,7 +95,7 @@ theorem RecutPathsAbsorber.exists_walk_rows
     (R : FixedDensityRecut (I := I) D side ν τ α d ε θMax kMin K f q L cellMin bOther m₀)
     (fine : Fin (Fintype.card T) × Fin (f*(2*ℓF)) → Finset V)
     (coarse : Fin 1 × Fin (7*(2*ℓC)) → Finset V)
-    (reserve : Digraph V) (εFinal d₀ : ℝ)
+    (reserve : Digraph V) (εFinal d₀ : ℝ) (hf : 0 < f)
     (hSetup : RecutPathsAbsorber (T := T) emb R fine coarse reserve εFinal d₀) :
     ∃ (len mW : ℕ) (rows : Fin len → Finset V),
       len = Fintype.card (Copy (Fin f) I)*(2*(L+1)) ∧
@@ -83,12 +106,14 @@ theorem RecutPathsAbsorber.exists_walk_rows
       (∀ i, IsLowerSuperregularPair reserve εFinal d₀ (rows i) (rows (finRotate len i))) ∧
       ∃ (parent : Fin len → Fin (7*(2*ℓC))) (colour : Fin len → Bool),
         (∀ i, rows i ⊆ coarse (0,parent i)) ∧
-        ∀ j b, partDegree parent colour b j = L+1 ∧
-          partDegree (parent ∘ finRotate len) colour b j = L+1 := by
+        (∀ j b, partDegree parent colour b j = L+1 ∧
+          partDegree (parent ∘ finRotate len) colour b j = L+1) ∧
+        ∃ layout : BiWalkOccurrenceLayout (finRotate _) parent colour (L+1),
+          ∀ j, coarse (0,j) ⊆ if layout.shore j then (R.shore true).map emb else (R.shore false).map emb := by
   classical
-  rcases hSetup with ⟨hh,base,start,parts,m,F,G,hF,hC,hStart,hBase,hApart,hLift,hGeo,hFine,hCoarse⟩
+  rcases hSetup with ⟨hh,base,start,parts,m,F,G,hF,hC,hStart,hBase,hApart,hLift,hSide,hGeo,hFine,hCoarse⟩
   rcases hGeo with ⟨g,tail,walk,hg,hGeo⟩
-  obtain ⟨_,_,_,_,_,_,hPairs,_⟩ := hGeo
+  obtain ⟨_,hAdj,_,hSuccessor,hRoute,_,hPairs,_⟩ := hGeo
   let core := R.shore false ∪ R.shore true
   letI : DecidableEq ↥core := Classical.decEq _
   let inc := (Function.Embedding.subtype (· ∈ core)).trans emb
@@ -141,7 +166,7 @@ theorem RecutPathsAbsorber.exists_walk_rows
     rw [hLift]
     exact lift_lowerSuperregularPair_on_maps _ _ _ _ _ _ (hPairs i)
   · let parent (i : Fin walk.length) := order.symm (walk.visits i).1
-    refine ⟨parent,walk.part,?_,?_⟩
+    refine ⟨parent,walk.part,?_,?_,?_⟩
     · intro i x hx
       rw [hCoarse]
       obtain ⟨a,ha,rfl⟩ := mem_map.mp hx
@@ -159,6 +184,19 @@ theorem RecutPathsAbsorber.exists_walk_rows
       obtain ⟨hOut,hIn⟩ := walk.degrees b (order j)
       exact ⟨(hIndex (fun i => (walk.visits i).1)).trans hOut,
         (hIndex (fun i => (walk.visits (finRotate walk.length i)).1)).trans hIn⟩
+    · have hNext (i : Fin (7*(2*ℓC))) : order (finRotate _ i) = g (order i) := by
+        have hCast : finCongr hC (finRotate _ i) = finRotate _ (finCongr hC i) := by
+          simp only [Fin.ext_iff,finCongr_apply,Fin.val_cast,finRotate_val_modulo,hC]
+        change cycleOrder base s (finCongr hC (finRotate _ i)) = g (cycleOrder base s (finCongr hC i))
+        rw [hCast,cycleOrder_succ hh hf base s hBase,hg,hStart]
+      obtain ⟨layout,hShore⟩ := exists_occurrence_layout_of_refined_walk
+        (fun a => R.side a.2.1) tail walk order (finRotate _) hNext
+        (fun a b h => (hAdj a b h).1) (fun a => (hSuccessor a).1)
+        (fun j => (hRoute j).1.2) (fun j => (hRoute j).2)
+      refine ⟨layout,fun j => ?_⟩
+      rw [hShore,hCoarse]
+      exact hSide (order j)
+
 
 /-- Split the actual oriented recut reserve once, keeping the fine and
 coarse consecutive pairs superregular in both halves. -/
