@@ -231,4 +231,49 @@ theorem ordinary_core_colouring_verified {W : Type u}
   exact ordinary_core_colouring_of_list_theorem G palette forbidden a η hη.le hForbidden hSize
     (fun L => hList W (Fin k) G L hΔ)
 
+/-- The first two steps of Lemma 5.15 produce a single internal
+coloring, balanced on the selected palette and compatible with the
+fixed exterior colors. -/
+theorem ordinary_core_balanced_colouring_verified {W : Type u}
+    (η : ℝ) (hη : 0 < η) :
+    ∃ Δ₀ : ℕ, 0 < Δ₀ ∧
+      ∀ [Fintype W] [DecidableEq W] (G : SimpleGraph W) [DecidableRel G.Adj]
+        (palette : Finset (Fin k)) (forbidden : W → Finset (Fin k)) (a : ℕ),
+        Δ₀ ≤ G.maxDegree →
+        (∀ v, (forbidden v).card ≤ a) →
+        (1+η)*((G.maxDegree:ℝ)+1) ≤ (palette.card:ℝ)-2*a →
+        ∃ B : (ofSimpleGraph G).EdgeColoring k,
+          AvoidsColourBlocks B (fun i => univ.filter (fun v => i ∈ forbidden v)) ∧
+          (∀ i ∉ palette, B.colourMass i = 0) ∧
+          ∀ i ∈ palette, ∀ j ∈ palette,
+            B.colourMass i ≤ B.colourMass j + (univ.filter (fun v => j ∈ forbidden v)).card + 1 := by
+  obtain ⟨Δ₀,hΔ₀,hColour⟩ := ordinary_core_colouring_verified (W := W) (k := k) η hη
+  refine ⟨Δ₀,hΔ₀,?_⟩
+  intro _ _ G _ palette forbidden a hΔ hForbidden hSize
+  obtain ⟨C,hAvoid,hZero⟩ := hColour G palette forbidden a hΔ hForbidden hSize
+  let blocked (i : Fin k) : Finset W :=
+    if i ∈ palette then univ.filter (fun v => i ∈ forbidden v) else univ
+  have hBlocked : AvoidsColourBlocks C blocked := by
+    intro i v hv
+    by_cases hi : i ∈ palette
+    · exact hAvoid i v (by simpa [blocked,hi] using hv)
+    · have h : ∑ w : W, (C.colourGraph i).degree w = 0 := by
+        rw [(C.colourGraph i).sum_degrees_eq_twice_edgeCount]
+        change 2*C.colourMass i = 0
+        rw [hZero i hi,mul_zero]
+      exact Finset.sum_eq_zero_iff.mp h v (mem_univ v)
+  obtain ⟨B,hB,hBalance⟩ := exists_balanced_colouring_avoiding_blocks C blocked hBlocked
+  refine ⟨B,?_,?_,?_⟩
+  · intro i v hv
+    apply hB i v
+    by_cases hi : i ∈ palette <;> simp_all [blocked]
+  · intro i hi
+    have h : ∑ v : W, (B.colourGraph i).degree v = 0 :=
+      sum_eq_zero (fun v _ => hB i v (by simp [blocked,hi]))
+    rw [(B.colourGraph i).sum_degrees_eq_twice_edgeCount] at h
+    change 2*B.colourMass i = 0 at h
+    omega
+  · intro i _ j hj
+    simpa [blocked,hj] using hBalance i j
+
 end OverfullWork.ChenShan
