@@ -111,7 +111,7 @@ def ExteriorRecutBiSetup
     (walk : RefinedBiUniversalWalk R₁ g (L+1) (chordSource g tail) (chordTarget tail)
       (fun j => R.side (proj j.1))),
     (∀ b, g b = next s (finRotate f) start b) ∧
-    RecutBiSetupCertificate (T := T) (Q := Q) s start R.side tail walk (H.comap emb)
+    RecutBiSetupCertificate (T := T) (Q := Q) s start R.side tail walk (H.comap emb) side
       (R.shore false ∪ R.shore true) emb labels large endsInCore active
       (paletteCoreRow (ends N) role univ) rep εFinal d₀ β (1/(q:ℝ)) (1/7) θmin k R.m ready
 
@@ -386,6 +386,7 @@ def SampledRecutMatchingFamilies
     (restoredCoreEdges H ((R.del false ∪ R.del true).map emb)))
     ∃ (P : Fin q ⊕ Fin 7 → Finset (Fin k)) (block : Fin q ⊕ Fin 7 → Finset V)
       (start : I) (labels : Bool → Fin q → Finset W) (low : Finset V) (θ : ℝ) (cap : ℕ),
+      cap = (A ∪ B).sup N.degree ∧
       (∃ k₁ k₂, paletteSizes k₁ k₂ ∧
         ∀ i, (P i).card = Sum.elim (fun _ => k₁) (fun _ => k₂) i) ∧
       (∀ i, block i = match i with
@@ -431,7 +432,12 @@ theorem SampledRecutBiSetup.exists_matching_families
     start,core,seed,π,blocks,labels,_,_,_,hSpan,_,_,hOrd,hSpecial,hCapacity,hBlocks,hLabels,
     _,O₀,El₀,labels₀,_,_,hLabelMap,hExterior⟩ := hSetup
   have hDegrees' : ExteriorMatchingDegrees N A B k θmin δ := hDegrees
-  obtain ⟨hk,hEven,hSat,hBalance,cap,hCap,hCore⟩ := hDegrees'
+  obtain ⟨hk,hEven,hSat,hBalance,oldCap,hOldCap,hOldCore⟩ := hDegrees'
+  let cap := (A ∪ B).sup N.degree
+  have hCap : (cap:ℝ) ≤ δ*θmin*k/4 := by
+    have h : cap ≤ oldCap := Finset.sup_le hOldCore
+    exact (by exact_mod_cast h : (cap:ℝ) ≤ oldCap).trans hOldCap
+  have hCore (v : V) (hv : v ∈ A ∪ B) : N.degree v ≤ cap := Finset.le_sup hv
   let shore (b : Bool) := if b then B else A
   have hShore (b : Bool) : (R.shore b).map emb = shore b := by cases b <;> rfl
   have hShoreFn : (fun b => (R.shore b).map emb) = shore := funext hShore
@@ -439,7 +445,7 @@ theorem SampledRecutBiSetup.exists_matching_families
   let role := exteriorPaletteRole A B low pref
   have hPalette' : ExteriorPaletteCertificate q z k (β/2) θmin θ₀ δ N A B
       θ low balanced colour k₁ k₂ P := hPalette
-  obtain ⟨g,tail,walk,hNext,parts,m,F,hCells,_,hReserves⟩ := hExterior
+  obtain ⟨g,tail,walk,hNext,parts,m,F,hPartsDisjoint,hPartsCover,hPartsSide,hPartsSize,hCells,_,hReserves⟩ := hExterior
   let coreOrder := Fintype.equivFin (R.shore false ∪ R.shore true : Finset W)
   let order : LinearOrder (R.shore false ∪ R.shore true : Finset W) :=
     LinearOrder.lift' coreOrder coreOrder.injective
@@ -506,7 +512,8 @@ theorem SampledRecutBiSetup.exists_matching_families
   have hCard : ∀ i, (P i).card = Sum.elim (fun _ => k₁) (fun _ => k₂) i := by
     obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,hSizes',_⟩ := hPalette
     exact fun i => (hSizes' i).2
-  refine ⟨P,block,start,labels₀,low,θ,cap,⟨k₁,k₂,hSizes,hCard⟩,?_,g,tail,walk,hNext,parts,m,F,hCells,?_,hReserves⟩
+  refine ⟨P,block,start,labels₀,low,θ,cap,rfl,⟨k₁,k₂,hSizes,hCard⟩,?_,g,tail,walk,hNext,parts,m,F,
+    hPartsDisjoint,hPartsCover,hPartsSide,hPartsSize,hCells,?_,hReserves⟩
   · intro i
     simpa only [hLabelMap] using hBlock i
   change ∃ S : Fin q ⊕ Fin 7 → Finset (Copies N),

@@ -20,7 +20,7 @@ def RecutBiSetupCertificate
     (tail : Copy (Fin f) I → List (Copy (Fin f) I))
     (walk : RefinedBiUniversalWalk R g (L+1) (chordSource g tail) (chordTarget tail)
       (fun j => side j.1.2.1))
-    (G : SimpleGraph V) (core : Finset V) (emb : V ↪ Y)
+    (G : SimpleGraph V) (a : V → Bool) (core : Finset V) (emb : V ↪ Y)
     (labels : Bool → Fin (Fintype.card (Q × Fin f × T)) → Finset V)
     (E : Bool → Finset D) (endsInCore : D → Finset Y) (active : Finset X)
     (rows : X → Finset D) (rep : D → Y) (ε d β p₁ p₂ θ : ℝ) (k sideSize : ℕ)
@@ -30,6 +30,9 @@ def RecutBiSetupCertificate
   let G' : SimpleGraph core := G.comap Subtype.val
   ∃ (P : Copy (Fin f) I → Finset core) (m : ℕ)
     (F : ∀ b, ProductRefinement (J := Fin (2*(L+1))) (K := T) (P b) m),
+    Pairwise (fun b c => Disjoint (P b) (P c)) ∧ univ.biUnion P = univ ∧
+    (∀ b x, x ∈ P b → a x.val = side b.2.1) ∧
+    (∀ b, (P b).card = 2*sideSize / Fintype.card (Copy (Fin f) I)) ∧
     RecutPaletteCells side labels
       (fun b z => InducedDigraphSampling.host core ((F b).cells z)) ∧
     ready (((univ : Finset (Fin f)).biUnion (fun w => P (w,start,.forward))).map inc) ∧
@@ -76,7 +79,7 @@ theorem AssembledRecutReserveCertificate.to_biSetup
     (hBudget : share+weightError*mass ≤ min (min (p₁^2/512) (p₂^2/1024)) (p₁/12))
     (hSample : AssembledRecutReserveCertificate (T := T) (Q := Q) walk G a side s start core labels
       ω mass share weightError ε d) :
-    RecutBiSetupCertificate (T := T) (Q := Q) s start side tail walk G core emb labels E endsInCore active rows rep
+    RecutBiSetupCertificate (T := T) (Q := Q) s start side tail walk G a core emb labels E endsInCore active rows rep
       ε d β p₁ p₂ θ k sideSize := by
   obtain ⟨P,m,F,hP,hPaletteCells,hDis,hSpan,hSide,_,hBoundary,hReserves⟩ := hSample
   obtain ⟨hDis',hSpan',_⟩ := spanning_on_retained_support core P hDis hSpan
@@ -91,7 +94,16 @@ theorem AssembledRecutReserveCertificate.to_biSetup
     obtain ⟨b,hb⟩ := hMember x
     exact ⟨fun _ => mem_univ _,fun _ => mem_biUnion.mpr ⟨b,mem_univ _,hb⟩⟩
   let inc := (Function.Embedding.subtype (· ∈ core)).trans emb
-  refine ⟨P',m,F',?_,trivial,?_⟩
+  have hTotal : 2*sideSize = Fintype.card (Copy (Fin f) I) *
+      (2*(L+1)*Fintype.card T*m) := by
+    rw [← hAmbient,← card_univ,← hCover,card_biUnion (fun _ _ _ _ h => hDis' h)]
+    simp only [fun b => (F' b).parent_card,Fintype.card_fin,sum_const,card_univ,Nat.nsmul_eq_mul]
+  have hSize (b : Copy (Fin f) I) :
+      (P' b).card = 2*sideSize / Fintype.card (Copy (Fin f) I) := by
+    let _ : Nonempty (Copy (Fin f) I) := ⟨b⟩
+    rw [hTotal,Nat.mul_div_cancel_left _ Fintype.card_pos]
+    simpa only [Fintype.card_fin] using (F' b).parent_card
+  refine ⟨P',m,F',hDis',hCover,fun b x hx => hSide b x.val (mem_subtype.mp hx),hSize,?_,trivial,?_⟩
   · simpa only [F',ProductRefinement.onSupport_host_cell] using hPaletteCells
   intro order
   obtain ⟨M,w,hM,hDisjoint,hHost,hOrientation,hRequired,hWalk,hReduced,hRows,hCols⟩ :=
