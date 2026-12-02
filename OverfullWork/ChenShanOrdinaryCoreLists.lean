@@ -213,4 +213,22 @@ theorem ordinary_core_colouring_of_kahn_avoidance {W : Type u}
   exact ordinary_core_colouring_of_list_theorem G palette forbidden a η hη.le hForbidden hSize
     (fun L => hList W (Fin k) G L hΔ)
 
+/-- Step 1 of Lemma 5.15 with the simple-list-coloring input proved. -/
+theorem ordinary_core_colouring_verified {W : Type u}
+    (η : ℝ) (hη : 0 < η) :
+    ∃ Δ₀ : ℕ, 0 < Δ₀ ∧
+      ∀ [Fintype W] [DecidableEq W] (G : SimpleGraph W) [DecidableRel G.Adj]
+        (palette : Finset (Fin k)) (forbidden : W → Finset (Fin k)) (a : ℕ),
+        Δ₀ ≤ G.maxDegree →
+        (∀ v, (forbidden v).card ≤ a) →
+        (1+η)*((G.maxDegree:ℝ)+1) ≤ (palette.card:ℝ)-2*a →
+        ∃ B : (ofSimpleGraph G).EdgeColoring k,
+          AvoidsColourBlocks B (fun i => univ.filter (fun v => i ∈ forbidden v)) ∧
+          ∀ i ∉ palette, B.colourMass i = 0 := by
+  obtain ⟨Δ₀,hΔ₀,hList⟩ := Kahn.asymptotic_simple_list_colouring_verified η hη
+  refine ⟨Δ₀,hΔ₀,?_⟩
+  intro _ _ G _ palette forbidden a hΔ hForbidden hSize
+  exact ordinary_core_colouring_of_list_theorem G palette forbidden a η hη.le hForbidden hSize
+    (fun L => hList W (Fin k) G L hΔ)
+
 end OverfullWork.ChenShan
