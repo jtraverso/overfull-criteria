@@ -2,6 +2,7 @@ module
 
 public import OverfullWork.ChenShanPaletteSpecialFactors
 public import OverfullWork.ChenShanFixedDensityLabelledRecut
+public import OverfullWork.ChenShanExteriorPalettePreparation
 import Mathlib.Tactic
 
 @[expose] public section
@@ -124,24 +125,17 @@ namespace ExpandedCycleVisit
 
 open DirectedRobustExpansion BiUniversalWalkPadding
 
-/-- Special-factor rounds for the actual retained recut. The threshold
-uses only the upper bound on the number of base clusters. -/
-theorem exists_recut_special_factor_rounds
-    (K f q L g : ℕ) (hK : 0 < K) (hf : 0 < f) (hq : 0 < q) (hDiv : f ∣ q)
-    (ρ ξMax : ℝ) (hρ : 0 < ρ) (hξMax : 0 < ξMax) :
-    ∃ ξ : ℝ, 0 < ξ ∧ ξ ≤ ξMax ∧ ∃ N : ℕ,
-    ∀ {V I : Type*} [Fintype V] [Fintype I] {D : Digraph V}
-      {a : V → Bool} {ν τ α d ε θMax : ℝ} {kMin cellMin bOther m₀ : ℕ}
-      (R : FixedDensityRecut (I := I) D a ν τ α d ε θMax kMin K f q L cellMin bOther m₀),
-      N ≤ cellMin →
-      let t := Fintype.card (Copy (Fin f) I)
-      let mcl := R.m/(3*R.h*f)
-      2*R.m = t*mcl ∧
-      Nonempty (SpecialFactorRounds t f q (2*(L+1)) g mcl ρ ξ) := by
-  obtain ⟨ξ,hξ,hξUpper,N,hRound⟩ := exists_special_factor_rounds
-    (3*f*K) f q (2*(L+1)) g (by positivity) hf hq ρ ξMax hρ hξMax
-  refine ⟨ξ,hξ,hξUpper,N,?_⟩
-  intro V I _ _ D a ν τ α d ε θMax kMin cellMin bOther m₀ R hN t mcl
+/-- Bounds and exact size identity for the expanded retained partition. -/
+theorem FixedDensityRecut.special_factor_dimensions
+    {V I : Type*} [Fintype V] [Fintype I] {D : Digraph V}
+    {a : V → Bool} {ν τ α d ε θMax : ℝ}
+    {kMin K f q L cellMin bOther m₀ : ℕ}
+    (R : FixedDensityRecut (I := I) D a ν τ α d ε θMax kMin K f q L cellMin bOther m₀)
+    (hf : 0 < f) (hq : 0 < q) (hDiv : f ∣ q) :
+    let t := Fintype.card (Copy (Fin f) I)
+    let mcl := R.m/(3*R.h*f)
+    0 < t ∧ t ≤ 3*f*K ∧ cellMin ≤ mcl ∧ 2*R.m = t*mcl := by
+  intro t mcl
   have hCard : Fintype.card I = 2*R.h := by
     have h := side_card_add R.side
     rw [R.side_card false,R.side_card true] at h
@@ -176,10 +170,31 @@ theorem exists_recut_special_factor_rounds
       _ ≤ (3*R.h*(q*(2*(L+1))))*R.cell := hmul
       _ = R.h*(q*(3*(2*(L+1)))*R.cell) := by ring
       _ ≤ R.m := by rw [R.recut_mass]; exact Nat.le_add_right _ _
-  refine ⟨?_,hRound t hPos htBound mcl (hN.trans (R.cell_lower.trans hLower))⟩
+  refine ⟨hPos,htBound,R.cell_lower.trans hLower,?_⟩
   calc
     2*R.m = 2*(3*R.h*f*mcl) := by rw [hSize]
     _ = t*mcl := by rw [ht]; ring
+
+/-- Special-factor rounds for the actual retained recut. The threshold
+uses only the upper bound on the number of base clusters. -/
+theorem exists_recut_special_factor_rounds
+    (K f q L g : ℕ) (hK : 0 < K) (hf : 0 < f) (hq : 0 < q) (hDiv : f ∣ q)
+    (ρ ξMax : ℝ) (hρ : 0 < ρ) (hξMax : 0 < ξMax) :
+    ∃ ξ : ℝ, 0 < ξ ∧ ξ ≤ ξMax ∧ ∃ N : ℕ,
+    ∀ {V I : Type*} [Fintype V] [Fintype I] {D : Digraph V}
+      {a : V → Bool} {ν τ α d ε θMax : ℝ} {kMin cellMin bOther m₀ : ℕ}
+      (R : FixedDensityRecut (I := I) D a ν τ α d ε θMax kMin K f q L cellMin bOther m₀),
+      N ≤ cellMin →
+      let t := Fintype.card (Copy (Fin f) I)
+      let mcl := R.m/(3*R.h*f)
+      2*R.m = t*mcl ∧
+      Nonempty (SpecialFactorRounds t f q (2*(L+1)) g mcl ρ ξ) := by
+  obtain ⟨ξ,hξ,hξUpper,N,hRound⟩ := exists_special_factor_rounds
+    (3*f*K) f q (2*(L+1)) g (by positivity) hf hq ρ ξMax hρ hξMax
+  refine ⟨ξ,hξ,hξUpper,N,?_⟩
+  intro V I _ _ D a ν τ α d ε θMax kMin cellMin bOther m₀ R hN t mcl
+  obtain ⟨hPos,htBound,hCell,hSize⟩ := R.special_factor_dimensions hf hq hDiv
+  exact ⟨hSize,hRound t hPos htBound mcl (hN.trans hCell)⟩
 
 end ExpandedCycleVisit
 
@@ -374,6 +389,217 @@ theorem special_factor_palette_lower_fractions
           _ = (99/100:ℝ)*ρ*(2*(m:ℝ)) := by ring
           _ = _ := by rw [hCoreR]; ring
       _ ≤ _ := hh
+
+/-- The rounded palettes have positive fractions bounded by the fine
+scale and by the coarse scale divided by the number of clusters. -/
+theorem SpecialFactorRounds.palette_fraction_bounds
+    {t f q visits g mcl m k : ℕ} {ρ ξ α : ℝ}
+    (R : SpecialFactorRounds t f q visits g mcl ρ ξ)
+    (ht : 0 < t) (hf : 0 < f) (hq : 0 < q) (hk : 0 < k)
+    (hρ : 0 < ρ) (hξ : 0 < ξ) (hα : 0 < α)
+    (hOrder : 2*m = t*mcl) (hRounding : 1 ≤ ρ*mcl)
+    (hDegree : α*m ≤ (k:ℝ)) (hDegreeUpper : k ≤ 2*m) :
+    (2*ξ*f/q ≤ (2*(R.r₃:ℝ))/k ∧ (2*(R.r₃:ℝ))/k ≤ 8*ξ*f/(α*q)) ∧
+    (ρ/t ≤ (2*(R.rDiamond:ℝ))/k ∧ (2*(R.rDiamond:ℝ))/k ≤ 9*ρ/(α*t)) := by
+  have htR : (0:ℝ) < t := by exact_mod_cast ht
+  have hqR : (0:ℝ) < q := by exact_mod_cast hq
+  have hfR : (0:ℝ) < f := by exact_mod_cast hf
+  have hkR : (0:ℝ) < k := by exact_mod_cast hk
+  have hOrderR : 2*(m:ℝ) = (t:ℝ)*mcl := by exact_mod_cast hOrder
+  have hUpperR : (k:ℝ) ≤ 2*m := by exact_mod_cast hDegreeUpper
+  have hFine : (q:ℝ)*R.r₃ = (R.r:ℝ)*f*t := by exact_mod_cast R.fine_eq
+  have hSlack : (100:ℝ)*((R.r₂:ℝ)+R.r+(q:ℝ)*R.r₃) ≤ R.r₁ := by exact_mod_cast R.slack
+  have hSub : (((q-1)*R.r₃:ℕ):ℝ) ≤ (q:ℝ)*R.r₃ := by
+    exact_mod_cast Nat.mul_le_mul_right R.r₃ (Nat.sub_le q 1)
+  have hCoarse : (R.rDiamond:ℝ)+(((q-1)*R.r₃:ℕ):ℝ) = (R.r₁:ℝ)+R.r₂+R.r := by
+    exact_mod_cast R.coarse_eq
+  have hCoarseLower : (99/100:ℝ)*ρ*mcl ≤ (R.rDiamond:ℝ) := by
+    linarith only [hSlack,hSub,hCoarse,R.r₁_lower,
+      Nat.cast_nonneg (α := ℝ) R.r₂,Nat.cast_nonneg (α := ℝ) R.r]
+  have hCoarseUpper : (R.rDiamond:ℝ) ≤ (9/4:ℝ)*ρ*mcl := by
+    linarith only [hSlack,hCoarse,R.r₁_upper,hRounding,
+      Nat.cast_nonneg (α := ℝ) ((q-1)*R.r₃),show 0 ≤ (q:ℝ)*R.r₃ by positivity]
+  refine ⟨⟨?_,?_⟩,⟨?_,?_⟩⟩
+  · apply (le_div_iff₀ hkR).mpr
+    apply le_of_mul_le_mul_left _ hqR
+    have hCancel : (q:ℝ)*(2*ξ*f/q*k) = (2*ξ*f)*k := by field_simp
+    rw [hCancel]
+    have h₁ := mul_le_mul_of_nonneg_left hUpperR (show 0 ≤ (2*ξ*(f:ℝ)) by positivity)
+    have h₂ := mul_le_mul_of_nonneg_right R.r_lower (show 0 ≤ (f:ℝ)*t by positivity)
+    have h₃ := congrArg (fun x : ℝ => (2*ξ*f)*x) hOrderR
+    nlinarith only [h₁,h₂,h₃,hFine]
+  · apply (div_le_iff₀ hkR).mpr
+    apply le_of_mul_le_mul_left _ (show 0 < α*(q:ℝ) by positivity)
+    have hCancel : α*(q:ℝ)*(8*ξ*f/(α*q)*k) = (8*ξ*f)*k := by field_simp
+    rw [hCancel]
+    have h₁ := mul_le_mul_of_nonneg_left hDegree (show 0 ≤ (8*ξ*(f:ℝ)) by positivity)
+    have h₂ := mul_le_mul_of_nonneg_right R.r_upper (show 0 ≤ α*(f:ℝ)*t by positivity)
+    have h₃ := congrArg (fun x : ℝ => (4*ξ*α*f)*x) hOrderR
+    have h₄ := congrArg (fun x : ℝ => α*x) hFine
+    nlinarith only [h₁,h₂,h₃,h₄]
+  · apply (le_div_iff₀ hkR).mpr
+    apply le_of_mul_le_mul_left _ htR
+    have hCancel : (t:ℝ)*(ρ/t*k) = ρ*k := by field_simp
+    rw [hCancel]
+    have h₁ := mul_le_mul_of_nonneg_left hUpperR hρ.le
+    have h₂ := mul_le_mul_of_nonneg_right hCoarseLower htR.le
+    have h₃ := congrArg (fun x : ℝ => ρ*x) hOrderR
+    nlinarith only [h₁,h₂,h₃,mul_nonneg hρ.le (show 0 ≤ (t:ℝ)*mcl by positivity)]
+  · apply (div_le_iff₀ hkR).mpr
+    apply le_of_mul_le_mul_left _ (show 0 < α*(t:ℝ) by positivity)
+    have hCancel : α*(t:ℝ)*(9*ρ/(α*t)*k) = 9*ρ*k := by field_simp
+    rw [hCancel]
+    have h₁ := mul_le_mul_of_nonneg_left hDegree (show 0 ≤ 9*ρ by positivity)
+    have h₂ := mul_le_mul_of_nonneg_right hCoarseUpper (show 0 ≤ α*(t:ℝ) by positivity)
+    have h₃ := congrArg (fun x : ℝ => (9*ρ*α)*x) hOrderR
+    nlinarith only [h₁,h₂,h₃]
+
+/-- Choose ratios before applying the graph-dependent palette selector.
+The separate contributions to the total budget each use at most half. -/
+theorem SpecialFactorRounds.exterior_palette_sizes
+    {t f q visits g mcl m k : ℕ} {ρ ξ α β θmin δ : ℝ}
+    (R : SpecialFactorRounds t f q visits g mcl ρ ξ)
+    (ht : 0 < t) (hf : 0 < f) (hq : 0 < q) (hk : 0 < k)
+    (hρ : 0 < ρ) (hξ : 0 < ξ) (hα : 0 < α)
+    (hOrder : 2*m = t*mcl) (hRounding : 1 ≤ ρ*mcl)
+    (hDegree : α*m ≤ (k:ℝ)) (hDegreeUpper : k ≤ 2*m)
+    (hδ₁ : δ ≤ 2*ξ*f/q) (hδ₂ : δ ≤ ρ/t) :
+    let P₁ := 8*ξ*f/(α*q)
+    let P₂ := 9*ρ/(α*t)
+    P₁ ≤ β*(1/(q:ℝ))^2*θmin/2^18 →
+    P₂ ≤ β*(1/7:ℝ)^2*θmin/2^18 →
+    (q:ℝ)*P₁ ≤ β*θmin/800 → 7*P₂ ≤ β*θmin/800 →
+    (q:ℝ)*P₁ ≤ β*(1/7:ℝ)*θmin/400 →
+    (5/4:ℝ)*(q:ℝ)*P₁ ≤ (1/7:ℝ)^2/1024 →
+    ExteriorPaletteSizes q k (2*R.r₃) (2*R.rDiamond) β θmin δ := by
+  intro P₁ P₂ h₁ h₂ hTotal₁ hTotal₂ hFine hLoss
+  obtain ⟨⟨hFineLower,hFineUpper⟩,⟨hCoarseLower,hCoarseUpper⟩⟩ :=
+    R.palette_fraction_bounds ht hf hq hk hρ hξ hα hOrder hRounding hDegree hDegreeUpper
+  let s₁ := (((2*R.r₃ : ℕ):ℝ)/k)
+  let s₂ := (((2*R.rDiamond : ℕ):ℝ)/k)
+  have hflo : δ ≤ s₁ := by
+    simpa only [s₁,Nat.cast_mul,Nat.cast_ofNat] using hδ₁.trans hFineLower
+  have hclo : δ ≤ s₂ := by
+    simpa only [s₂,Nat.cast_mul,Nat.cast_ofNat] using hδ₂.trans hCoarseLower
+  have hfup : s₁ ≤ P₁ := by
+    simpa only [s₁,Nat.cast_mul,Nat.cast_ofNat] using hFineUpper
+  have hcup : s₂ ≤ P₂ := by
+    simpa only [s₂,Nat.cast_mul,Nat.cast_ofNat] using hCoarseUpper
+  refine ⟨Nat.mul_pos (by decide) R.fine_pos,Nat.mul_pos (by decide) R.coarse_pos,
+    ⟨R.r₃,by omega⟩,⟨R.rDiamond,by omega⟩,
+    hflo,hclo,hfup.trans h₁,hcup.trans h₂,?_,?_,?_⟩
+  · have hkR : (0:ℝ) < k := by exact_mod_cast hk
+    have h := add_le_add
+      ((mul_le_mul_of_nonneg_left hfup (show 0 ≤ (q:ℝ) by positivity)).trans hTotal₁)
+      ((mul_le_mul_of_nonneg_left hcup (show 0 ≤ (7:ℝ) by norm_num)).trans hTotal₂)
+    have h' : (q:ℝ)*s₁+7*s₂ ≤ β*θmin/400 := by linarith only [h]
+    have hPaid := mul_le_mul_of_nonneg_right h' hkR.le
+    have hf : s₁*k = ((2*R.r₃:ℕ):ℝ) := by dsimp [s₁]; field_simp
+    have hc : s₂*k = ((2*R.rDiamond:ℕ):ℝ) := by dsimp [s₂]; field_simp
+    calc
+      _ = ((q:ℝ)*s₁+7*s₂)*k := by rw [add_mul,mul_assoc,mul_assoc,hf,hc]
+      _ ≤ _ := by linarith only [hPaid]
+  · have hkR : (0:ℝ) < k := by exact_mod_cast hk
+    have h := (mul_le_mul_of_nonneg_left hfup (show 0 ≤ (q:ℝ) by positivity)).trans hFine
+    have hPaid := mul_le_mul_of_nonneg_right h hkR.le
+    have hf : s₁*k = ((2*R.r₃:ℕ):ℝ) := by dsimp [s₁]; field_simp
+    calc
+      _ = ((q:ℝ)*s₁)*k := by rw [mul_assoc,hf]
+      _ ≤ _ := by linarith only [hPaid]
+  · exact (mul_le_mul_of_nonneg_left hfup (by positivity)).trans hLoss
+
+/-- Below a given upper bound on the cluster count, one lower palette
+fraction and one cluster-size threshold work for both families.
+The lower bound on the cluster count pays for the coarse palette. -/
+theorem exists_special_factor_rounds_with_palette_sizes
+    (T f q visits g : ℕ) (hT : 0 < T) (hf : 0 < f) (hq : 0 < q)
+    (ρ α β θmin : ℝ) (hρ : 0 < ρ) (hα : 0 < α) (hβ : 0 < β) (hθ : 0 < θmin) :
+    ∃ ξ δ : ℝ, 0 < ξ ∧ 0 < δ ∧ ∃ tMin N : ℕ,
+      ∀ t mcl m k : ℕ, 0 < t → tMin ≤ t → t ≤ T → N ≤ mcl →
+        2*m = t*mcl → 0 < k → α*m ≤ (k:ℝ) → k ≤ 2*m →
+        ∃ R : SpecialFactorRounds t f q visits g mcl ρ ξ,
+          ExteriorPaletteSizes q k (2*R.r₃) (2*R.rDiamond) β θmin δ := by
+  have hqR : (0:ℝ) < q := by exact_mod_cast hq
+  have hfR : (0:ℝ) < f := by exact_mod_cast hf
+  let F := min (β*(1/(q:ℝ))^2*θmin/2^18)
+    (min (β*θmin/(800*q)) (min (β*(1/7:ℝ)*θmin/(400*q))
+      ((1/7:ℝ)^2/(1280*q))))
+  let C := min (β*(1/7:ℝ)^2*θmin/2^18) (β*θmin/(800*7))
+  have hF : 0 < F := lt_min (by positivity)
+    (lt_min (by positivity) (lt_min (by positivity) (by positivity)))
+  have hC : 0 < C := lt_min (by positivity) (by positivity)
+  let ξMax := F*(α*q)/(8*f)
+  let tMin := ⌈9*ρ/(α*C)⌉₊
+  obtain ⟨ξ,hξ,hξMax,N,hRounds⟩ := exists_special_factor_rounds T f q visits g
+    hT hf hq ρ ξMax hρ (by dsimp [ξMax]; positivity)
+  let δ := min (2*ξ*f/q) (ρ/T)
+  refine ⟨ξ,δ,hξ,lt_min (by positivity) (by positivity),tMin,max N ⌈1/ρ⌉₊,?_⟩
+  intro t mcl m k ht hMin hMax hN hOrder hk hDegree hUpper
+  obtain ⟨R⟩ := hRounds t ht hMax mcl ((le_max_left _ _).trans hN)
+  have htR : (0:ℝ) < t := by exact_mod_cast ht
+  have hCoarse : 9*ρ/(α*t) ≤ C := by
+    have hh := (Nat.le_ceil (9*ρ/(α*C))).trans
+      (show (tMin:ℝ) ≤ t by exact_mod_cast hMin)
+    have h := (div_le_iff₀ (mul_pos hα hC)).mp hh
+    apply (div_le_iff₀ (mul_pos hα htR)).mpr
+    nlinarith only [h]
+  have hFine : 8*ξ*f/(α*q) ≤ F := by
+    have h := (le_div_iff₀ (show 0 < 8*(f:ℝ) by positivity)).mp hξMax
+    apply (div_le_iff₀ (mul_pos hα hqR)).mpr
+    nlinarith only [h]
+  have hRound : 1 ≤ ρ*mcl := by
+    have hh := (Nat.le_ceil ((1:ℝ)/ρ)).trans
+      (show (⌈(1:ℝ)/ρ⌉₊:ℝ) ≤ mcl by exact_mod_cast (le_max_right _ _).trans hN)
+    have h := (div_le_iff₀ hρ).mp hh
+    linarith only [h]
+  refine ⟨R,R.exterior_palette_sizes ht hf hq hk hρ hξ hα hOrder hRound hDegree hUpper
+    (min_le_left _ _) ((min_le_right _ _).trans
+      (div_le_div_of_nonneg_left hρ.le htR (by exact_mod_cast hMax))) ?_ ?_ ?_ ?_ ?_ ?_⟩
+  · exact hFine.trans (min_le_left _ _)
+  · exact hCoarse.trans (min_le_left _ _)
+  · have h := hFine.trans ((min_le_right _ _).trans (min_le_left _ _) :
+      F ≤ β*θmin/(800*q))
+    have h' := (le_div_iff₀ (show 0 < 800*(q:ℝ) by positivity)).mp h
+    nlinarith only [h']
+  · have h := hCoarse.trans (min_le_right _ _ : C ≤ β*θmin/(800*7))
+    have h' := (le_div_iff₀ (show 0 < (800:ℝ)*7 by norm_num)).mp h
+    linarith only [h']
+  · have h := hFine.trans ((min_le_right _ _).trans ((min_le_right _ _).trans
+      (min_le_left _ _)) : F ≤ β*(1/7:ℝ)*θmin/(400*q))
+    have h' := (le_div_iff₀ (show 0 < 400*(q:ℝ) by positivity)).mp h
+    nlinarith only [h']
+  · have h := hFine.trans ((min_le_right _ _).trans ((min_le_right _ _).trans
+      (min_le_right _ _)) : F ≤ (1/7:ℝ)^2/(1280*q))
+    have h' := (le_div_iff₀ (show 0 < 1280*(q:ℝ) by positivity)).mp h
+    nlinarith only [h']
+
+namespace ExpandedCycleVisit
+
+open DirectedRobustExpansion
+
+/-- Select the rounds and their admissible palette sizes on the same
+recut. The thresholds are chosen before the retained order is known. -/
+theorem exists_recut_special_factor_palettes
+    (K f q L g : ℕ) (hK : 0 < K) (hf : 0 < f) (hq : 0 < q) (hDiv : f ∣ q)
+    (ρ α β θmin : ℝ) (hρ : 0 < ρ) (hα : 0 < α) (hβ : 0 < β) (hθ : 0 < θmin) :
+    ∃ ξ δ : ℝ, 0 < ξ ∧ 0 < δ ∧ ∃ tMin N : ℕ,
+      ∀ {V I : Type*} [Fintype V] [Fintype I] {D : Digraph V}
+        {a : V → Bool} {ν τ d ε θMax : ℝ} {kMin cellMin bOther m₀ k : ℕ}
+        (R : FixedDensityRecut (I := I) D a ν τ α d ε θMax kMin K f q L cellMin bOther m₀),
+        N ≤ cellMin → 0 < k → α*R.m ≤ (k:ℝ) → k ≤ 2*R.m →
+        let t := Fintype.card (Copy (Fin f) I)
+        let mcl := R.m/(3*R.h*f)
+        tMin ≤ t →
+        ∃ rounds : SpecialFactorRounds t f q (2*(L+1)) g mcl ρ ξ,
+          ExteriorPaletteSizes q k (2*rounds.r₃) (2*rounds.rDiamond) β θmin δ := by
+  obtain ⟨ξ,δ,hξ,hδ,tMin,N,hChoose⟩ := exists_special_factor_rounds_with_palette_sizes
+    (3*f*K) f q (2*(L+1)) g (by positivity) hf hq ρ α β θmin hρ hα hβ hθ
+  refine ⟨ξ,δ,hξ,hδ,tMin,N,?_⟩
+  intro V I _ _ D a ν τ d ε θMax kMin cellMin bOther m₀ k R hSize hk hDegree hDegreeUpper t mcl hMin
+  obtain ⟨ht,hBound,hCell,hMass⟩ := R.special_factor_dimensions hf hq hDiv
+  exact hChoose t mcl R.m k ht hMin hBound (hSize.trans hCell) hMass hk hDegree hDegreeUpper
+
+end ExpandedCycleVisit
 
 /-- The numerical fields needed by the two special-factor
 constructions after the sizes and round counts are fixed. -/
