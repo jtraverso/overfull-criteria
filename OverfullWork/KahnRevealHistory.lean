@@ -247,13 +247,13 @@ noncomputable def historyMatchingMass (conflict : E → E → Prop) (activity : 
   weight activity M.val / partition conflict activity U
 
 omit [DecidableEq E] in
-private theorem historyMatchingMass_pos (conflict : E → E → Prop) (activity : E → ℝ)
+theorem historyMatchingMass_pos (conflict : E → E → Prop) (activity : E → ℝ)
     (hAct : ∀ f, 0 < activity f) (U : Finset E) (M : ↥(matchings conflict U)) :
     0 < historyMatchingMass conflict activity U M :=
   div_pos (prod_pos fun f _ => hAct f) (partition_pos _ _ _ (fun f => (hAct f).le))
 
 omit [DecidableEq E] in
-private theorem historyMatchingMass_sum (conflict : E → E → Prop) (activity : E → ℝ)
+theorem historyMatchingMass_sum (conflict : E → E → Prop) (activity : E → ℝ)
     (hAct : ∀ f, 0 < activity f) (U : Finset E) :
     ∑ M, historyMatchingMass conflict activity U M = 1 := by
   let S := matchings conflict U

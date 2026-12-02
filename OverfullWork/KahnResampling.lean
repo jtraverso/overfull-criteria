@@ -128,7 +128,7 @@ theorem marginal_of_resampling_given_unmarked (U : Finset E) (q : E → ℝ)
 
 
 omit [DecidableEq E] in
-private theorem sum_normalized_weight_filter
+theorem sum_normalized_weight_filter
     (S : Finset (Finset E)) (activity : E → ℝ) (P : Finset E → Prop) [DecidablePred P] (Z : ℝ) :
     (∑ M ∈ S.attach, if P M.val then weight activity M.val / Z else 0) =
       (∑ M ∈ S.filter P, weight activity M) / Z := by
@@ -251,5 +251,98 @@ theorem expected_residual_marginal_of_reveal
       change (∑ M ∈ S.attach, if e ∈ M.val then weight activity M.val / Z else 0) = _
       rw [sum_normalized_weight_filter S activity (fun M => e ∈ M) Z]
       rfl
+
+
+/-- The conditional resampling kernel sums to one on a positive
+fiber. -/
+theorem resampleKernel_sum_of_positive {S : Type*} [DecidableEq S]
+    (p : Ω → ℝ) (observe : Ω → S) (x : Ω)
+    (h : (∑ z, if observe z = observe x then p z else 0) ≠ 0) :
+    ∑ y, resampleKernel p observe x y = 1 := by
+  let Z := ∑ z, if observe z = observe x then p z else 0
+  have hTerm (y : Ω) : resampleKernel p observe x y =
+      (if observe y = observe x then p y else 0)/Z := by
+    by_cases hy : observe y = observe x <;> simp [resampleKernel,hy,Z]
+  simp_rw [hTerm,div_eq_mul_inv,← sum_mul]
+  exact mul_inv_cancel₀ h
+
+/-- The extended marginal after revealing the membership of all
+marked edges. On the revealed event its value is either zero or
+one, and on unmarked edges it is the residual hard-core marginal. -/
+noncomputable def revealedPosterior (conflict : E → E → Prop) (activity : E → ℝ)
+    (U mask N : Finset E) (e : E) : ℝ :=
+  if e ∈ mask then (if e ∈ N then 1 else 0)
+  else marginal conflict activity (residual conflict (U \ (mask \ N)) (N ∩ mask)) e
+
+private theorem revealedPosterior_eq_resample
+    (conflict : E → E → Prop) (hSymm : Std.Symm conflict)
+    (activity : E → ℝ) (hAct : ∀ f, 0 < activity f)
+    (U mask : Finset E) (e : E) (N : ↥(matchings conflict U)) :
+    let S := matchings conflict U
+    let p := fun M : ↥S => weight activity M.val / partition conflict activity U
+    revealedPosterior conflict activity U mask N.val e =
+      ∑ M : ↥S, if e ∈ M.val then resampleKernel p (fun M : ↥S => M.val ∩ mask) N M else 0 := by
+  intro S p
+  by_cases he : e ∈ mask
+  · have hAgree (M : ↥S) (h : M.val ∩ mask = N.val ∩ mask) : e ∈ M.val ↔ e ∈ N.val := by
+      have h' := congrArg (fun T : Finset E => e ∈ T) h
+      simpa only [mem_inter,he,and_true] using Iff.of_eq h'
+    have hp (M : ↥S) : 0 < p M :=
+      div_pos (prod_pos fun f _ => hAct f) (partition_pos _ _ _ (fun f => (hAct f).le))
+    have hz : 0 < ∑ M : ↥S, if M.val ∩ mask = N.val ∩ mask then p M else 0 := by
+      have h := single_le_sum (s := (univ : Finset ↥S))
+        (f := fun M => if M.val ∩ mask = N.val ∩ mask then p M else 0)
+        (fun M _ => by split <;> simp only [(hp M).le,le_refl]) (mem_univ N)
+      exact (hp N).trans_le (by simpa only [ite_true] using h)
+    let observe (M : ↥S) := M.val ∩ mask
+    have hTotal := resampleKernel_sum_of_positive p observe N hz.ne'
+    have hTerm (M : ↥S) :
+        (if e ∈ M.val then resampleKernel p observe N M else 0) =
+          if e ∈ N.val then resampleKernel p observe N M else 0 := by
+      by_cases h : observe M = observe N
+      · simp only [hAgree M h]
+      · simp only [resampleKernel,ite_eq_right h,ite_self]
+    simp only [revealedPosterior,ite_eq_left he]
+    change (if e ∈ N.val then (1:ℝ) else 0) = ∑ M : ↥S,
+      if e ∈ M.val then resampleKernel p observe N M else 0
+    simp_rw [hTerm]
+    by_cases hN : e ∈ N.val
+    · rw [ite_eq_left hN]
+      simp only [ite_eq_left hN]
+      exact hTotal.symm
+    · simp [hN]
+  · rw [revealedPosterior,ite_eq_right he]
+    exact (resampleKernel_hard_core_marginal conflict hSymm activity hAct U mask N.val N.property e he).symm
+
+/-- Equation (77). With a fixed reveal mask, the extended posterior
+has expectation equal to the original marginal. -/
+theorem expected_revealedPosterior
+    (conflict : E → E → Prop) (hSymm : Std.Symm conflict)
+    (activity : E → ℝ) (hAct : ∀ f, 0 < activity f)
+    (U mask : Finset E) (e : E) :
+    let S := matchings conflict U
+    let p := fun M : ↥S => weight activity M.val / partition conflict activity U
+    (∑ N : ↥S, p N*revealedPosterior conflict activity U mask N.val e) =
+      marginal conflict activity U e := by
+  intro S p
+  let observe (M : ↥S) := M.val ∩ mask
+  have hP (M : ↥S) : 0 ≤ p M :=
+    div_nonneg (prod_nonneg fun f _ => (hAct f).le) (partition_pos _ _ _ (fun f => (hAct f).le)).le
+  have hPost (N : ↥S) :
+      revealedPosterior conflict activity U mask N.val e =
+        ∑ M : ↥S, if e ∈ M.val then resampleKernel p observe N M else 0 :=
+    revealedPosterior_eq_resample conflict hSymm activity hAct U mask e N
+  simp_rw [hPost,mul_sum,mul_ite,mul_zero]
+  rw [sum_comm]
+  trans ∑ M : ↥S, if e ∈ M.val then p M else 0
+  · apply sum_congr rfl
+    intro M _
+    by_cases h : e ∈ M.val
+    · simp only [ite_eq_left h,resampleKernel_stationary p hP]
+    · simp [h]
+  · let Z := partition conflict activity U
+    change (∑ M ∈ S.attach, if e ∈ M.val then weight activity M.val / Z else 0) = _
+    rw [sum_normalized_weight_filter S activity (fun M => e ∈ M) Z]
+    rfl
 
 end OverfullWork.Kahn
