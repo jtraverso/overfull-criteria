@@ -149,7 +149,7 @@ private theorem exists_distinct_labels_of_larger_bundle (ends : E → Q × Q)
   rw [bundle_star_card ends F a b c hab hac hbc hLoop hVertices] at ha
   omega
 
-private theorem parallel_pair_is_compatible_circuit
+theorem parallel_pair_is_compatible_circuit
     (ends : E → Q × Q) (label : Q → E → L) (F : Finset E) (a b : Q) (e f : E)
     (hab : a ≠ b) (he : e ∈ parallelBundle ends F a b) (hf : f ∈ parallelBundle ends F a b)
     (hA : label a e ≠ label a f) (hB : label b e ≠ label b f) :
@@ -199,7 +199,7 @@ private theorem parallel_pair_is_compatible_circuit
     · exact (hDiff hEq.symm).elim
     · rfl
 
-private theorem parallel_member_in_class_cut
+theorem parallel_member_in_class_cut
     (ends : E → Q × Q) (label : Q → E → L) (F : Finset E) (a b : Q) (e : E)
     (he : e ∈ parallelBundle ends F a b) (D : Finset E) (heD : e ∈ D)
     (hab : a ≠ b) (q v : Q) (hq : q = a ∨ q = b) (hv : a = v ∨ b = v)

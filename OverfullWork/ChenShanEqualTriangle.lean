@@ -458,7 +458,7 @@ theorem exists_pair_covering_supported_bundle_marks {R : Type*}
       · exact Or.inr (h'.2.trans h.symm)
       · exact Or.inl (h'.1.trans h.symm)
 
-private theorem exists_equal_arms_covering_digon {R : Type*}
+theorem exists_equal_arms_covering_digon {R : Type*}
     (B X Y : Finset E) (left : E → L) (right : E → R)
     (hX : B.card = X.card) (hY : B.card = Y.card)
     (hL : ∃ e ∈ B, ∃ d ∈ B, left e ≠ left d)
