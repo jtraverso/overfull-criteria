@@ -16,13 +16,16 @@ universe u
 core, with the exact partition of the physical arcs after removing the marks. -/
 def RecutMarkedParityCycles
     {V : Type*} [Fintype V] {Z A B : Finset V} {DF GF DC GC : Digraph V}
-    {p f ℓF q sF sC nF nC r : ℕ}
+    {p f ℓF q sF sC nF nC r₁ r₂ r : ℕ}
     {fine : PaletteSpecialFactorInput p f ℓF sF nF Zᶜ A B DF GF}
     {coarse : PaletteSpecialFactorInput 1 7 q sC nC Zᶜ A B DC GC}
     (finePaths : PaletteSpecialFactorWitness fine) (coarsePaths : PaletteSpecialFactorWitness coarse)
     (reserve : Digraph V) : Prop :=
   ∃ (H CA : Digraph V) (T : Digraph ↥Zᶜ),
     H ≤ reserve ∧ CA ≤ H ∧ T ≤ induced (H \ CA) Zᶜ ∧
+    (∀ x y, CA.Adj x y → x ∈ Zᶜ ∧ y ∈ Zᶜ) ∧
+    (∀ v : ↥Zᶜ, inDegree (induced CA Zᶜ) v = r₁+r₂ ∧
+      outDegree (induced CA Zᶜ) v = r₁+r₂) ∧
     (∀ v, inDegree T v = 5*sC ∧ outDegree T v = 5*sC) ∧
     ∃ (C : Digraph V) (P : PaletteSpecialFactorReplacement coarsePaths (H \ C)),
     CA ≤ C ∧ C ≤ H ∧
@@ -73,20 +76,20 @@ theorem RecutChordCycleCompletion.exists_parity_cycles
       ((r₁+r₂+sF:ℕ):ℝ) ≤ a*((2*m:ℕ)*(4*a)) →
       (sC:ℝ) ≤ a*((2*m:ℕ)*(10*a)) →
       ((6*sC:ℕ):ℝ) ≤ a*((2*m:ℕ)*(22*a)) → 3 ≤ a^2*(2*m:ℕ) →
-      RecutMarkedParityCycles (Z := Z) (r := r) finePaths coarsePaths reserve := by
+      RecutMarkedParityCycles (Z := Z) (r₁ := r₁) (r₂ := r₂) (r := r) finePaths coarsePaths reserve := by
   intro a
   obtain ⟨N,hParity⟩ := exists_coarse_parity_absorber.{u} q hq (d₀/2) (by linarith) (by linarith)
   refine ⟨N,?_⟩
   intro V _ Z A B DF GF DC GC reserve p f ℓF sF sC nF nC m r₁ r₂ r param fine coarse finePaths coarsePaths
     hRun hWidth hCount hNCEven hE hm hN hLoss hPack hSix hInt
   subst nC
-  obtain ⟨H,First,CA,Base,c,hH,hHalf,hCA,⟨η,_,hEta,hPairs⟩,hDeg,⟨P⟩,hCol,hComplete⟩ := hRun
+  obtain ⟨H,First,CA,Base,c,hH,hHalf,hCA,⟨η,_,hEta,hPairs⟩,hDeg,hCAcore,hCAdeg,⟨P⟩,hCol,hComplete⟩ := hRun
   let C := CA ⊔ First.arcUnion
   have hCH : C ≤ H := sup_le (hCA.trans (fun _ _ h => h.1)) First.arcUnion_le
   have hHC : CA ≤ H := le_sup_left.trans hCH
   obtain ⟨T,hTdeg,hT,hAbsorb⟩ := hParity H C P η (r₁+r₂+sF) hCH hm hN
     (fun v hv => ⟨(hDeg v hv).1.le,(hDeg v hv).2.le⟩) (hEta.trans hE) hLoss hPack hSix hInt hPairs
-  refine ⟨H,CA,T,le_sup_left.trans hH.le,hHC,?_,hTdeg,C,P,le_sup_left,hCH,?_⟩
+  refine ⟨H,CA,T,le_sup_left.trans hH.le,hHC,?_,hCAcore,hCAdeg,hTdeg,C,P,le_sup_left,hCH,?_⟩
   · exact fun _ _ h => ⟨(hT h).1.1,fun hCA' => (hT h).1.2 (Or.inl hCA')⟩
   intro J hMax hReg hBip hJCA hTJ
   obtain ⟨Late,F,hCycle,hDis,hInside,hBound,hD,_,_,⟨mark,hMark,hUnique⟩,hSucc,hDdeg,_⟩ :=

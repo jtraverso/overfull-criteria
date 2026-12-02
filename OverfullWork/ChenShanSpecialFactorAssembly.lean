@@ -25,6 +25,12 @@ structure SpecialFactorReserveRealization [Fintype V] [DecidableEq V] {B J E : T
   gR : E → V
   aug_edges : ∀ e, aug (gL e) (gR e) ∧ gL e ∉ blocked (matching e).1 (matching e).2.1 (matching e).2.2 ∧
     gR e ∉ blocked (matching e).1 (matching e).2.1 (matching e).2.2
+  aug_left_position : ∀ e, ∃ i : ℕ, 2*i+2 ≤ t ∧
+    gL e ∈ A (matching e).1 (2*i + if (matching e).2.2 = 0 then 0 else 2)
+  aug_right_position : ∀ e, ∃ i : ℕ, 2*i+2 ≤ t ∧
+    gR e ∈ A (matching e).1 (2*i+1)
+  aug_matching : ∀ j, Set.InjOn gL {e | matching e = j} ∧ Set.InjOn gR {e | matching e = j}
+  requests_exact : ∀ c j u e, e ∈ requests c j u ↔ matching e = (c,j,u)
   aug_fresh : Function.Injective (fun e => s(gL e,gR e))
   aug_cap : ∀ v, augmentationLoad univ gL gR v ≤ cap
   U : B → J → ℕ → Finset V
@@ -99,11 +105,7 @@ theorem exists_canonical_special_factors_of_augmentation_matrices
   have hAugExist := exists_canonical_augmentation_of_interval_matrices hfPos hℓ C aug H blocked
     b forbidden cap hCap hAugBudget hC hBlocked hRoomClusters hRows hCols hRoomR
   refine Exists.elim hAugExist (fun gL h => Exists.elim h (fun gR h => ?_))
-  have hAug := h.1
-  have hFresh := h.2.1
-  have hLoad := h.2.2.1
-  have hL := h.2.2.2.1
-  have hR := h.2.2.2.2
+  obtain ⟨hAug,hPositions,hMatching,hFresh,hLoad,hL,hR⟩ := h
   let coveredL c j u := blocked (c,j,u) ∪ (requests (c,j,u)).image gL
   let coveredR c j u := blocked (c,j,u) ∪ (requests (c,j,u)).image gR
   let U c j i := A c i ∩ (if i % 2 = 0 then coveredL c j 0 else coveredR c j 1)
@@ -126,6 +128,14 @@ theorem exists_canonical_special_factors_of_augmentation_matrices
     gL := gL
     gR := gR
     aug_edges := hAug
+    aug_left_position := fun e => by
+      obtain ⟨i,hi⟩ := (hPositions e).1
+      exact ⟨i.val,by have := i.isLt; omega,hi⟩
+    aug_right_position := fun e => by
+      obtain ⟨i,hi⟩ := (hPositions e).2
+      exact ⟨i.val,by have := i.isLt; omega,hi⟩
+    aug_matching := hMatching
+    requests_exact := fun c j u e => by simp [requests]
     aug_fresh := hFresh
     aug_cap := hLoad
     U := U

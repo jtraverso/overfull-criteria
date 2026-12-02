@@ -92,6 +92,9 @@ def RecutChordCycleCompletion
             (coarse.clusters (0,i)) (coarse.clusters (0,finRotate _ i))) ∧
         (∀ v ∈ Zᶜ, inDegree (CA ⊔ First.arcUnion) v = r₁+r₂+sF ∧
           outDegree (CA ⊔ First.arcUnion) v = r₁+r₂+sF) ∧
+        (∀ x y, CA.Adj x y → x ∈ Zᶜ ∧ y ∈ Zᶜ) ∧
+        (∀ v : ↥Zᶜ, inDegree (induced CA Zᶜ) v = r₁+r₂ ∧
+          outDegree (induced CA Zᶜ) v = r₁+r₂) ∧
         Nonempty (PaletteSpecialFactorReplacement coarsePaths (H \ (CA ⊔ First.arcUnion))) ∧
         (∀ j v, v ∈ coarse.clusters (0,j) → ∀ h : v ∈ Zᶜ,
           (c ⟨v,h⟩).val = j.val) ∧
@@ -236,7 +239,15 @@ theorem exists_chord_cycles_of_recut (ρ : ℝ) (hρ : 0 < ρ) (hρOne : ρ ≤ 
     obtain ⟨hFI,hFO⟩ := First.arcUnion_semidegrees v
     rw [hi,ho,hCI,hCO,hFI,hFO,ite_eq_right (mem_compl.mp hv),ite_eq_left hv]
     exact ⟨rfl,rfl⟩
-  refine ⟨H,First,CA,Base,c,hH,hHalf,hCA,hParityPairs,hDelete,hCoarse,?_,?_⟩
+  have hCAcore (x y : V) (he : CA.Adj x y) : x ∈ Zᶜ ∧ y ∈ Zᶜ := by
+    rcases he with ⟨x',y',rfl,rfl,_⟩ | ⟨x',y',rfl,rfl,_⟩ <;> exact ⟨x'.prop,y'.prop⟩
+  have hCAdeg (v : ↥Zᶜ) :
+      inDegree (induced CA Zᶜ) v = r₁+r₂ ∧ outDegree (induced CA Zᶜ) v = r₁+r₂ := by
+    obtain ⟨hi,ho⟩ := induced_supported_semidegrees CA Zᶜ hCAcore v
+    have hz := mem_compl.mp v.prop
+    obtain ⟨hI,hO⟩ := hDeg v.val
+    exact ⟨hi.trans (by simpa only [ite_eq_right hz] using hI),ho.trans (by simpa only [ite_eq_right hz] using hO)⟩
+  refine ⟨H,First,CA,Base,c,hH,hHalf,hCA,hParityPairs,hDelete,hCAcore,hCAdeg,hCoarse,?_,?_⟩
   · intro j v hv h
     have hv' : (⟨v,h⟩ : ↥Zᶜ) ∈ cell (width j) := by
       apply mem_subtype.mpr
@@ -284,13 +295,8 @@ theorem exists_chord_cycles_of_recut (ρ : ℝ) (hρ : 0 < ρ) (hρOne : ρ ≤ 
     obtain ⟨hI,hO⟩ := Late.arcUnion_semidegrees v.val
     exact ⟨hi.trans (by simpa only [ite_eq_left v.prop] using hI),ho.trans (by simpa only [ite_eq_left v.prop] using hO)⟩
   have hAUreg (v : ↥Zᶜ) : inDegree (Base ⊔ U) v = r₁+r₂ ∧ outDegree (Base ⊔ U) v = r₁+r₂ := by
-    have hCAcore (x y : V) (he : CA.Adj x y) : x ∈ Zᶜ ∧ y ∈ Zᶜ := by
-      rcases he with ⟨x',y',rfl,rfl,_⟩ | ⟨x',y',rfl,rfl,_⟩ <;> exact ⟨x'.prop,y'.prop⟩
     rw [← hCALift]
-    obtain ⟨hi,ho⟩ := induced_supported_semidegrees CA Zᶜ hCAcore v
-    have hz := mem_compl.mp v.prop
-    obtain ⟨hI,hO⟩ := hDeg v.val
-    exact ⟨hi.trans (by simpa only [ite_eq_right hz] using hI),ho.trans (by simpa only [ite_eq_right hz] using hO)⟩
+    exact hCAdeg v
   have hApartJB : Disjoint J' Base := hSepJ.mono_right (le_sup_left.trans le_sup_left)
   have hApartJU : Disjoint J' U := hSepJ.mono_right (le_sup_right.trans le_sup_left)
   have hApartJUE : Disjoint (J' ⊔ U) E := disjoint_sup_left.mpr

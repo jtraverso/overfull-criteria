@@ -37,7 +37,7 @@ def RecutSpecialPathsWithParityCycles
   ∃ rounds : SpecialFactorRounds (Fintype.card (Copy (Fin f) I)) f
       (Fintype.card (Unit × Fin f × T)) (2*(L+1)) g mB param.ρ ξ,
   ∃ paths : RecutSpecialPathRealization emb H M R k rounds.r₃ rounds.rDiamond εFinal d₀,
-    RecutMarkedParityCycles (Z := retainedᶜ) (r := rounds.r)
+    RecutMarkedParityCycles (Z := retainedᶜ) (r₁ := rounds.r₁) (r₂ := rounds.r₂) (r := rounds.r)
       (paletteWitnessCastCore e paths.finePaths) (paletteWitnessCastCore e paths.coarsePaths)
       (paths.reserve 0)
 

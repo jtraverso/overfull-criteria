@@ -130,6 +130,7 @@ theorem exists_global_augmentation_of_interval_matrices
     ∃ f g : ScheduledAugmentationRequest M → V,
       (∀ e, f e ∈ L e.2.1 ∧ g e ∈ R e.2.2.1 ∧
         f e ∉ blocked e.1 ∧ g e ∉ blocked e.1 ∧ adj (f e) (g e)) ∧
+      (∀ j, Set.InjOn f {e | e.1 = j} ∧ Set.InjOn g {e | e.1 = j}) ∧
       Function.Injective (fun e => s(f e,g e)) ∧
       (∀ v, augmentationLoad univ f g v ≤ cap) ∧
       (∀ j x, (L (eL j.1 j.2.2 x) ∩ (blocked j ∪ (requests j).image f)).card = b) ∧
@@ -184,7 +185,7 @@ theorem exists_global_augmentation_of_interval_matrices
     have hn' : k ∉ Set.range (eR j.1 j.2.2) := hn
     rw [hCol, dite_eq_right hn'] at hj
     omega
-  obtain ⟨f,g,hEdge,_,hUnique,hCapLoad,hCountL,hCountR⟩ :=
+  obtain ⟨f,g,hEdge,hMatching,hUnique,hCapLoad,hCountL,hCountR⟩ :=
     exists_scheduled_augmentation_of_matrices adj L R M blocked cap (4*s*b) forbidden
       hCap hBudget hL hR hCross hTotalL hTotalR
       (fun j i => (Nat.add_le_add_right (hRowLe j i) _).trans (hRoomL i))
@@ -195,7 +196,7 @@ theorem exists_global_augmentation_of_interval_matrices
         change (R _ ∩ blocked j).card + col j _ + forbidden + cap ≤ _
         rw [hColOn, hCols]
         exact hRoomR j x y hPositive u hu hFree)
-  refine ⟨f,g,hEdge,hUnique,hCapLoad,?_,?_⟩
+  refine ⟨f,g,hEdge,hMatching,hUnique,hCapLoad,?_,?_⟩
   · intro j x
     exact (hCountL j _).trans (by
       change (L _ ∩ blocked j).card + row j _ = b
@@ -368,6 +369,8 @@ theorem exists_canonical_augmentation_of_interval_matrices
       (Classical.decPred _) univ
     ∃ gL gR : ScheduledAugmentationRequest M → V,
       (∀ e, adj (gL e) (gR e) ∧ gL e ∉ blocked e.1 ∧ gR e ∉ blocked e.1) ∧
+      (∀ e, (∃ x : Fin ℓ, gL e ∈ left e.1 x) ∧ (∃ y : Fin ℓ, gR e ∈ right e.1 y)) ∧
+      (∀ j, Set.InjOn gL {e | e.1 = j} ∧ Set.InjOn gR {e | e.1 = j}) ∧
       Function.Injective (fun e => s(gL e,gR e)) ∧
       (∀ v, augmentationLoad univ gL gR v ≤ cap) ∧
       (∀ j x, (left j x ∩ (blocked j ∪ (requests j).image gL)).card = b) ∧
@@ -380,7 +383,7 @@ theorem exists_canonical_augmentation_of_interval_matrices
       L (canonicalAugmentationLeft j.1 j.2.2 x) = left j x := hLeft j.1 j.2.2 x
   have hRight' (j : (Fin h × Fin f) × (Fin s × Fin 2)) (y : Fin ℓ) :
       R (canonicalAugmentationRight j.1 y) = right j y := hRight j.1 y
-  obtain ⟨gL,gR,hEdge,hUnique,hLoad,hCountL,hCountR⟩ :=
+  obtain ⟨gL,gR,hEdge,hMatching,hUnique,hLoad,hCountL,hCountR⟩ :=
     exists_global_augmentation_of_interval_matrices adj L R canonicalAugmentationLeft
       (fun c _ => canonicalAugmentationRight c) H blocked b forbidden cap hCap hBudget hL hR hCross
       canonicalAugmentationLeft_injective (fun _ => canonicalAugmentationLeft_injective 0)
@@ -392,7 +395,12 @@ theorem exists_canonical_augmentation_of_interval_matrices
         rw [hRight' j y]
         exact hRoomR j x y hPos v (by rwa [hLeft' j x] at hv) hFree)
   refine ⟨gL,gR,fun e => ⟨(hEdge e).2.2.2.2,(hEdge e).2.2.1,(hEdge e).2.2.2.1⟩,
-    hUnique,hLoad,?_,?_⟩
+    ?_,hMatching,hUnique,hLoad,?_,?_⟩
+  · intro e
+    obtain ⟨x,y,hx,hy,_⟩ := embeddedAugmentationMatrix_positive _ _ _ _ _
+      (Nat.zero_lt_of_lt e.2.2.2.isLt)
+    exact ⟨⟨x,by rw [←hLeft',hx]; exact (hEdge e).1⟩,
+      ⟨y,by rw [←hRight',hy]; exact (hEdge e).2.1⟩⟩
   · intro j x
     have h := hCountL j x
     rw [hLeft' j x] at h

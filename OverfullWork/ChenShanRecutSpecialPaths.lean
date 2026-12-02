@@ -97,6 +97,9 @@ structure RecutSpecialPathRealization (k roundsF roundsC : ℕ) (εFinal d₀ : 
   absorber_disjoint :
     Disjoint (finePaths.realEdges ∪ coarsePaths.realEdges) (unorderedReserveEdges (reserve 0))
   paths_in_host : finePaths.realEdges ∪ coarsePaths.realEdges ⊆ H.edgeSet
+  reserve_in_host : ∀ i, unorderedReserveEdges (reserve i) ⊆ H.edgeSet
+  reserve_in_core : ∀ i x y, (reserve i).Adj x y → x ∈ shoreA ∪ shoreB ∧ y ∈ shoreA ∪ shoreB
+  absorber_oriented : ∀ x y, ¬ ((reserve 0).Adj x y ∧ (reserve 0).Adj y x)
   absorber : RecutPathsAbsorber (T := T) emb R fine.clusters coarse.clusters (reserve 0) εFinal d₀
 
 /-- There is a realization of both kinds of special paths. -/
@@ -357,7 +360,7 @@ theorem SampledRecutMatchingIntervals.exists_special_paths
       (reserve 1) (reserve 2) := hNSize ▸ fine
   obtain ⟨P',Q',hApart',hAbs,hBoth⟩ := exists_fine_and_coarse_special_factors t f cardT mcl
     roundsF roundsC (A ∪ B) A B reserve H.edgeSet hSep' hHost' fine' coarse
-  refine ⟨⟨reserve,fine',coarse,P',Q',S,hSelected,?_,fun _ => rfl,?_,hApart',hAbs,hBoth,?_⟩⟩
+  refine ⟨⟨reserve,fine',coarse,P',Q',S,hSelected,?_,fun _ => rfl,?_,hApart',hAbs,hBoth,hHost',?_,?_,?_⟩⟩
   · intro c
     exact congrFun (factor_graph_of_size_cast fine hNSize) c
   · have hSum : (∑ i, (P i).card) = q*(2*roundsF)+7*(2*roundsC) := by
@@ -367,6 +370,17 @@ theorem SampledRecutMatchingIntervals.exists_special_paths
       PaletteMatchingBounds C A B (A.card*cap) at hRemainder
     rw [hSum] at hRemainder
     exact hRemainder
+  · rintro i x y ⟨u,v,rfl,rfl,_⟩
+    have hCore (w : core) : inc w ∈ A ∪ B := by
+      rw [← map_union]
+      exact mem_map.mpr ⟨w.val,w.property,rfl⟩
+    exact ⟨hCore u,hCore v⟩
+  · rintro x y ⟨⟨u,v,rfl,rfl,huv⟩,hvu⟩
+    have hBack := (liftDirectedPair_adj inc inc (D 0) v u).mp hvu
+    change (orientedSpecialAbsorber G w).Adj u v at huv
+    change (orientedSpecialAbsorber G w).Adj v u at hBack
+    have hOne := orientedSpecialAbsorber_exactly_one G w huv.1 huv.2.1
+    simp [Xor,huv,hBack] at hOne
   · refine ⟨hh,base,start,parts,m,F,D 0,hTotF,hTotC,hRoot,hStep,hDis,rfl,hShorePart,hGeometry,?_,fun _ => rfl⟩
     intro c
     exact congrFun (factor_clusters_of_size_cast fine hNSize) c
