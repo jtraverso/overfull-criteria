@@ -11,6 +11,14 @@ namespace OverfullWork.ChenShan
 open Finset SimpleGraph MultiGraph.GeneralCopies BiUniversalWalkPadding
 open scoped Classical
 
+/-- Exterior degree data on the same two shores as the sampled palettes. -/
+def ExteriorMatchingDegrees {V : Type*} [Fintype V] (N : MultiGraph V)
+    (A B : Finset V) (k : ℕ) (θmin δ : ℝ) : Prop :=
+  0 < k ∧ Even (Fintype.card V) ∧
+  (∀ v ∈ (A ∪ B)ᶜ, N.degree v = k) ∧
+  (∑ v ∈ A, N.degree v) = ∑ v ∈ B, N.degree v ∧
+  ∃ cap : ℕ, (cap:ℝ) ≤ δ*θmin*k/4 ∧ ∀ v ∈ A ∪ B, N.degree v ≤ cap
+
 set_option maxHeartbeats 900000 in
 /-- Prepare the exterior palettes and jointly sample the boundary and
 labels on one balanced recut in the ambient graph. The original
@@ -52,6 +60,7 @@ theorem exists_palettes_and_labelling_after_recut
       2 ≤ Fintype.card J*c → q ∣ e → (e = 0 ∨ 2*q ≤ e) →
       Function.Surjective group →
       (Fintype.card (I × (Fin q × J) × X):ℝ) ≤ testRate*k → cellRate*k ≤ (c:ℝ) →
+      ExteriorMatchingDegrees R (shore false) (shore true) k θmin δ ∧
       ∃ (θ : ℝ) (low : Finset V) (balanced : R.EdgeColoring k)
         (colour : Copies R → Fin k) (k₁ k₂ : ℕ) (P : Fin q ⊕ Fin 7 → Finset (Fin k)),
         ExteriorPaletteCertificate q z k (β/2) θmin θ₀ δ R
@@ -71,8 +80,9 @@ theorem exists_palettes_and_labelling_after_recut
     exists_boundary_and_recut_labelling_for_palettes q z hq (β/2) θmin δ
       Ccore Cout testRate cellRate ε hHalf hHalfOne hMin hMinHalf hδ hCcore hCout
       hRate hCell hε hεOne
-  let budget := min η (min (ζ/(4*Ccore)) (1/4))
-  have hBudget : 0 < budget := lt_min hη (lt_min (by positivity) (by norm_num))
+  let budget := min η (min (ζ/(4*Ccore)) (min (1/4) (δ*θmin/4)))
+  have hBudget : 0 < budget :=
+    lt_min hη (lt_min (by positivity) (lt_min (by norm_num) (by positivity)))
   let cap := min (β/20) (budget/2)
   let room := min (β/4) (budget/2)
   have hRoom : 0 < room := lt_min (by positivity) (by positivity)
@@ -93,7 +103,7 @@ theorem exists_palettes_and_labelling_after_recut
     a Y.card maxRemoved k β budget hRemoved hCap hYBudget
   have hSlack : 3*(a+Y.card) < k := by
     have hQuarter := hCombined.trans (mul_le_mul_of_nonneg_right
-      ((min_le_right _ _).trans (min_le_right _ _)) hkr.le)
+      ((min_le_right _ _).trans ((min_le_right _ _).trans (min_le_left _ _))) hkr.le)
     exact_mod_cast (show (3:ℝ)*((a:ℝ)+Y.card) < k by linarith only [hQuarter,hkr])
   have hShore : Disjoint (shore false) (shore true) := hAB.mono sdiff_subset sdiff_subset
   have hSupport (x y : V) (hx : H.Adj x y) : x ∈ A ∪ B ∧ y ∈ A ∪ B :=
@@ -133,7 +143,13 @@ theorem exists_palettes_and_labelling_after_recut
     have h := hPaletteSizes b
     rw [h.2]
     exact h.1
-  refine ⟨θ,low,balanced,colour,k₁,k₂,P,hCertificate,?_⟩
+  have hMatchingCap : ((a+Y.card:ℕ):ℝ) ≤ δ*θmin*k/4 := by
+    push_cast
+    have h := hCombined.trans (mul_le_mul_of_nonneg_right
+      ((min_le_right _ _).trans ((min_le_right _ _).trans (min_le_right _ _))) hkr.le)
+    exact h.trans_eq (by ring)
+  refine ⟨⟨hk,hEven,hSat,hBalance,a+Y.card,hMatchingCap,hCoreCap⟩,
+    θ,low,balanced,colour,k₁,k₂,P,hCertificate,?_⟩
   have hSamplerCap : ((a+Y.card:ℕ):ℝ) ≤ η*k := by
     push_cast
     exact hCombined.trans (mul_le_mul_of_nonneg_right (min_le_left _ _) hkr.le)

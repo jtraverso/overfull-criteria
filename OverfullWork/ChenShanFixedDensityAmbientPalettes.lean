@@ -142,6 +142,7 @@ theorem exists_ambient_palettes_of_fixed_density_recut
           β*k ≤ min ((M.neighboursInto (A false) x).card:ℝ)
             ((M.neighboursInto (A true) x).card:ℝ))) →
       special.card ≤ z →
+      ExteriorMatchingDegrees M' (shore false) (shore true) k θmin δ ∧
       ∃ (θ : ℝ) (low : Finset V) (balanced : M'.EdgeColoring k)
         (colour : Copies M' → Fin k) (k₁ k₂ : ℕ) (P : Fin q ⊕ Fin 7 → Finset (Fin k)),
         ExteriorPaletteCertificate q z k (β/2) θmin θ₀ δ M'
@@ -187,7 +188,8 @@ theorem exists_ambient_palettes_of_fixed_density_recut
       cases b <;> exact hp)
     (fun i => by rw [hCardJ]; exact hSizes i) hCell R.extra_div R.extra_size hGroup
     (R.profile_test_count k profileRate hProfile) (R.cell_rate k degreeRate hDegreeRate hk hK hq)
-  change ∃ (θ : ℝ) (low : Finset V) (balanced : M'.EdgeColoring k)
+  change ExteriorMatchingDegrees M' (shore' false) (shore' true) k θmin δ ∧
+    ∃ (θ : ℝ) (low : Finset V) (balanced : M'.EdgeColoring k)
     (colour : Copies M' → Fin k) (k₁ k₂ : ℕ) (P : Fin q ⊕ Fin 7 → Finset (Fin k)),
     ExteriorPaletteCertificate q z k (β/2) θmin θ₀ δ M'
       (shore' false) (shore' true) θ low balanced colour k₁ k₂ P ∧

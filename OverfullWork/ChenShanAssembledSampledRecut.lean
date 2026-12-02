@@ -64,7 +64,7 @@ theorem FixedDensityRecut.assemble_sampled_anchored_recut
   unfold SampledRecutAssembly
   have hProfileEq : (fun x => (univ : Finset W).filter (fun y => emb y ∈ profile x)) =
       outProfile (retainedDigraph (H.comap emb)) := funext hProfiles
-  obtain ⟨palTheta,low,balanced,colour,k₁,k₂,P,hPalette,hNonneg,hMass,
+  obtain ⟨hDegrees,palTheta,low,balanced,colour,k₁,k₂,P,hPalette,hNonneg,hMass,
     start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,hOrd,hSpecial,hCap,hBlocks,hLabels,
     hShare,O₀,El₀,labels₀,hO,hEl,hLabelMap,hAnchored⟩ := hSample
   have hMargins₀ := hMargins
@@ -90,7 +90,7 @@ theorem FixedDensityRecut.assemble_sampled_anchored_recut
     hNonneg hCoreMass hShare hCover hLabelDis hSep
     (fun b z => (hSub b z).1.trans (hCell b z).2.1)
     (fun b z => (hSub b z).2.1) hPools hPlacement
-  refine ⟨palTheta,low,balanced,colour,k₁,k₂,P,hPalette,hNonneg,hMass,
+  refine ⟨hDegrees,palTheta,low,balanced,colour,k₁,k₂,P,hPalette,hNonneg,hMass,
     start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,hOrd,hSpecial,hCap,hBlocks,hLabels,
     hShare,O₀,El₀,labels₀,hO,hEl,hLabelMap,?_⟩
   rw [hProfileEq]

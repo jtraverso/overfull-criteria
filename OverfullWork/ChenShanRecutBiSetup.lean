@@ -23,13 +23,16 @@ def RecutBiSetupCertificate
     (G : SimpleGraph V) (core : Finset V) (emb : V ↪ Y)
     (labels : Bool → Fin (Fintype.card (Q × Fin f × T)) → Finset V)
     (E : Bool → Finset D) (endsInCore : D → Finset Y) (active : Finset X)
-    (rows : X → Finset D) (rep : D → Y) (ε d β p₁ p₂ θ : ℝ) (k sideSize : ℕ) : Prop :=
+    (rows : X → Finset D) (rep : D → Y) (ε d β p₁ p₂ θ : ℝ) (k sideSize : ℕ)
+    (ready : Finset Y → Prop := fun _ => True) : Prop :=
+  let _ : DecidableEq core := Classical.decEq _
   let inc := (Function.Embedding.subtype (· ∈ core)).trans emb
   let G' : SimpleGraph core := G.comap Subtype.val
   ∃ (P : Copy (Fin f) I → Finset core) (m : ℕ)
     (F : ∀ b, ProductRefinement (J := Fin (2*(L+1))) (K := T) (P b) m),
     RecutPaletteCells side labels
       (fun b z => InducedDigraphSampling.host core ((F b).cells z)) ∧
+    ready (((univ : Finset (Fin f)).biUnion (fun w => P (w,start,.forward))).map inc) ∧
     ∀ order : LinearOrder core,
       ∃ (M : SimpleGraph core) (w : Sym2 core → Fin 5 × Bool), M ≤ G' ∧
         let reserve := @sampledSpecialReserves core order M w
@@ -88,7 +91,7 @@ theorem AssembledRecutReserveCertificate.to_biSetup
     obtain ⟨b,hb⟩ := hMember x
     exact ⟨fun _ => mem_univ _,fun _ => mem_biUnion.mpr ⟨b,mem_univ _,hb⟩⟩
   let inc := (Function.Embedding.subtype (· ∈ core)).trans emb
-  refine ⟨P',m,F',?_,?_⟩
+  refine ⟨P',m,F',?_,trivial,?_⟩
   · simpa only [F',ProductRefinement.onSupport_host_cell] using hPaletteCells
   intro order
   obtain ⟨M,w,hM,hDisjoint,hHost,hOrientation,hRequired,hWalk,hReduced,hRows,hCols⟩ :=

@@ -39,6 +39,7 @@ def SampledAnchoredRecut
   let Y := (R.del false ∪ R.del true).map emb
   let M' := M.addCopies (MultiGraph.ofSimpleGraph (restoredCoreEdges H Y))
   let profiles (j : X) := (univ : Finset W).filter (fun x => emb x ∈ profile j)
+  ExteriorMatchingDegrees M' (shore false) (shore true) k θmin δ ∧
   ∃ (θ : ℝ) (low : Finset V) (balanced : M'.EdgeColoring k)
     (colour : Copies M' → Fin k) (k₁ k₂ : ℕ) (P : Fin q ⊕ Fin 7 → Finset (Fin k)),
     ExteriorPaletteCertificate q z k (β/2) θmin θ₀ δ M'
@@ -139,7 +140,7 @@ theorem exists_sampled_anchored_recut
   obtain ⟨I,hI,minCell,hMin,R,hClean⟩ :=
     hRecut D side m₀ hN hSides hCrossD (fun x y hxy => (show H.Adj (emb x) (emb y) from hxy).symm) hExp hDeg
   let _ := hI
-  obtain ⟨θ,low,balanced,colour,k₁,k₂,P,hCertificate,hSample⟩ :=
+  obtain ⟨hDegrees,θ,low,balanced,colour,k₁,k₂,P,hCertificate,hSample⟩ :=
     hPalette R emb M H special a profile group hNk ha
       ((le_max_left _ _).trans hMin) hk hHost hProfileCount hGroup hCross hEven
       hRegular hSmall hColour hOld hz
@@ -165,7 +166,7 @@ theorem exists_sampled_anchored_recut
     change (∑ x ∈ (cluster R.retained start).map emb, weight x) ≤
       (4+(z:ℝ))/Fintype.card (Side R.side false) at hAmbient
     simpa only [sum_map,R.side_card false] using hAmbient
-  exact ⟨I,hI,minCell,(le_max_right _ _).trans hMin,R,θ,low,balanced,colour,k₁,k₂,P,hCertificate,
+  exact ⟨I,hI,minCell,(le_max_right _ _).trans hMin,R,hDegrees,θ,low,balanced,colour,k₁,k₂,P,hCertificate,
     hNonneg,hMass,start,core,seed,π,blocks,labels,hLeast,hAvg,hCore,hSpan,hFine,hCoarse,
       hOrd,hSpecial,hCapacity,hBlocks,hLabels,hBoundary,hPools⟩
 
