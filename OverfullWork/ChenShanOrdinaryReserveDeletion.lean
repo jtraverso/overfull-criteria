@@ -84,27 +84,21 @@ theorem ordinary_reserve_expands_after_deletion (G H : SimpleGraph V)
   · simpa only [card_univ] using hEdges
   · exact hExpand
 
-/-- Prepare the surviving vertex set for a new application of the
-paired-cut lemma. The degree and expansion thresholds are normalized
-by the order of the surviving induced graph. -/
-theorem ordinary_reserve_induce_after_deletion (G H : SimpleGraph V)
-    [DecidableRel G.Adj] [DecidableRel H.Adj] (W : Finset V) (ν τ α : ℝ)
+/-- Transfer the reserve estimates to an induced graph on a finite
+subset with the given ambient embedding. -/
+theorem ordinary_reserve_induced_from_embedding (G H : SimpleGraph V)
+    [DecidableRel G.Adj] [DecidableRel H.Adj] (W : Finset V) {X : Type*} [Fintype X] [DecidableEq X]
+    (F : SimpleGraph X) [DecidableRel F.Adj] (e : X ↪ V)
+    (hImage : (univ : Finset X).map e = W)
+    (hAdj : ∀ v w, H.Adj (e v) (e w) ↔ F.Adj v w) (ν τ α : ℝ)
     (hν : 0 ≤ ν) (hτ : 0 ≤ τ) (hτCap : τ ≤ 1/2) (hαν : 2*ν ≤ α)
     (hRetain : (Fintype.card V:ℝ)/2 ≤ W.card)
     (hVertices : (Wᶜ.card:ℝ) ≤ ν*(Fintype.card V:ℝ)/2)
     (hEdges : ∀ v, ((G \ H).degree v:ℝ) ≤ ν*(Fintype.card V:ℝ)/2)
     (hExpand : ExpandsInside G ν τ univ)
     (hDegree : ∀ v, α*(Fintype.card V:ℝ) ≤ G.degree v) :
-    let F := H.induce (W : Set V)
     ExpandsInside F (ν/2) (2*τ) univ ∧
       ∀ v, (α/2)*(W.card:ℝ) ≤ F.degree v := by
-  intro F
-  let e : (W : Set V) ↪ V := ⟨Subtype.val, Subtype.val_injective⟩
-  have hImage : (univ : Finset ↥(W : Set V)).map e = W := by
-    ext v
-    exact ⟨fun hv => by obtain ⟨x,_,rfl⟩ := mem_map.mp hv; exact x.property,
-      fun hv => mem_map.mpr ⟨⟨v,hv⟩, mem_univ _, rfl⟩⟩
-  have hAdj (v w : (W : Set V)) : H.Adj (e v) (e w) ↔ F.Adj v w := Iff.rfl
   constructor
   · apply expandsInside_of_induced_map F H e hAdj
     rw [hImage]
@@ -127,5 +121,61 @@ theorem ordinary_reserve_induce_after_deletion (G H : SimpleGraph V)
     have hW : (W.card:ℝ) ≤ Fintype.card V := by exact_mod_cast W.card_le_univ
     have hOrder := mul_le_mul_of_nonneg_left hW (show 0 ≤ α/2 by positivity)
     linarith only [hDegree (e v),hBound,hVertices,hEdges (e v),hScale,hOrder]
+
+/-- Prepare the surviving vertex set for a new application of the
+paired-cut lemma. The degree and expansion thresholds are normalized
+by the order of the surviving induced graph. -/
+theorem ordinary_reserve_induce_after_deletion (G H : SimpleGraph V)
+    [DecidableRel G.Adj] [DecidableRel H.Adj] (W : Finset V) (ν τ α : ℝ)
+    (hν : 0 ≤ ν) (hτ : 0 ≤ τ) (hτCap : τ ≤ 1/2) (hαν : 2*ν ≤ α)
+    (hRetain : (Fintype.card V:ℝ)/2 ≤ W.card)
+    (hVertices : (Wᶜ.card:ℝ) ≤ ν*(Fintype.card V:ℝ)/2)
+    (hEdges : ∀ v, ((G \ H).degree v:ℝ) ≤ ν*(Fintype.card V:ℝ)/2)
+    (hExpand : ExpandsInside G ν τ univ)
+    (hDegree : ∀ v, α*(Fintype.card V:ℝ) ≤ G.degree v) :
+    let F := H.induce (W : Set V)
+    ExpandsInside F (ν/2) (2*τ) univ ∧
+      ∀ v, (α/2)*(W.card:ℝ) ≤ F.degree v := by
+  intro F
+  let e : (W : Set V) ↪ V := ⟨Subtype.val, Subtype.val_injective⟩
+  have hImage : (univ : Finset ↥(W : Set V)).map e = W := by
+    ext v
+    exact ⟨fun hv => by obtain ⟨x,_,rfl⟩ := mem_map.mp hv; exact x.property,
+      fun hv => mem_map.mpr ⟨⟨v,hv⟩, mem_univ _, rfl⟩⟩
+  have hAdj (v w : (W : Set V)) : H.Adj (e v) (e w) ↔ F.Adj v w := Iff.rfl
+  exact ordinary_reserve_induced_from_embedding G H W F e hImage hAdj ν τ α
+    hν hτ hτCap hαν hRetain hVertices hEdges hExpand hDegree
+
+/-- Restrict the reserve to the complement of the current request,
+using the same vertex type as the preliminary matching. -/
+theorem ordinary_reserve_induce_complement_after_deletion (G H : SimpleGraph V)
+    [DecidableRel G.Adj] [DecidableRel H.Adj] (S : Finset V) (ν τ α : ℝ)
+    (hν : 0 ≤ ν) (hτ : 0 ≤ τ) (hτCap : τ ≤ 1/2) (hαν : 2*ν ≤ α)
+    (hRetain : (Fintype.card V:ℝ)/2 ≤ Sᶜ.card)
+    (hVertices : (S.card:ℝ) ≤ ν*(Fintype.card V:ℝ)/2)
+    (hEdges : ∀ v, ((G \ H).degree v:ℝ) ≤ ν*(Fintype.card V:ℝ)/2)
+    (hExpand : ExpandsInside G ν τ univ)
+    (hDegree : ∀ v, α*(Fintype.card V:ℝ) ≤ G.degree v) :
+    let W := (S : Set V)ᶜ
+    let F := H.induce W
+    letI : DecidableEq ↥W := fun x y => Classical.propDecidable (x = y)
+    letI : DecidableRel F.Adj := fun x y => Classical.propDecidable (F.Adj x y)
+    ExpandsInside F (ν/2) (2*τ) univ ∧
+      ∀ v, (α/2)*(Fintype.card ↥W:ℝ) ≤ F.degree v := by
+  intro W F
+  let _ : DecidableEq ↥W := fun x y => Classical.propDecidable (x = y)
+  let _ : DecidableRel F.Adj := fun x y => Classical.propDecidable (F.Adj x y)
+  let e : ↥W ↪ V := ⟨Subtype.val, Subtype.val_injective⟩
+  have hImage : (univ : Finset ↥W).map e = Sᶜ := by
+    ext v
+    exact ⟨fun hv => by obtain ⟨x,_,rfl⟩ := mem_map.mp hv; exact mem_compl.mpr x.property,
+      fun hv => mem_map.mpr ⟨⟨v,mem_compl.mp hv⟩,mem_univ _,rfl⟩⟩
+  have hCard : Fintype.card ↥W = Sᶜ.card := by
+    simpa only [card_map,card_univ] using congrArg Finset.card hImage
+  obtain ⟨hRobust,hMin⟩ :=
+    ordinary_reserve_induced_from_embedding G H Sᶜ F e hImage (fun _ _ => Iff.rfl) ν τ α
+      hν hτ hτCap hαν hRetain (by simpa only [compl_compl] using hVertices)
+      hEdges hExpand hDegree
+  exact ⟨hRobust, fun v => by rw [hCard]; exact hMin v⟩
 
 end OverfullWork.ChenShan
