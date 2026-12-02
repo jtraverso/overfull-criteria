@@ -12,7 +12,7 @@ namespace OverfullWork.ChenShan
 open Finset SimpleGraph DirectedRobustExpansion DirectedRegularPairs
 open scoped Classical
 
-private theorem ordered_test_budget (C η : ℝ) (hC : 0 ≤ C) (hη : 0 < η) :
+theorem ordered_test_budget (C η : ℝ) (hC : 0 ≤ C) (hη : 0 < η) :
     ∀ (n : ℕ), reserveTestOrder C η ≤ n →
       ∀ {J K : Type*} [Fintype J] [Fintype K],
       (Fintype.card J : ℝ) ≤ C*n → (Fintype.card K : ℝ) ≤ C*(4:ℝ)^n →
