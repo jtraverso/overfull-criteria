@@ -11,7 +11,7 @@ open scoped Classical
 
 variable {E Q L R : Type*}
 
-private theorem exists_label_pair_covering
+theorem exists_label_pair_covering
     (B : Finset E) (left : E → L) (right : E → R) (l : L) (r : R)
     (hL : ∃ e ∈ B, ∃ f ∈ B, left e ≠ left f)
     (hR : ∃ e ∈ B, ∃ f ∈ B, right e ≠ right f)
@@ -58,7 +58,7 @@ theorem mem_parallelBundle (ends : E → Q × Q) (F : Finset E) (a b : Q) (e : E
     e ∈ parallelBundle ends F a b ↔ e ∈ F ∧ (ends e = (a,b) ∨ ends e = (b,a)) :=
   mem_filter
 
-private theorem bundle_incident (ends : E → Q × Q) (F : Finset E) (a b : Q) (e : E)
+theorem bundle_incident (ends : E → Q × Q) (F : Finset E) (a b : Q) (e : E)
     (he : e ∈ parallelBundle ends F a b) (v : Q) :
     Incident ends e v ↔ a = v ∨ b = v := by
   rcases ((mem_parallelBundle ends F a b e).mp he).2 with h | h <;> simp [Incident,h,or_comm]
@@ -79,7 +79,7 @@ private theorem bundle_star (ends : E → Q × Q) (F : Finset E) (a b c : Q)
       simp [he,Incident,h₁,h₂,Prod.ext_iff,hab,hab.symm,hac,hac.symm,hbc,hbc.symm] at *
   · simp [he]
 
-private theorem bundle_star_card (ends : E → Q × Q) (F : Finset E) (a b c : Q)
+theorem bundle_star_card (ends : E → Q × Q) (F : Finset E) (a b c : Q)
     (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c)
     (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
     (hVertices : ∀ x : Q, x = a ∨ x = b ∨ x = c) :
@@ -249,18 +249,18 @@ private theorem tight_label_occurs_in_larger_bundle
     obtain ⟨e,he⟩ := card_pos.mp hPos
     exact ⟨e,hs he,(mem_filter.mp he).2⟩
 
-/-- A compatible pair in the strictly largest bundle is removable
-once it covers the tight incidence labels at both ends. -/
-theorem removable_digon_of_tight_label_coverage
+/-- A compatible pair is removable when it covers the tight labels
+at its endpoints and the relevant cuts have no tight third-vertex class. -/
+theorem removable_digon_of_tight_label_coverage_of_third_strict
     [Fintype Q] [DecidableEq Q]
     (ends : E → Q × Q) (label : Q → E → L) (F : Finset E) (a b c : Q)
-    (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c) (hOrder : Fintype.card Q ≤ 3)
+    (hab : a ≠ b) (hOrder : Fintype.card Q ≤ 3)
     (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
     (hVertices : ∀ x : Q, x = a ∨ x = b ∨ x = c)
     (hEven : ∀ q, Even (quotientIncidences ends F q).card)
     (hAdm : CutAdmissible ends label F)
-    (hA : (parallelBundle ends F a c).card < (parallelBundle ends F a b).card)
-    (hB : (parallelBundle ends F b c).card < (parallelBundle ends F a b).card)
+    (hThird : ∀ q l, q = a ∨ q = b →
+      2 * (classCutCopies ends label F {q} c l).card < (crossingCopies ends F {q}).card)
     (e f : E) (he : e ∈ parallelBundle ends F a b) (hf : f ∈ parallelBundle ends F a b)
     (hea : label a e ≠ label a f) (heb : label b e ≠ label b f)
     (ha : ∀ q l, q = a ∨ q = b →
@@ -271,13 +271,6 @@ theorem removable_digon_of_tight_label_coverage
       label b e = l ∨ label b f = l) :
     ∃ D ⊆ parallelBundle ends F a b, D.card = 2 ∧ IsQuotientCircuit ends D ∧
       RespectsIncidenceClasses ends label D ∧ CutAdmissible ends label (F \ D) := by
-  have hVertices' (x : Q) : x = b ∨ x = a ∨ x = c := by
-    rcases hVertices x with h | h | h
-    · exact Or.inr (Or.inl h)
-    · exact Or.inl h
-    · exact Or.inr (Or.inr h)
-  have hB' : (parallelBundle ends F b c).card < (parallelBundle ends F b a).card := by
-    rwa [parallelBundle_comm ends F b a]
   have hC := parallel_pair_is_compatible_circuit ends label F a b e f hab he hf hea heb
   have hSub : ({e,f} : Finset E) ⊆ parallelBundle ends F a b := by
     intro x hx
@@ -313,13 +306,47 @@ theorem removable_digon_of_tight_label_coverage
     · exact ⟨f,parallel_member_in_class_cut ends label F a b f hf _ (mem_insert_of_mem (mem_singleton_self _))
         hab q b hq (Or.inr rfl) l hs⟩
   · subst v
-    rcases hq with h | h
-    · subst q
-      exact ((classCutCopies_third_strict_of_larger_bundle ends label F a b c
-        hab hac hbc hLoop hVertices hA l).ne hT).elim
-    · subst q
-      exact ((classCutCopies_third_strict_of_larger_bundle ends label F b a c
-        hab.symm hbc hac hLoop hVertices' hB' l).ne hT).elim
+    exact ((hThird q l hq).ne hT).elim
+
+/-- A compatible pair in the strictly largest bundle is removable
+once it covers the tight incidence labels at both ends. -/
+theorem removable_digon_of_tight_label_coverage
+    [Fintype Q] [DecidableEq Q]
+    (ends : E → Q × Q) (label : Q → E → L) (F : Finset E) (a b c : Q)
+    (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c) (hOrder : Fintype.card Q ≤ 3)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
+    (hVertices : ∀ x : Q, x = a ∨ x = b ∨ x = c)
+    (hEven : ∀ q, Even (quotientIncidences ends F q).card)
+    (hAdm : CutAdmissible ends label F)
+    (hA : (parallelBundle ends F a c).card < (parallelBundle ends F a b).card)
+    (hB : (parallelBundle ends F b c).card < (parallelBundle ends F a b).card)
+    (e f : E) (he : e ∈ parallelBundle ends F a b) (hf : f ∈ parallelBundle ends F a b)
+    (hea : label a e ≠ label a f) (heb : label b e ≠ label b f)
+    (ha : ∀ q l, q = a ∨ q = b →
+      2 * (classCutCopies ends label F {q} a l).card = (crossingCopies ends F {q}).card →
+      label a e = l ∨ label a f = l)
+    (hb : ∀ q l, q = a ∨ q = b →
+      2 * (classCutCopies ends label F {q} b l).card = (crossingCopies ends F {q}).card →
+      label b e = l ∨ label b f = l) :
+    ∃ D ⊆ parallelBundle ends F a b, D.card = 2 ∧ IsQuotientCircuit ends D ∧
+      RespectsIncidenceClasses ends label D ∧ CutAdmissible ends label (F \ D) := by
+  have hVertices' (x : Q) : x = b ∨ x = a ∨ x = c := by
+    rcases hVertices x with h | h | h
+    · exact Or.inr (Or.inl h)
+    · exact Or.inl h
+    · exact Or.inr (Or.inr h)
+  have hB' : (parallelBundle ends F b c).card < (parallelBundle ends F b a).card := by
+    rwa [parallelBundle_comm ends F b a]
+  apply removable_digon_of_tight_label_coverage_of_third_strict ends label F a b c
+    hab hOrder hLoop hVertices hEven hAdm _ e f he hf hea heb ha hb
+  intro q l hq
+  rcases hq with h | h
+  · subst q
+    exact classCutCopies_third_strict_of_larger_bundle ends label F a b c
+      hab hac hbc hLoop hVertices hA l
+  · subst q
+    exact classCutCopies_third_strict_of_larger_bundle ends label F b a c
+      hab.symm hbc hac hLoop hVertices' hB' l
 
 set_option maxHeartbeats 400000 in
 /-- In the strictly largest bundle, a removable compatible digon
@@ -392,7 +419,7 @@ theorem exists_removable_digon_of_larger_bundle
     rw [hb q l hq ht]
     exact hsb
 
-private theorem bundle_class_at_own_cut_card
+theorem bundle_class_at_own_cut_card
     (ends : E → Q × Q) (label : Q → E → L) (F : Finset E) (a b c : Q)
     (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c)
     (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
@@ -425,7 +452,7 @@ private theorem bundle_class_at_own_cut_card
   · exact hab h
   · exact hbc h.symm
 
-private theorem bundle_class_at_opposite_cut_card
+theorem bundle_class_at_opposite_cut_card
     (ends : E → Q × Q) (label : Q → E → L) (F : Finset E) (a b c : Q)
     (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c)
     (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
@@ -497,7 +524,7 @@ theorem bundle_label_degree_bound
     bundle_star_card ends F a b c hab hac hbc hLoop hVertices] at h
   omega
 
-private theorem card_label_pair_partition (B : Finset E) (f : E → L)
+theorem card_label_pair_partition (B : Finset E) (f : E → L)
     (u v : L) (hne : u ≠ v) :
     (B.filter (fun e => f e = u)).card + (B.filter (fun e => f e = v)).card +
       (B.filter (fun e => f e ≠ u ∧ f e ≠ v)).card = B.card := by
