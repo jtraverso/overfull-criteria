@@ -15,13 +15,13 @@ variable {n : ℕ} {A : Fin n → Type*} [∀ j, Fintype (A j)]
 
 /-- The edges of a fixed finite host assigned to a color in a tie
 outcome. -/
-noncomputable def assignedEdges (G : SimpleGraph V) (S : Finset G.edgeSet)
-    (t : ↥S → Option (Fin n)) (j : Fin n) : Finset G.edgeSet :=
+noncomputable def assignedEdges {C : Type*} [DecidableEq C] (G : SimpleGraph V) (S : Finset G.edgeSet)
+    (t : ↥S → Option C) (j : C) : Finset G.edgeSet :=
   (univ.filter fun e : ↥S => t e = some j).map (Function.Embedding.subtype _)
 
 omit [DecidableEq V] in
-theorem mem_assignedEdges (G : SimpleGraph V) (S : Finset G.edgeSet)
-    (t : ↥S → Option (Fin n)) (j : Fin n) (e : G.edgeSet) :
+theorem mem_assignedEdges {C : Type*} [DecidableEq C] (G : SimpleGraph V) (S : Finset G.edgeSet)
+    (t : ↥S → Option C) (j : C) (e : G.edgeSet) :
     e ∈ assignedEdges G S t j ↔ ∃ he : e ∈ S, t ⟨e,he⟩ = some j := by
   simp only [assignedEdges,mem_map,mem_filter,mem_univ,true_and,Function.Embedding.subtype_apply]
   constructor
