@@ -1,7 +1,7 @@
 module
 
 public import OverfullWork.KLOSRobustComponents
-public import OverfullWork.ChenShanInducedTutte
+public import OverfullWork.ChenShanTutteDeficitAugmentation
 
 @[expose] public section
 
@@ -151,5 +151,36 @@ theorem ordinary_matching_deficit_bound {d ε γ loss : ℝ} {n h : ℕ}
       30*((ε*(n:ℝ)+loss/n)*(n:ℝ))/γ by ring,add_mul,hnEq]
     ring]
   exact (le_div_iff₀ hγ).mpr (by nlinarith only [hSecond])
+
+/-- An ordinary graph satisfying the initial degree estimates of
+Step 2 has a matching with the estimated deficiency rounded up to
+any compatible integer. This version obtains the matching via the
+Tutte augmentation with the choice of covered vertices left free. -/
+theorem exists_ordinary_matching_of_degree_bounds (G : SimpleGraph V) [DecidableRel G.Adj]
+    (d ε γ loss : ℝ) (n k : ℕ) (hn : 0 < n) (hOrder : Fintype.card V ≤ n)
+    (hγ : 0 < γ) (hε : 0 ≤ ε) (hLoss : 0 ≤ loss)
+    (hMass : 1 ≤ ε*n) (hDegree : (2*γ/5)*(n:ℝ) ≤ d-4*ε*(n:ℝ))
+    (hLower : ∀ v, d-4*ε*(n:ℝ) ≤ (G.degree v:ℝ))
+    (hUpper : ∀ X : Finset V, (incidences G Xᶜ X:ℝ) ≤ (d+4*ε*(n:ℝ))*(X.card:ℝ)+loss)
+    (hK : (30/γ)*(ε*(n:ℝ)+loss/n) ≤ k) (hEven : Even (Fintype.card V+k)) :
+    ∃ M : G.Subgraph, M.IsMatching ∧ M.vertsᶜ.ncard ≤ k := by
+  apply exists_matching_of_tutte_deficit_bound G k hEven
+  intro X
+  have hXFinite := Set.toFinite X
+  let X₀ := X.toFinset
+  have hX₀ : (X₀ : Set V) = X := Set.coe_toFinset X
+  rw [← hX₀]
+  let q := (G.induce ((X₀ : Set V)ᶜ)).oddComponents.ncard
+  change q ≤ (X₀ : Set V).ncard+k
+  rw [Set.ncard_coe_finset]
+  by_cases hq : q ≤ X₀.card
+  · exact hq.trans (Nat.le_add_right _ _)
+  · have hCert : q = X₀.card+(q-X₀.card) := by omega
+    have h := ordinary_matching_deficit_of_odd_components G X₀ d (4*ε*n) loss n
+      (q-X₀.card) hOrder (by positivity) hLower (hUpper X₀) hCert
+    have h' := ordinary_matching_deficit_bound hγ hε hLoss hn hMass hDegree
+      (by nlinarith only [h])
+    have hCap : q-X₀.card ≤ k := by exact_mod_cast h'.trans hK
+    omega
 
 end OverfullWork.ChenShan
