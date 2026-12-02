@@ -136,7 +136,7 @@ def ExteriorPaletteCertificate {V : Type*} [Fintype V] [DecidableEq V]
   (q:ℝ)*k₁ ≤ β*(1/7)*θmin*k/400 ∧
   (5/4)*(q:ℝ)*((k₁:ℝ)/k) ≤ (1/7)^2/1024 ∧
   Pairwise (fun i j => Disjoint (P i) (P j)) ∧
-  (∀ i, paletteCopyCoreGap (ends M) role (univ.filter (fun d => colour d ∈ P i)) = 0) ∧
+  (∀ Q : Finset (Fin k), paletteCopyCoreGap (ends M) role (univ.filter (fun d => colour d ∈ Q)) = 0) ∧
   (∀ i x, x ∈ (A ∪ B)ᶜ \ low →
     let r := ((row x).filter (fun d => colour d ∈ P i)).card
     (15/16:ℝ)*((s i:ℝ)/k)*c x ≤ r ∧ (r:ℝ) ≤ 2*((s i:ℝ)/k)*c x) ∧
@@ -278,7 +278,7 @@ theorem exists_two_exterior_palette_families
           (exteriorPaletteRole_core A B low _) b)).trans ((hCoverage j).trans hWeight))
   refine ⟨θ,low,balanced,colour,k₁,k₂,P,hTheta,hUpper,hLowSub,hLowCard,hLow,hActive,hSide,hCol,hProper,
     hk₁,hk₂,hEven₁,hEven₂,fun i => ⟨hFrac i,(hP i).1⟩,hUpper₁,hUpper₂,hSum,hFine,hCoarse,
-    hDis,fun i => hGap (P i),?_,?_,hFam,?_⟩
+    hDis,hGap,?_,?_,hFam,?_⟩
   · intro i x hx
     have h := hInc i x hx
     rwa [hRow x] at h

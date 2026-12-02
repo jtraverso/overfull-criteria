@@ -541,6 +541,247 @@ theorem exists_equal_recut_palette_groups (q : ℕ) (hq : 0 < q) (hSeven : 7 ∣
   push_cast at h
   linarith only [h]
 
+/-- Fine blocks are the unions of the two labels with the same index.
+Disjoint coarse groups inherit that disjointness. -/
+theorem recut_palette_blocks_disjoint
+    {Y Q G : Type*} [Fintype Q]
+    (labels : Bool → Q → Finset Y) (group : Q → G)
+    (hLabels : Pairwise (fun b c : Bool × Q =>
+      Disjoint (labels b.1 b.2) (labels c.1 c.2))) :
+    let fine (l : Q) := labels false l ∪ labels true l
+    let coarse (g : G) :=
+      (univ.filter (fun l => group l = g)).biUnion fine
+    Pairwise (fun i j => Disjoint (fine i) (fine j)) ∧
+    Pairwise (fun i j => Disjoint (coarse i) (coarse j)) := by
+  intro fine coarse
+  have hf : Pairwise (fun i j => Disjoint (fine i) (fine j)) := by
+    intro i j hij
+    have h (b c : Bool) : Disjoint (labels b i) (labels c j) :=
+      hLabels (i := (b,i)) (j := (c,j)) (fun he => hij (congrArg Prod.snd he))
+    exact disjoint_union_left.mpr ⟨disjoint_union_right.mpr ⟨h false false,h false true⟩,
+      disjoint_union_right.mpr ⟨h true false,h true true⟩⟩
+  refine ⟨hf,?_⟩
+  intro i j hij
+  apply Finset.disjoint_left.mpr
+  intro x hi hj
+  obtain ⟨l,hl,hx⟩ := mem_biUnion.mp hi
+  obtain ⟨m,hm,hy⟩ := mem_biUnion.mp hj
+  have hlm : l ≠ m := by
+    rintro rfl
+    exact hij ((mem_filter.mp hl).2.symm.trans (mem_filter.mp hm).2)
+  exact Finset.disjoint_left.mp (hf hlm) hx hy
+
+set_option maxHeartbeats 1000000 in
+/-- Apply the two-family selection and recoloring to one exterior graph.
+The only block-dependent inputs are the exact copy capacities,
+preferred-copy lower bounds, and losses at the common boundary. -/
+theorem ExteriorPaletteCertificate.assemble_matching_families
+    {Y : Type*} [Fintype Y] [DecidableEq Y] {q z k a : ℕ}
+    {β θmin θ₀ δ θ : ℝ} {N : MultiGraph Y} {A B low : Finset Y} {balanced : N.EdgeColoring k}
+    {colour : Copies N → Fin k} {k₁ k₂ : ℕ} {P : Fin q ⊕ Fin 7 → Finset (Fin k)}
+    (hPalette : ExteriorPaletteCertificate q z k β θmin θ₀ δ N A B θ low balanced colour k₁ k₂ P)
+    (block : Fin q ⊕ Fin 7 → Finset Y) (special boundary : Finset Y)
+    (blockSize : Fin q ⊕ Fin 7 → ℕ)
+    (hk : 0 < k) (hq : 7 ≤ q) (hAB : Disjoint A B) (hEven : Even ((A ∪ B)ᶜ.card))
+    (hSat : ∀ v ∈ (A ∪ B)ᶜ, N.degree v = k)
+    (hBalance : (∑ v ∈ A, N.degree v) = ∑ v ∈ B, N.degree v)
+    (hCore : ∀ v ∈ A ∪ B, N.degree v ≤ a)
+    (hβ : 0 ≤ β) (hβOne : β ≤ 1) (hθmin : 0 ≤ θmin) (hθ₀ : θ₀ ≤ 1)
+    (hFine : Pairwise (fun l m : Fin q => Disjoint (block (.inl l)) (block (.inl m))))
+    (hCoarse : Pairwise (fun l m : Fin 7 => Disjoint (block (.inr l)) (block (.inr m))))
+    (hBlockSize : ∀ i, (A ∩ block i).card ≤ blockSize i)
+    (hSmall : ∀ i, 2*(a:ℝ) < (15/16:ℝ)*θ*(P i).card)
+    (hRemSmall : 2*(a:ℝ) < (399/400:ℝ)*θ*k) :
+    let shore (b : Bool) := if b then B else A
+    let role := exteriorPaletteRole A B low (rextPreferredSide N shore)
+    let pref := preferredCopySource N shore special
+    let loss := paletteBoundaryCopies (ends N) boundary
+    let c (v : Y) : ℝ := N.degreeInto (A ∪ B) v
+    let p : Fin q ⊕ Fin 7 → ℝ := Sum.elim (fun _ => 1/(q:ℝ)) (fun _ => 1/7)
+    let original (i : Fin q ⊕ Fin 7) := univ.filter (fun d => colour d ∈ P i)
+    let E := paletteSideCopies (ends N) role univ
+    PaletteCorrectionBoundaryInputs (ends N) role colour P boundary (1/(q:ℝ)) (1/7) →
+    (∀ i b, (paletteSideCopies (ends N) role (original i) (!b)).card <
+      (paletteSideCopies (ends N) role (original i) b).card →
+      let S := availableCorrectionCopies (ends N) role (block i) univ b
+      let currentFraction := ((P i).card:ℝ)/k
+      (13/8:ℝ)*currentFraction*(E b).card ≤
+        (64*currentFraction/(p i)^2)*(internalCorrectionCopies (ends N) role S).card +
+        ∑ v ∈ univ.filter (fun v => (role v).isCore = false),
+          min ((64*currentFraction/(p i))*(paletteCoreRow (ends N) role S v).card)
+            (paletteExceptionalCap role c currentFraction v)) →
+    (∀ i v, (role v).preferredSign ≠ 0 →
+      let S := availablePreferredCopies (ends N) role (block i) univ pref v
+      (if v ∈ special then p i*c v/3 else β*p i*c v/8) ≤ (S.card:ℝ) ∧
+      ((S ∩ loss).card:ℝ) ≤ (if v ∈ special then (1/(q:ℝ))*c v/12 else β*(1/(q:ℝ))*c v/32)) →
+    ∃ S : Fin q ⊕ Fin 7 → Finset (Copies N),
+      Pairwise (fun i j => Disjoint (S i) (S j)) ∧
+      (∀ i, ∃ D : (paletteCopySubgraph N (S i)).EdgeColoring (P i).card,
+        PaletteMatchingBounds D A B (blockSize i*a) ∧
+        ∀ v ∈ A ∪ B, v ∉ block i \ boundary → ∀ j, (D.colourGraph j).degree v = 0) ∧
+      ∃ D : (paletteCopySubgraph N (univ \ univ.biUnion S)).EdgeColoring
+          (k - ∑ i, (P i).card),
+        PaletteMatchingBounds D A B (A.card*a) := by
+  intro shore role pref loss c p original E hBoundary hCorrection hPreferred
+  obtain ⟨hθ,hUpper,_,_,_,hActive,_,_,hProper,_,_,_,_,hSize,hFrac₁,hFrac₂,hTotal,
+    hFineCost,hBudget,hDisjoint,hGap,hIncidence,hLow,_,_⟩ := hPalette
+  have hθNonneg : 0 ≤ θ := hθmin.trans hθ
+  have hθOne : θ ≤ 1 := hUpper.trans hθ₀
+  have hkR : (0:ℝ) < k := by exact_mod_cast hk
+  have hqR : (7:ℝ) ≤ q := by exact_mod_cast hq
+  have hA (v : Y) : role v = .coreA ↔ v ∈ A := by
+    by_cases hv : v ∈ A
+    · simp [role,exteriorPaletteRole,hv]
+    · by_cases hB : v ∈ B <;> by_cases hl : v ∈ low <;>
+        cases hp : rextPreferredSide N shore v <;> simp [role,exteriorPaletteRole,hv,hB,hl,hp]
+  have hB (v : Y) : role v = .coreB ↔ v ∈ B := by
+    by_cases hv : v ∈ B
+    · have hv' : v ∉ A := fun h => Finset.disjoint_left.mp hAB h hv
+      simp [role,exteriorPaletteRole,hv,hv']
+    · by_cases hA : v ∈ A <;> by_cases hl : v ∈ low <;>
+        cases hp : rextPreferredSide N shore v <;> simp [role,exteriorPaletteRole,hv,hA,hl,hp]
+  have hActiveRole (v : Y) : (role v).preferredSign ≠ 0 ↔ v ∈ (A ∪ B)ᶜ \ low := by
+    by_cases ha : v ∈ A <;> by_cases hb : v ∈ B <;> by_cases hl : v ∈ low <;>
+      cases hp : rextPreferredSide N shore v <;> simp [role,exteriorPaletteRole,ha,hb,hl,hp,
+        PaletteVertexRole.preferredSign]
+  have hCover (v : Y) (hv : v ∈ (A ∪ B)ᶜ) (j : Fin k) :
+      ∃ d, v ∈ d.1 ∧ colour d = j := by
+    let row := (univ : Finset (Copies N)).filter (fun d => v ∈ d.1)
+    have hRow : row.card = k := by
+      rw [← hSat v hv,← MultiGraph.GeneralCopies.degree_eq]
+      unfold ShannonColouring.degree
+      congr 1
+      ext d
+      constructor
+      · intro hd
+        exact mem_filter.mpr ⟨mem_univ _,(incident_iff N d v).mpr (mem_filter.mp hd).2⟩
+      · intro hd
+        exact mem_filter.mpr ⟨mem_univ _,(incident_iff N d v).mp (mem_filter.mp hd).2⟩
+    have hInj : Set.InjOn colour (row : Set (Copies N)) := fun d hd e he h =>
+      hProper v _ d e (mem_filter.mp hd).2 (mem_filter.mp he).2 h rfl
+    have hImage : row.image colour = univ := by
+      apply eq_univ_of_card
+      rw [card_image_of_injOn hInj,hRow,Fintype.card_fin]
+    have hj : j ∈ row.image colour := hImage.symm ▸ mem_univ _
+    obtain ⟨d,hd,he⟩ := mem_image.mp hj
+    exact ⟨d,(mem_filter.mp hd).2,he⟩
+  let size : Fin q ⊕ Fin 7 → ℕ := Sum.elim (fun _ => k₁) (fun _ => k₂)
+  let fraction : Fin q ⊕ Fin 7 → ℝ := Sum.elim (fun _ => (k₁:ℝ)/k) (fun _ => (k₂:ℝ)/k)
+  have hSizeEq (i : Fin q ⊕ Fin 7) : (P i).card = size i := (hSize i).2
+  have hFraction (i : Fin q ⊕ Fin 7) : ((P i).card:ℝ)/k = fraction i := by
+    rw [hSizeEq]
+    cases i <;> rfl
+  have hRowEq (i : Fin q ⊕ Fin 7) (v : Y) :
+      paletteCoreRow (ends N) role (original i) v =
+        (paletteCoreRow (ends N) role univ v).filter (fun d => colour d ∈ P i) := by
+    let _ : DecidableEq Y := fun u v => Classical.propDecidable (u = v)
+    ext d
+    simp only [paletteCoreRow,mem_filter,original,mem_univ,true_and,and_comm]
+  refine exists_palette_matchings_of_sampled_bounds N A B boundary role colour block P pref loss
+    (fun v => decide (v ∈ special)) c β θ (1/(q:ℝ)) (1/7) ((k₁:ℝ)/k) ((k₂:ℝ)/k) k₁ a blockSize
+    hA hB hAB hEven
+    (fun v d hd e he h => hProper v _ d e hd he h rfl) hCover hSat hBalance hGap hCore
+    hβ hβOne hθNonneg hθOne (by positivity) (by apply one_div_le_one_div_of_le <;> linarith)
+    (by norm_num) (by positivity) (by positivity) (fun v => Nat.cast_nonneg _)
+    hFine hCoarse hDisjoint (fun i => (hSizeEq (.inl i)).le) ?_ (by simpa only [Fintype.card_fin] using hBudget) hBlockSize
+    (fun d hd => by
+      let _ : DecidableEq Y := fun u v => Classical.propDecidable (u = v)
+      exact mem_filter.mpr ⟨mem_univ _,hd⟩) ?_
+    (fun v hv => ⟨hActive v ((hActiveRole v).mp hv),rfl⟩) hSmall hRemSmall
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  · intro v hv
+    have h := hActive v ((hActiveRole v).mp hv)
+    rw [Fintype.card_fin,Nat.cast_mul]
+    change θ*k ≤ c v at h
+    exact hFineCost.trans (by
+      have hkθ := (mul_le_mul_of_nonneg_right hθ hkR.le).trans h
+      have he := mul_le_mul_of_nonneg_left hkθ (show 0 ≤ β*(1/7:ℝ)/400 by positivity)
+      linarith only [he])
+  · simp_rw [hSizeEq]
+    rw [Fintype.sum_sum_type]
+    simp only [size,Sum.elim_inl,Sum.elim_inr,Finset.sum_const,card_univ,Fintype.card_fin,
+      nsmul_eq_mul]
+    exact hTotal.trans (by
+      have he := mul_le_mul_of_nonneg_right hθ (show 0 ≤ β*k/400 by positivity)
+      linarith only [he])
+  · intro i
+    change fraction i*k = _
+    rw [← hFraction]
+    field_simp
+  · intro i
+    have hCoeff : 0 ≤ β*(p i)^2/(2:ℝ)^18 := by positivity
+    have h := mul_le_mul_of_nonneg_left hθ hCoeff
+    have hBound : fraction i ≤ β*(p i)^2*θmin/(2:ℝ)^18 := by
+      cases i
+      · exact hFrac₁
+      · exact hFrac₂
+    exact hBound.trans (by linarith only [h])
+  · intro i d hd
+    have hLowRole (x : Y) (he : role x = .low) : x ∈ low := by
+      by_contra hn
+      by_cases ha : x ∈ A <;> by_cases hb : x ∈ B <;>
+        cases hp : rextPreferredSide N shore x <;>
+        simp [role,exteriorPaletteRole,ha,hb,hn,hp] at he
+    have hNot (u v : PaletteVertexRole) : u.isLowCore v = true ↔
+        (u = .low ∧ v.isCore = true) ∨ (v = .low ∧ u.isCore = true) := by
+      cases u <;> cases v <;> decide
+    cases he : (role (ends N d).1).isLowCore (role (ends N d).2)
+    · rfl
+    · exfalso
+      let x := (ends N d).1
+      let y := (ends N d).2
+      have hRowMem (v : Y)
+          (hr : (x = v ∧ (role y).isCore = true) ∨ (y = v ∧ (role x).isCore = true)) :
+          d ∈ (paletteCoreRow (ends N) role univ v).filter (fun e => colour e ∈ P i) := by
+        rw [← hRowEq]
+        let _ : DecidableEq Y := fun u v => Classical.propDecidable (u = v)
+        exact mem_filter.mpr ⟨hd,hr⟩
+      rcases (hNot _ _).mp he with ⟨he₁,he₂⟩ | ⟨he₂,he₁⟩
+      · exact notMem_empty d ((hLow i x (hLowRole x he₁)) ▸ hRowMem x (Or.inl ⟨rfl,he₂⟩))
+      · exact notMem_empty d ((hLow i y (hLowRole y he₂)) ▸ hRowMem y (Or.inr ⟨rfl,he₁⟩))
+  · intro i v hv
+    rw [hRowEq]
+    have h := hIncidence i v ((hActiveRole v).mp hv)
+    convert h using 1 <;> cases i <;> rfl
+  · intro i b
+    change _ ≤ (5/4:ℝ)*fraction i*(E b).card
+    rw [← hFraction]
+    exact hBoundary.1 i b
+  · exact hBoundary.2
+  · intro i b hb
+    have h := hCorrection i b hb
+    rw [hFraction] at h
+    exact h
+  · intro i v hv
+    simpa only [decide_eq_true_eq] using hPreferred i v hv
+
+/-- A common degree cap pays for the palette and remainder row margins.
+The scale is fixed by the certified lower bound on the palette fractions. -/
+theorem ExteriorPaletteCertificate.matching_degree_margins
+    {Y : Type*} [Fintype Y] [DecidableEq Y] {q z k a : ℕ}
+    {β θmin θ₀ δ θ : ℝ} {N : MultiGraph Y} {A B low : Finset Y} {balanced : N.EdgeColoring k}
+    {colour : Copies N → Fin k} {k₁ k₂ : ℕ} {P : Fin q ⊕ Fin 7 → Finset (Fin k)}
+    (hPalette : ExteriorPaletteCertificate q z k β θmin θ₀ δ N A B θ low balanced colour k₁ k₂ P)
+    (hk : 0 < k) (hθmin : 0 < θmin) (hδ : 0 < δ)
+    (ha : (a:ℝ) ≤ δ*θmin*k/4) :
+    (∀ i, 2*(a:ℝ) < (15/16:ℝ)*θ*(P i).card) ∧
+    2*(a:ℝ) < (399/400:ℝ)*θ*k := by
+  obtain ⟨hθ,_,_,_,_,_,_,_,_,_,_,_,_,hSize,_⟩ := hPalette
+  have hkR : (0:ℝ) < k := by exact_mod_cast hk
+  have hSizes (i : Fin q ⊕ Fin 7) : δ*k ≤ ((P i).card:ℝ) := by
+    have hi := (hSize i).1
+    rw [← (hSize i).2] at hi
+    exact (le_div_iff₀ hkR).mp hi
+  have hθδ : 0 < θmin*(δ*k) := by positivity
+  have hδk : δ*k ≤ k := (hSizes (.inr 0)).trans (by
+    exact_mod_cast (show (P (.inr 0)).card ≤ k by simpa using card_le_univ (P (.inr 0))))
+  constructor
+  · intro i
+    have hp := mul_le_mul hθ (hSizes i) (by positivity : 0 ≤ δ*k) (hθmin.le.trans hθ)
+    linarith only [ha,hp,hθδ]
+  · have hp := mul_le_mul hθ hδk (by positivity : 0 ≤ δ*k) (hθmin.le.trans hθ)
+    linarith only [ha,hp,hθδ]
+
 /-- Apply the correction boundary estimates to the actual forward boundary of
 the BST witness. The bound on ordinary representatives and the special-row
 count are carried with that same boundary for the preferred selections. -/

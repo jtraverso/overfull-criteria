@@ -1,6 +1,7 @@
 module
 
 public import OverfullWork.ChenShanRecutBiSetup
+public import OverfullWork.ChenShanBiSetupPaletteInputs
 import Mathlib.Tactic
 
 @[expose] public section
@@ -325,5 +326,173 @@ theorem exists_sampled_recut_biSetup
     hp hf hα hαOne hγ hγMax hSides hCross' hDeg hεMax
     (hTestDensity.trans (le_add_of_nonneg_right hε.le))
     hProf.le hProfMax hCleanMax hProfiles hMargins (hCutoff.trans hN) hBudget hBoundaryOrder hCert
+
+noncomputable local instance (priority := high) {V : Type*} {N : MultiGraph V} :
+    DecidableEq (Copies N) := Classical.decEq _
+
+set_option maxHeartbeats 480000 in
+/-- Apply §5.1.4 to the blocks and boundary of the sampled bi-setup.
+The exterior degree hypotheses refer to the same enlarged multigraph. -/
+theorem SampledRecutBiSetup.exists_matching_families
+    {W V I Labels : Type*} {T : Type} [Fintype W] [Fintype V] [Fintype I]
+    [Fintype Labels] [Fintype T]
+    (emb : W ↪ V) (H : SimpleGraph V) (M : MultiGraph V) (special : Finset V)
+    {side : W → Bool} {ν τ α d ε θMax : ℝ}
+    {kMin K f L cellMin bOther m₀ k z cap : ℕ}
+    (R : FixedDensityRecut (I := I) (retainedDigraph (H.comap emb)) side ν τ α d ε θMax kMin K f
+      (Fintype.card (Labels × Fin f × T)) L cellMin bOther m₀)
+    (profile : W → Finset V) (group : Fin (Fintype.card (Labels × Fin f × T)) → Fin 7)
+    (profileError β θmin θ₀ δ εFinal d₀ : ℝ)
+    (hSetup : SampledRecutBiSetup (Labels := Labels) (T := T) emb H M special R profile group
+      profileError β θmin θ₀ δ εFinal d₀ (k := k) (z := z))
+    (order : LinearOrder (R.shore false ∪ R.shore true : Finset W))
+    (hk : 0 < k) (hβ : 0 ≤ β) (hβOne : β ≤ 1) (hθmin : 0 < θmin) (hθ₀ : θ₀ ≤ 1)
+    (hδ : 0 < δ) (hCap : (cap:ℝ) ≤ δ*θmin*k/4)
+    (hEven : Even (Fintype.card V)) :
+    let q := Fintype.card (Labels × Fin f × T)
+    let A := (R.shore false).map emb
+    let B := (R.shore true).map emb
+    let N := M.addCopies (MultiGraph.ofSimpleGraph
+      (restoredCoreEdges H ((R.del false ∪ R.del true).map emb)))
+    7 ≤ q →
+    (∀ g, recutPaletteProportion group (.inr g) = 1/7) →
+    (∀ v ∈ (A ∪ B)ᶜ, N.degree v = k) →
+    (∑ v ∈ A, N.degree v) = ∑ v ∈ B, N.degree v →
+    (∀ v ∈ A ∪ B, N.degree v ≤ cap) →
+    ∃ (P : Fin q ⊕ Fin 7 → Finset (Fin k))
+      (block : Fin q ⊕ Fin 7 → Finset V) (boundary : Finset V)
+      (S : Fin q ⊕ Fin 7 → Finset (Copies N)),
+      Pairwise (fun i j => Disjoint (S i) (S j)) ∧
+      (∀ i, ∃ D : (paletteCopySubgraph N (S i)).EdgeColoring (P i).card,
+        PaletteMatchingBounds D A B ((A ∩ block i).card*cap) ∧
+        ∀ v ∈ A ∪ B, v ∉ block i \ boundary → ∀ j, (D.colourGraph j).degree v = 0) ∧
+      ∃ D : (paletteCopySubgraph N (univ \ univ.biUnion S)).EdgeColoring
+          (k - ∑ i, (P i).card),
+        PaletteMatchingBounds D A B (A.card*cap) := by
+  intro q A B N hq hGroup hSat hBalance hCore
+  obtain ⟨θ,low,balanced,colour,k₁,k₂,P,hPalette,_,_,
+    start,core,seed,π,blocks,labels,_,_,_,hSpan,_,_,hOrd,hSpecial,hCapacity,hBlocks,hLabels,
+    _,O₀,El₀,labels₀,_,_,hLabelMap,hExterior⟩ := hSetup
+  let shore (b : Bool) := if b then B else A
+  have hShore (b : Bool) : (R.shore b).map emb = shore b := by cases b <;> rfl
+  have hShoreFn : (fun b => (R.shore b).map emb) = shore := funext hShore
+  let pref := rextPreferredSide N shore
+  let role := exteriorPaletteRole A B low pref
+  have hPalette' : ExteriorPaletteCertificate q z k (β/2) θmin θ₀ δ N A B
+      θ low balanced colour k₁ k₂ P := hPalette
+  obtain ⟨g,tail,walk,_,parts,m,F,hCells,hReserves⟩ := hExterior
+  obtain ⟨M₀,w,_,_,_,_,_,hBST⟩ := hReserves order
+  let e := (Function.Embedding.subtype (· ∈ R.shore false ∪ R.shore true)).trans emb
+  let _ : DecidableEq (R.shore false ∪ R.shore true : Finset W) := Classical.decEq _
+  let boundary := ((univ : Finset (Fin f)).biUnion (fun i => parts (i,start,.forward))).map e
+  have hInside (v : (R.shore false ∪ R.shore true : Finset W)) : e v ∈ A ∪ B := by
+    rw [← map_union]
+    exact mem_map.mpr ⟨v.val,v.property,rfl⟩
+  have hBoundary : boundary ⊆ A ∪ B := by
+    intro v hv
+    obtain ⟨x,_,rfl⟩ := mem_map.mp hv
+    exact hInside x
+  have hAB : Disjoint A B := (disjoint_map emb).mpr R.shore_disjoint
+  have hParity : Even ((A ∪ B)ᶜ.card) := by
+    rw [card_compl,card_union_of_disjoint hAB]
+    have hA : A.card = R.m := by
+      dsimp only [A]
+      exact (card_map emb).trans (R.shore_card false)
+    have hB : B.card = R.m := by
+      dsimp only [B]
+      exact (card_map emb).trans (R.shore_card true)
+    rw [hA,hB]
+    rw [Nat.even_iff] at hEven ⊢
+    omega
+  let s := R.order.permCongr (finRotate (Fintype.card I))
+  let D₀ := @sampledSpecialReserves _ order M₀ w 0
+  obtain ⟨hBoundaryCorrection,hBoundarySpecial,hBoundarySize⟩ :=
+    SpanningBiSetupBoundaryCertificate.palette_selection_boundary s start R.side tail walk
+      parts m F D₀ εFinal d₀ e hPalette' special (1/(q:ℝ)) (1/7) R.m hInside hBST
+  let base (i : I) := (cluster R.retained i).map emb
+  let outside (b : Bool) := ((R.pool b).map emb)
+  let quota (i : Fin q ⊕ Fin 7) (j : RecutPalettePart base outside) :=
+    recutPaletteQuota (J := ExpandedCycleVisit × Fin (2*(L+1))) group R.cell R.extra i j.1
+  let X (i : Fin q ⊕ Fin 7) := blockPartsSelected (quota i) (blocks i)
+  let block (i : Fin q ⊕ Fin 7) := (X i).map core
+  let p (i : Fin q ⊕ Fin 7) : ℝ := Sum.elim (fun _ => 1/(q:ℝ)) (fun _ => 1/7) i
+  let c (v : V) : ℝ := N.degreeInto (A ∪ B) v
+  have hp (i : Fin q ⊕ Fin 7) : recutPaletteProportion group i = p i := by
+    cases i with
+    | inl _ => rfl
+    | inr j => exact hGroup j
+  have hBlock (i : Fin q ⊕ Fin 7) : block i = match i with
+      | .inl l => labels false l ∪ labels true l
+      | .inr j => (univ.filter (fun l => group l = j)).biUnion
+          (fun l => labels false l ∪ labels true l) := hBlocks i
+  obtain ⟨hFine,_⟩ := recut_palette_blocks_disjoint labels group hLabels.2.2.2.2.2.2.1
+  have hf : Pairwise (fun i j : Fin q => Disjoint (block (.inl i)) (block (.inl j))) := by
+    intro i j hij
+    rw [hBlock,hBlock]
+    exact hFine hij
+  have hc : Pairwise (fun i j : Fin 7 => Disjoint (block (.inr i)) (block (.inr j))) := by
+    intro i j hij
+    rw [hBlock,hBlock]
+    apply Finset.disjoint_left.mpr
+    intro v hv hv'
+    obtain ⟨l,hl,hxl⟩ := mem_biUnion.mp hv
+    obtain ⟨l',hl',hxl'⟩ := mem_biUnion.mp hv'
+    refine Finset.disjoint_left.mp (hFine (i := l) (j := l') ?_) hxl hxl'
+    rintro rfl
+    exact hij ((mem_filter.mp hl).2.symm.trans (mem_filter.mp hl').2)
+  obtain ⟨hSmall,hRem⟩ := ExteriorPaletteCertificate.matching_degree_margins hPalette' hk hθmin hδ hCap
+  refine ⟨P,block,boundary,ExteriorPaletteCertificate.assemble_matching_families hPalette' block special boundary
+    (fun i => (A ∩ block i).card) hk hq hAB hParity hSat hBalance hCore
+    (by positivity) (by linarith) hθmin.le hθ₀ hf hc (fun i => le_rfl) hSmall hRem
+    ?_ ?_ ?_⟩
+  · exact hBoundaryCorrection
+  · intro i b hb
+    apply ExteriorPaletteCertificate.sampled_correction_copy_bound hPalette' core hSpan hAB i (X i) (p i) c _ b hb
+    intro j hj
+    rw [hShoreFn] at hCapacity
+    have h := hCapacity i ⟨j,hj⟩
+    rw [hp] at h
+    exact h
+  · intro i v hv
+    have hActive (u : V) : (role u).preferredSign ≠ 0 ↔ u ∈ (A ∪ B)ᶜ \ low := by
+      by_cases ha : u ∈ A <;> by_cases hb : u ∈ B <;> by_cases hl : u ∈ low <;>
+        cases hp : pref u <;> simp [role,exteriorPaletteRole,ha,hb,hl,hp,PaletteVertexRole.preferredSign]
+    have hv' := (hActive v).mp hv
+    have hOut : v ∈ (A ∪ B)ᶜ := (mem_sdiff.mp hv').1
+    have hAct := hPalette'.2.2.2.2.2.1 v hv'
+    have hShore' : Disjoint (shore false) (shore true) := hAB
+    refine sampled_preferred_copy_bounds N shore low special boundary core (quota i) (blocks i)
+      (β/2) (p i) (1/(q:ℝ)) θ k v hSpan hShore' hBoundary
+      (by positivity) (by positivity) hv' hAct ?_ ?_ ?_ ?_
+    · exact hBoundarySize.trans (by
+        have hθ := hPalette.1
+        have hCoeff : 0 ≤ (β/2)*(1/(q:ℝ))*k/32 := by positivity
+        linarith only [mul_le_mul_of_nonneg_left hθ hCoeff])
+    · intro hvS
+      have hvRole : role v = .prefersA ∨ role v = .prefersB := by
+        change (role v).preferredSign ≠ 0 at hv
+        cases he : role v <;> simp [he,PaletteVertexRole.preferredSign] at hv ⊢
+      have h := hBoundarySpecial v (mem_filter.mpr ⟨hvS,hvRole⟩)
+      have hr : (paletteCoreRow (ends N) role univ v).card = N.degreeInto (A ∪ B) v :=
+        exterior_palette_core_row_card N role (A ∪ B) v (exteriorPaletteRole_core A B low _)
+      rw [hr] at h
+      have hNum : (1/(q:ℝ))/12 * (N.degreeInto (A ∪ B) v:ℝ) =
+          (1/(q:ℝ))*(N.degreeInto (shore false ∪ shore true) v:ℝ)/12 := by
+        change (1/(q:ℝ))/12 * (N.degreeInto (A ∪ B) v:ℝ) =
+          (1/(q:ℝ))*(N.degreeInto (A ∪ B) v:ℝ)/12
+        ring
+      rw [hNum] at h
+      convert h using 3
+      ext d
+      simp only [mem_filter]
+      rfl
+    · intro hn
+      have h := hOrd i v (mem_sdiff.mpr ⟨hOut,hn⟩)
+      rw [hp,hShoreFn] at h
+      exact h
+    · intro hvS
+      have h := hSpecial i v (mem_inter.mpr ⟨hv',hvS⟩)
+      rw [hp,hShoreFn] at h
+      exact h
 
 end OverfullWork.ChenShan.ExpandedCycleVisit
