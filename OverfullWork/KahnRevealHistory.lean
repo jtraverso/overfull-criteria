@@ -360,13 +360,17 @@ theorem hard_core_history_disagreement_le
     simp_rw [hMean])
 
 
+universe u v
+
+omit [DecidableEq E] [Fintype ι] [DecidableEq ι] in
 /-- The history mismatch becomes uniformly small when the total
 competing marginal is close to one, the total competing activity
 is bounded, and each individual activity is small. The thresholds
 are fixed before seeing the host, the palette or the history. -/
 theorem exists_hard_core_history_disagreement_margins (L ε : ℝ) (hL : 1 ≤ L) (hε : 0 < ε) :
     ∃ δ > (0:ℝ), ∃ b > (0:ℝ),
-    ∀ (conflict : E → E → Prop) (_hSymm : Std.Symm conflict)
+    ∀ (E : Type u) (ι : Type v) [DecidableEq E] [Fintype ι] [DecidableEq ι]
+      (conflict : E → E → Prop) (_hSymm : Std.Symm conflict)
       (U : ι → Finset E) (activity : ι → E → ℝ) (_hAct : ∀ i f, 0 < activity i f)
       (mask : Finset E) (e : E) (_he : e ∉ mask) (selected : Bool),
       (∑ i, activity i e) ≤ L →
@@ -389,7 +393,7 @@ theorem exists_hard_core_history_disagreement_margins (L ε : ℝ) (hL : 1 ≤ L
   have hb₈ : b ≤ ε/8 := min_le_left _ _
   have hbTail : b ≤ ε*l^2/(64*L) := min_le_right _ _
   refine ⟨δ,hδ,b,hb,?_⟩
-  intro conflict hSymm U activity hAct mask e he selected hTotal hCap μ hMass q p
+  intro E ι _ _ _ conflict hSymm U activity hAct mask e he selected hTotal hCap μ hMass q p
   let B := b*L
   let s := 1/b
   have hB : 0 < B := mul_pos hb hLpos

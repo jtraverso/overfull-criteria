@@ -373,13 +373,17 @@ theorem ordered_hard_core_coupling_disagreement
   exact hard_core_history_disagreement_le conflict hSymm U activity hAct mask (edge i) he (selected i)
     B s l hB hl hSquares hCap hRange
 
+universe u v
+
+omit [Fintype ι] [DecidableEq ι] [DecidableEq E] in
 /-- The per-coordinate disagreement tolerance is uniform across all
 ordered hard-core rounds with bounded competing activity and
 competing marginal mass close to one. -/
 theorem exists_ordered_hard_core_coupling_disagreement_margins
     (L ε : ℝ) (hL : 1 ≤ L) (hε : 0 < ε) :
     ∃ δ > (0:ℝ), ∃ b > (0:ℝ),
-    ∀ (conflict : E → E → Prop) (_hSymm : Std.Symm conflict)
+    ∀ (E : Type u) (ι : Type v) [DecidableEq E] [Fintype ι] [DecidableEq ι] (n : ℕ)
+      (conflict : E → E → Prop) (_hSymm : Std.Symm conflict)
       (U : ι → Finset E) (activity : ι → E → ℝ) (_hAct : ∀ c f, 0 < activity c f)
       (edge : Fin n → E) (_hInject : Function.Injective edge) (selected : Fin n → Bool) (i : Fin n),
       (∑ c, activity c (edge i)) ≤ L → (∀ c, activity c (edge i) ≤ b) →
@@ -394,16 +398,16 @@ theorem exists_ordered_hard_core_coupling_disagreement_margins
       let q := 1-Real.exp (-1)
       (∑ x, ∑ y : Fin n → Bool, if y i ≠ x.2 i then
         sequentialRevealMass real (tiePrefix comp) (fun j z => z.2 j) q x y else 0) ≤ ε := by
-  obtain ⟨δ,hδ,b,hb,hUniform⟩ := exists_hard_core_history_disagreement_margins (E := E) (ι := ι) L ε hL hε
+  obtain ⟨δ,hδ,b,hb,hUniform⟩ := exists_hard_core_history_disagreement_margins.{u,v} L ε hL hε
   refine ⟨δ,hδ,b,hb,?_⟩
-  intro conflict hSymm U activity hAct edge hInject selected i hTotal hCap μ hμ ρ w comp θ real q
+  intro E ι _ _ _ n conflict hSymm U activity hAct edge hInject selected i hTotal hCap μ hμ ρ w comp θ real q
   rw [ordered_hard_core_coupling_disagreement_eq conflict hSymm U activity hAct edge hInject selected i]
   let mask := (Finset.univ.filter (fun j : Fin n => j < i)).image edge
   have he : edge i ∉ mask := by
     intro h
     obtain ⟨j,hj,heq⟩ := mem_image.mp h
     exact (lt_irrefl i) (hInject heq ▸ (mem_filter.mp hj).2)
-  exact hUniform conflict hSymm U activity hAct mask (edge i) he (selected i) hTotal hCap hμ
+  exact hUniform E ι conflict hSymm U activity hAct mask (edge i) he (selected i) hTotal hCap hμ
 
 end OrderedEdges
 

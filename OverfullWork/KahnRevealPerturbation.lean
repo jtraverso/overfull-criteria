@@ -17,7 +17,7 @@ noncomputable def revealedSupport (G : SimpleGraph V) (S M R extra : Finset G.ed
     Finset G.edgeSet :=
   residual (edgeConflict G) (S \ ((R \ M) ∪ extra)) (M ∩ R)
 
-private theorem revealedSupport_subset (G : SimpleGraph V) (S M R extra : Finset G.edgeSet) :
+theorem revealedSupport_subset (G : SimpleGraph V) (S M R extra : Finset G.edgeSet) :
     revealedSupport G S M R extra ⊆ S :=
   (filter_subset _ _).trans (sdiff_subset.trans sdiff_subset)
 

@@ -380,12 +380,16 @@ theorem real_round_extended_error
       nlinarith only [hPay]
 
 
+universe u v
+
+omit [DecidableEq V] [Fintype C] [DecidableEq C] in
 /-- The conditional comparison holds for every distinguished
 sample at once. The ordering lists its whole color support. -/
-theorem exists_roundRevealPosterior_comparison (G : SimpleGraph V)
+theorem exists_roundRevealPosterior_comparison
     (K L τ : ℝ) (hK : 0 < K) (hL : 1 ≤ L) (hτ : 0 < τ) :
     ∃ r : ℕ, ∃ δ > (0:ℝ), ∃ b > (0:ℝ),
-    ∀ (U : C → Finset G.edgeSet) (activities : C → G.edgeSet → ℝ) (_hActivities : ∀ c f, 0 < activities c f)
+    ∀ (V : Type u) (C : Type v) [DecidableEq V] [Fintype C] [DecidableEq C] (n : ℕ)
+      (G : SimpleGraph V) (U : C → Finset G.edgeSet) (activities : C → G.edgeSet → ℝ) (_hActivities : ∀ c f, 0 < activities c f)
       (activity : G.edgeSet → ℝ) (_hAct : ∀ f, 0 ≤ activity f)
       (S : Finset G.edgeSet) (edge : Fin n → G.edgeSet) (_hInject : Function.Injective edge)
       (e : G.edgeSet) (_he : e ∈ S),
@@ -406,12 +410,11 @@ theorem exists_roundRevealPosterior_comparison (G : SimpleGraph V)
   let ε := min ε₀ τ
   have hε : 0 < ε := lt_min hε₀ hτ
   obtain ⟨δ,hδ,b₁,hb₁,hMismatch⟩ :=
-    exists_ordered_hard_core_coupling_disagreement_margins
-      (E := G.edgeSet) (ι := C) (n := n) L ε hL hε
+    exists_ordered_hard_core_coupling_disagreement_margins.{u,v} L ε hL hε
   let b := min b₀ b₁
   have hb : 0 < b := lt_min hb₀ hb₁
   refine ⟨r,δ,hδ,b,hb,?_⟩
-  intro U activities hActivities activity hAct S edge hInject e he hCover hS hCap hLocal M hM A B
+  intro V C _ _ _ n G U activities hActivities activity hAct S edge hInject e he hCover hS hCap hLocal M hM A B
   have hSymm : Std.Symm (edgeConflict G) := ⟨fun _ _ h => h.imp fun _ t => t.symm⟩
   have hErr (f : G.edgeSet) (hf : f ∈ S)
       (hNear : ∃ v ∈ e.val, ∃ z ∈ f.val, G.edist v z < ((r+1:ℕ):ℕ∞)) :
@@ -419,7 +422,7 @@ theorem exists_roundRevealPosterior_comparison (G : SimpleGraph V)
         revealMismatch G (orderedRevealMask edge x.2) (orderedRevealMask edge y) f) ≤ ε := by
     obtain ⟨j,rfl⟩ := hCover f hf
     obtain ⟨hTotal,hEach,hMass⟩ := hLocal (edge j) hf hNear
-    have h := hMismatch (edgeConflict G) hSymm U activities hActivities edge hInject
+    have h := hMismatch G.edgeSet C n (edgeConflict G) hSymm U activities hActivities edge hInject
       (fun j => decide (edge j ∈ M)) j hTotal (fun c => (hEach c).trans (min_le_right _ _)) hMass
     have hEq (x : CompetingOutcome G U n) (y : Fin n → Bool) :
         roundRevealJoint G U activities edge M x y *
@@ -673,13 +676,15 @@ theorem realConditionedMarginal_error
   exact hResult
 
 
+omit [DecidableEq V] [Fintype C] [DecidableEq C] in
 /-- A relative posterior estimate for a complete real round under
 local competing-mass and activity bounds. This assembles the
 coupling, perturbation and survival normalization. -/
-theorem exists_realConditionedMarginal_relative (G : SimpleGraph V)
+theorem exists_realConditionedMarginal_relative
     (K L η : ℝ) (hK : 0 < K) (hL : 1 ≤ L) (hη : 0 < η) :
     ∃ r : ℕ, ∃ δ > (0:ℝ), ∃ b > (0:ℝ),
-    ∀ (U : C → Finset G.edgeSet) (activities : C → G.edgeSet → ℝ) (_hActivities : ∀ c f, 0 < activities c f)
+    ∀ (V : Type u) (C : Type v) [DecidableEq V] [Fintype C] [DecidableEq C] (n : ℕ)
+      (G : SimpleGraph V) (U : C → Finset G.edgeSet) (activities : C → G.edgeSet → ℝ) (_hActivities : ∀ c f, 0 < activities c f)
       (activity : G.edgeSet → ℝ) (_hAct : ∀ f, 0 < activity f)
       (S : Finset G.edgeSet) (edge : Fin n → G.edgeSet) (_hInject : Function.Injective edge)
       (i : Fin n) (_he : edge i ∈ S),
@@ -698,13 +703,13 @@ theorem exists_realConditionedMarginal_relative (G : SimpleGraph V)
   let τ := η*c/(8*J)
   have hτ : 0 < τ := div_pos (mul_pos hη hc) (by positivity)
   obtain ⟨r,δ₀,hδ₀,b₀,hb₀,hComparison⟩ :=
-    exists_roundRevealPosterior_comparison (C := C) (n := n) G K L τ hK hL hτ
+    exists_roundRevealPosterior_comparison.{u,v} K L τ hK hL hτ
   let d := min (c/16) (η*c/64)
   have hd : 0 < d := lt_min (by positivity) (by positivity)
   let δ := min δ₀ d
   let b := min b₀ d
   refine ⟨r,δ,lt_min hδ₀ hd,b,lt_min hb₀ hd,?_⟩
-  intro U activities hActivities activity hAct S edge hInject i he hCover hS hEach hLocal p
+  intro V C _ _ _ n G U activities hActivities activity hAct S edge hInject i he hCover hS hEach hLocal p
   let e := edge i
   let m := fun j => marginal (edgeConflict G) (activities j) (U j) e
   let E := |(∑ j, m j)-1|+∑ j, (m j)^2
@@ -739,7 +744,7 @@ theorem exists_realConditionedMarginal_relative (G : SimpleGraph V)
   have hSmall : E+p < c := by linarith only [hE,hP,hd₁,hc]
   have hBound := realConditionedMarginal_error G U activities hActivities activity hAct S edge hInject
     i he K τ hK.le hτ.le hS hSmall
-    (hComparison U activities hActivities activity (fun f => (hAct f).le) S edge hInject e he hCover hS
+    (hComparison V C n G U activities hActivities activity (fun f => (hAct f).le) S edge hInject e he hCover hS
       (fun f hf => (hEach f hf).trans (min_le_left _ _))
       (fun f hf hNear => by
         obtain ⟨hSum,hCap,hMu⟩ := hLocal f hf hNear
