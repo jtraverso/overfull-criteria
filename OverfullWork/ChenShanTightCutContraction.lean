@@ -243,8 +243,8 @@ theorem gluedCutMatching_marginals {A B I J : Type*} [Fintype I] [Fintype J]
     (hLeft : ∀ e, (∑ i ∈ univ.filter (fun i => a i = e), p i) = x e)
     (hRight : ∀ e, (∑ j ∈ univ.filter (fun j => b j = e), q j) = x e)
     (hL : ∀ i u, ∃! v, (L i).Adj u v) (hR : ∀ j u, ∃! v, (R j).Adj u v)
-    (ha : ∀ i, (L i).Adj none (some (a i).1))
-    (hb : ∀ j, (R j).Adj none (some (b j).2))
+    (ha : ∀ i, 0 < p i → (L i).Adj none (some (a i).1))
+    (hb : ∀ j, 0 < q j → (R j).Adj none (some (b j).2))
     (yL : A → A → ℝ) (yR : B → B → ℝ)
     (hyL : ∀ u v, (∑ i, if (L i).Adj (some u) (some v) then p i else 0) = yL u v)
     (hyR : ∀ u v, (∑ j, if (R j).Adj (some u) (some v) then q j else 0) = yR u v) :
@@ -264,8 +264,12 @@ theorem gluedCutMatching_marginals {A B I J : Type*} [Fintype I] [Fintype J]
   refine ⟨hNonneg,?_,by simp only [hRow'],?_,?_,?_⟩
   · intro i j hij
     have hTag : a i = b j := by by_contra h; exact hij.ne' (hZero i j h)
+    have hp' : 0 < p i := hij.trans_le
+      ((single_le_sum (fun j _ => hNonneg i j) (mem_univ j)).trans_eq (hRow' i))
+    have hq' : 0 < q j := hij.trans_le
+      ((single_le_sum (fun i _ => hNonneg i j) (mem_univ i)).trans_eq (hCol' j))
     exact gluedCutMatching_perfect (L i) (R j) (a i).1 (a i).2
-      (hL i) (hR j) (ha i) ((congrArg Prod.snd hTag).symm ▸ hb j)
+      (hL i) (hR j) (ha i hp') ((congrArg Prod.snd hTag).symm ▸ hb j hq')
   · intro u v
     rw [← hyL u v]
     apply sum_congr rfl
