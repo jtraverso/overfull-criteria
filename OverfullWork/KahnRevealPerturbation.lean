@@ -92,7 +92,7 @@ theorem revealedSupport_agreement (G : SimpleGraph V) (S M R I extra : Finset G.
     simp only [revealCost,hVal,heM,ite_false,add_zero]
     linarith only [hSum]
 
-private theorem matching_one_incident (G : SimpleGraph V) (S M : Finset G.edgeSet)
+theorem matching_one_incident (G : SimpleGraph V) (S M : Finset G.edgeSet)
     (hM : M ∈ matchings (edgeConflict G) S) (v : V) :
     (incidentEdges G M v).card ≤ 1 := by
   apply card_le_one.mpr

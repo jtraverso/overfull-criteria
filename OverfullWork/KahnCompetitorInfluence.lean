@@ -166,4 +166,18 @@ theorem sum_tentative_vertex_indicators_le {I : Type*} (G : SimpleGraph V)
         simp only [sum_ite,filter_false_of_mem h,sum_empty,sum_const_zero,add_zero,zero_le_one]
     _ = _ := by simp [E]
 
+theorem sum_tentative_vertex_indicators_le_union {I : Type*} (G : SimpleGraph V)
+    (Q : Finset I) (T : I → Finset G.edgeSet) (D : Finset G.edgeSet) (v : V)
+    (hDis : (Q : Set I).Pairwise fun i j => Disjoint (T i) (T j)) :
+    (∑ i ∈ Q, if blockedBy G (T i ∩ D) v then (1:ℝ) else 0) ≤
+      ((incidentEdges G ((Q.biUnion T) ∩ D) v).card:ℝ) := by
+  refine le_trans (Eq.le ?_) (sum_tentative_vertex_indicators_le G Q T ((Q.biUnion T) ∩ D) v hDis)
+  apply sum_congr rfl
+  intro i hi
+  have h : T i ∩ D = T i ∩ ((Q.biUnion T) ∩ D) := by
+    ext e
+    simp only [mem_inter]
+    exact ⟨fun he => ⟨he.1,mem_biUnion.mpr ⟨i,hi,he.1⟩,he.2⟩,fun he => ⟨he.1,he.2.2⟩⟩
+  rw [h]
+
 end OverfullWork.Kahn

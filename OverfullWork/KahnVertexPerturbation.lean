@@ -248,6 +248,18 @@ noncomputable def truncatedMarginal (G : SimpleGraph V) (a : G.edgeSet → ℝ) 
   if e ∈ S then a e * (truncatedVacancy G a r S v *
     truncatedVacancy G a r (deleteVertexEdges G S v) (oppositeEndpoint G e v)) else 0
 
+theorem truncatedMarginal_bounds (G : SimpleGraph V) (a : G.edgeSet → ℝ)
+    (ha : ∀ e, 0 ≤ a e) (r : ℕ) (S : Finset G.edgeSet) (e : G.edgeSet) (v : V) :
+    0 ≤ truncatedMarginal G a r S e v ∧ truncatedMarginal G a r S e v ≤ a e := by
+  unfold truncatedMarginal
+  split
+  · have h₁ := truncatedVacancy_bounds G a ha r S v
+    have h₂ := truncatedVacancy_bounds G a ha r (deleteVertexEdges G S v) (oppositeEndpoint G e v)
+    have h := mul_le_mul h₁.2 h₂.2 h₂.1.le zero_le_one
+    exact ⟨mul_nonneg (ha e) (mul_nonneg h₁.1.le h₂.1.le),
+      mul_le_of_le_one_right (ha e) (by simpa only [one_mul] using h)⟩
+  · exact ⟨le_rfl,ha e⟩
+
 private theorem truncatedMarginal_eq_masked_product (G : SimpleGraph V) (a : G.edgeSet → ℝ)
     (r : ℕ) (S H : Finset G.edgeSet) (B : V → Prop)
     (e : G.edgeSet) (v : V) (hv : v ∈ e.val) (he : e ∈ S) (heH : e ∉ H) :
