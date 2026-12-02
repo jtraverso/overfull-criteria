@@ -137,6 +137,49 @@ theorem partition_mono (conflict : E → E → Prop) (activity : E → ℝ)
   · intro M _ _
     exact prod_nonneg fun e _ => hAct e
 
+/-- Fixing every sampled edge in a region leaves a hard-core law on
+the residual support. This form preserves the expectation of any
+statistic of the unfixed part of the matching. -/
+theorem conditional_matching_observable_eq_residual {conflict : E → E → Prop}
+    (hSymm : Std.Symm conflict) (activity : E → ℝ)
+    {U F B : Finset E} (hF : F ∈ matchings conflict (U \ B))
+    (hWeight : 0 < weight activity F) (X : Finset E → ℝ) :
+    (∑ M ∈ (matchings conflict U).filter (fun M => F ⊆ M ∧ Disjoint B M),
+        weight activity M * X (M \ F)) /
+      (∑ M ∈ (matchings conflict U).filter (fun M => F ⊆ M ∧ Disjoint B M),
+        weight activity M) =
+      (∑ R ∈ matchings conflict (residual conflict (U \ B) F), weight activity R * X R) /
+        partition conflict activity (residual conflict (U \ B) F) := by
+  have hSupport : (matchings conflict U).filter (fun M => F ⊆ M ∧ Disjoint B M) =
+      (matchings conflict (U \ B)).filter (fun M => F ⊆ M) := by
+    ext M
+    simp only [mem_filter,mem_matchings,Finset.disjoint_left,subset_iff,mem_sdiff]
+    grind only
+  rw [hSupport,partition_requiring_matching hSymm activity hF]
+  apply Eq.trans _ (mul_div_mul_left _ _ hWeight.ne')
+  congr 1
+  have hDel (T : Finset E) (hT : T ∈ matchings conflict (residual conflict (U \ B) F)) :
+      (F ∪ T) \ F = T := by
+    ext e
+    simp only [mem_sdiff,mem_union]
+    exact ⟨fun h => h.1.resolve_left h.2,fun h =>
+      ⟨Or.inr h,(mem_residual.mp ((mem_matchings.mp hT).1 h)).2.1⟩⟩
+  rw [mul_sum]
+  refine (sum_bij (fun R _ => F ∪ R) ?_ ?_ ?_ ?_).symm
+  · intro R hR
+    exact mem_filter.mpr ⟨union_mem_matchings hSymm hF hR,subset_union_left⟩
+  · intro R hR S hS hEq
+    simpa only [hDel R hR,hDel S hS] using congrArg (fun M : Finset E => M \ F) hEq
+  · intro M hM
+    obtain ⟨hMU,hFM⟩ := mem_filter.mp hM
+    exact ⟨M \ F,sdiff_mem_residual_matchings hMU hFM,union_sdiff_of_subset hFM⟩
+  · intro R hR
+    have hDis : Disjoint F R := Finset.disjoint_left.mpr fun _ hf hr =>
+      (mem_residual.mp ((mem_matchings.mp hR).1 hr)).2.1 hf
+    rw [hDel R hR]
+    unfold weight
+    rw [prod_union hDis,mul_assoc]
+
 /-- The probability of including a given labelled edge. -/
 noncomputable def marginal (conflict : E → E → Prop)
     (activity : E → ℝ) (U : Finset E) (e : E) : ℝ :=
