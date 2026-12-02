@@ -317,6 +317,201 @@ theorem boundary_compression_cut_count (M : SimpleGraph V)
   rw [hDiff,hEq] at hCard
   by_cases hab : a ≠ b <;> simp [hab,card_sdiff_of_subset hK,add_comm] at hCard ⊢ <;> exact hCard.symm
 
+/-- The compressed cut statistic uses the exceptional pairs, the
+core of each unpaired exceptional vertex, and the joining parity. -/
+noncomputable def boundaryPatternCut {Z : Type*} [Fintype Z]
+    (P : BoundaryPattern Z) (T : Finset Z) (a b : Bool) : ℕ :=
+  (P.internalPairs.filter (fun p => boundaryCrosses T p.val)).card +
+    (univ.filter (fun z : Z =>
+      (¬ ∃ p ∈ P.internalPairs, z ∈ p.val) ∧
+        ((z ∈ T) ↔ (if P.assignedSecond z then b else a) = false))).card +
+    (if a ≠ b ∧ P.joiningOdd = true then 1 else 0)
+
+private theorem boundaryCrosses_mk (X : Finset V) (x y : V) :
+    boundaryCrosses X s(x,y) ↔ ((x ∈ X) ↔ y ∉ X) := by
+  simp only [boundaryCrosses,Sym2.mem_iff]
+  constructor
+  · rintro ⟨⟨v,hv,hvX⟩,⟨w,hw,hwX⟩⟩
+    rcases hv with rfl | rfl <;> rcases hw with rfl | rfl <;> tauto
+  · intro h
+    by_cases hx : x ∈ X
+    · exact ⟨⟨x,Or.inl rfl,hx⟩,⟨y,Or.inr rfl,h.mp hx⟩⟩
+    · have hy : y ∈ X := by by_contra hn; exact hx (h.mpr hn)
+      exact ⟨⟨y,Or.inr rfl,hy⟩,⟨x,Or.inl rfl,hx⟩⟩
+
+set_option maxHeartbeats 850000 in
+/-- For a cut that contains or excludes each core as a whole, its
+compressed crossing count is determined by the extracted pattern. -/
+theorem boundary_compressed_cut_is_pattern_statistic (M : SimpleGraph V)
+    (A B X : Finset V) (a b : Bool) (hAB : Disjoint A B)
+    (hA : ∀ v ∈ A, v ∈ X ↔ a = true) (hB : ∀ v ∈ B, v ∈ X ↔ b = true)
+    (hM : ∀ x, ∃! y, M.Adj x y) :
+    let Z := (A ∪ B)ᶜ
+    let J := (M.between (A : Set V) (B : Set V)).edgeFinset
+    let E := M.edgeFinset.filter (fun e => ∃ v ∈ e, v ∈ Z)
+    let T := (univ : Finset ↥Z).filter fun z => z.val ∈ X
+    ∀ K ⊆ J, K.card = J.card % 2 →
+      ((E ∪ K).filter (boundaryCrosses X)).card =
+        boundaryPatternCut (boundaryPatternOfMatching M A B Z) T a b := by
+  intro Z J E T K hK hParity
+  let P := boundaryPatternOfMatching M A B Z
+  let F := E.filter (boundaryCrosses X)
+  let inside (e : Sym2 V) := ∀ v ∈ e, v ∈ Z
+  have hT (z : ↥Z) : z ∈ T ↔ z.val ∈ X := by simp [T]
+  have hM' := hM
+  choose mate hAdj hUnique using hM'
+  have hAnn (z : ↥Z) :
+      (¬ ∃ p ∈ P.internalPairs, z ∈ p.val) ↔ mate z.val ∉ Z := by
+    constructor
+    · intro h hz
+      let w : ↥Z := ⟨mate z.val,hz⟩
+      have hzw : z ≠ w := fun he => (hAdj z.val).ne (congrArg Subtype.val he)
+      exact h ⟨⟨s(z,w),by simpa using hzw⟩,
+        (boundaryPattern_internalPair M A B Z z w hzw).mpr (hAdj z.val),by simp⟩
+    · rintro hz ⟨⟨p,hp⟩,hpP,hzP⟩
+      induction p using Sym2.inductionOn with
+      | hf x y =>
+        have hxy : x ≠ y := by simpa using hp
+        have ha := (boundaryPattern_internalPair M A B Z x y hxy).mp hpP
+        rcases Sym2.mem_iff.mp hzP with he | he
+        · rw [he] at hz
+          exact hz ((hUnique x.val y.val ha) ▸ y.property)
+        · rw [he] at hz
+          exact hz ((hUnique y.val x.val ha.symm) ▸ x.property)
+  have hUnion : A ∪ B ∪ Z = univ := union_compl _
+  have hMateX (z : ↥Z) (hz : mate z.val ∉ Z) :
+      mate z.val ∈ X ↔ (if P.assignedSecond z then b else a) = true := by
+    cases hs : P.assignedSecond z with
+    | false =>
+      obtain ⟨w,hw,hwAdj⟩ := (boundaryPattern_assignedFirst M A B Z hUnion hAB hM z
+        (fun y hy ha => hz ((hUnique z.val y ha) ▸ hy))).mp hs
+      have hm : mate z.val ∈ A := (hUnique z.val w hwAdj) ▸ hw
+      simpa only [hs,Bool.false_eq_true,ite_false] using hA _ hm
+    | true =>
+      obtain ⟨w,hw,hwAdj⟩ := (boundaryPattern_assignedSecond M A B Z z).mp hs
+      have hm : mate z.val ∈ B := (hUnique z.val w hwAdj) ▸ hw
+      simpa only [hs,ite_true] using hB _ hm
+  have hExt (z : ↥Z) (hz : mate z.val ∉ Z) :
+      boundaryCrosses X s(z.val,mate z.val) ↔
+        ((z ∈ T) ↔ (if P.assignedSecond z then b else a) = false) := by
+    rw [boundaryCrosses_mk,hT,hMateX z hz,Bool.not_eq_true]
+  have hInternal : (P.internalPairs.filter (fun p => boundaryCrosses T p.val)).card =
+      (F.filter inside).card := by
+    apply card_bij (fun p _ => Sym2.map Subtype.val p.val)
+    · rintro ⟨p,hp⟩ h
+      induction p using Sym2.inductionOn with
+      | hf x y =>
+        obtain ⟨hPair,hCut⟩ := mem_filter.mp h
+        have hxy : x ≠ y := by simpa using hp
+        have ha := (boundaryPattern_internalPair M A B Z x y hxy).mp hPair
+        rw [boundaryCrosses_mk,hT,hT] at hCut
+        refine mem_filter.mpr ⟨mem_filter.mpr ⟨mem_filter.mpr ⟨?_,x.val,by simp,x.property⟩,
+          (boundaryCrosses_mk X _ _).mpr hCut⟩,?_⟩
+        · simpa only [Sym2.map_mk,mem_edgeFinset,mem_edgeSet] using ha
+        · intro v hv
+          rcases Sym2.mem_iff.mp hv with rfl | rfl
+          · exact x.property
+          · exact y.property
+    · intro p _ q _ h
+      exact Subtype.ext (Sym2.map.injective Subtype.val_injective h)
+    · intro e he
+      induction e using Sym2.inductionOn with
+      | hf x y =>
+        obtain ⟨heF,heIn⟩ := mem_filter.mp he
+        obtain ⟨heE,heCut⟩ := mem_filter.mp heF
+        let u : ↥Z := ⟨x,heIn x (by simp)⟩
+        let v : ↥Z := ⟨y,heIn y (by simp)⟩
+        have ha : M.Adj x y := by simpa only [mem_edgeFinset,mem_edgeSet] using (mem_filter.mp heE).1
+        have huv : u ≠ v := fun heq => ha.ne (congrArg Subtype.val heq)
+        refine ⟨⟨s(u,v),by simpa using huv⟩,mem_filter.mpr ⟨
+          (boundaryPattern_internalPair M A B Z u v huv).mpr ha,?_⟩,rfl⟩
+        rw [boundaryCrosses_mk,hT,hT]
+        exact (boundaryCrosses_mk X x y).mp heCut
+  have hExternal : (univ.filter (fun z : ↥Z =>
+        (¬ ∃ p ∈ P.internalPairs, z ∈ p.val) ∧
+          ((z ∈ T) ↔ (if P.assignedSecond z then b else a) = false))).card =
+      (F.filter (fun e => ¬ inside e)).card := by
+    apply card_bij (fun z _ => s(z.val,mate z.val))
+    · intro z hz
+      obtain ⟨hu,hCross⟩ := (mem_filter.mp hz).2
+      have hm := (hAnn z).mp hu
+      refine mem_filter.mpr ⟨mem_filter.mpr ⟨mem_filter.mpr ⟨?_,z.val,by simp,z.property⟩,
+        (hExt z hm).mpr hCross⟩,fun h => hm (h _ (by simp))⟩
+      simpa only [mem_edgeFinset,mem_edgeSet] using hAdj z.val
+    · intro x hx y hy hxy
+      have hh : x.val ∈ s(y.val,mate y.val) := hxy ▸ (by simp : x.val ∈ s(x.val,mate x.val))
+      exact Subtype.ext ((Sym2.mem_iff.mp hh).resolve_right (fun h =>
+        (hAnn y).mp (mem_filter.mp hy).2.1 (h ▸ x.property)))
+    · intro e he
+      obtain ⟨⟨⟨heM,w,hwe,hwZ⟩,heX⟩,heForget⟩ :=
+        (mem_filter.mp he).imp_left (fun h => (mem_filter.mp h).imp_left mem_filter.mp)
+      let z : ↥Z := ⟨w,hwZ⟩
+      have heEq : s(z.val,mate z.val) = e := by
+        induction e using Sym2.inductionOn with
+        | hf x y =>
+          have ha : M.Adj x y := by simpa only [mem_edgeFinset,mem_edgeSet] using heM
+          change s(w,mate w) = s(x,y)
+          rcases Sym2.mem_iff.mp hwe with hw | hw
+          · rw [hw,← hUnique x y ha]
+          · rw [hw,← hUnique y x ha.symm,Sym2.eq_swap]
+      have hm : mate z.val ∉ Z := by
+        intro hmZ
+        apply heForget
+        rw [← heEq]
+        intro w hw
+        rcases Sym2.mem_iff.mp hw with rfl | rfl
+        · exact z.property
+        · exact hmZ
+      exact ⟨z,mem_filter.mpr ⟨mem_univ _,(hAnn z).mpr hm,(hExt z hm).mp (heEq ▸ heX)⟩,heEq⟩
+  have hF : F.card = (F.filter inside).card + (F.filter (fun e => ¬ inside e)).card :=
+    (card_filter_add_card_filter_not (s := F) inside).symm
+  have hIn {e : Sym2 V} (he : e ∈ J) (v : V) (hv : v ∈ e) : v ∈ A ∪ B := by
+    induction e using Sym2.inductionOn with
+    | hf x y =>
+      have ha : (M.between (A : Set V) (B : Set V)).Adj x y := by
+        simpa only [J,mem_edgeFinset,mem_edgeSet] using he
+      have hs := (between_adj.mp ha).2
+      rcases Sym2.mem_iff.mp hv with rfl | rfl
+      · exact hs.elim (fun h => mem_union_left _ h.1) (fun h => mem_union_right _ h.1)
+      · exact hs.elim (fun h => mem_union_right _ h.2) (fun h => mem_union_left _ h.2)
+  have hDis : Disjoint E K := by
+    apply Finset.disjoint_left.mpr
+    intro e he hk
+    obtain ⟨v,hv,hz⟩ := (mem_filter.mp he).2
+    exact (mem_compl.mp hz) (hIn (hK hk) v hv)
+  have hCutK : (K.filter (boundaryCrosses X)).card =
+      if a ≠ b ∧ P.joiningOdd = true then 1 else 0 := by
+    have hCross {e : Sym2 V} (he : e ∈ K) : boundaryCrosses X e ↔ a ≠ b := by
+      have hj := hK he
+      have heM : e ∈ M.edgeFinset := by
+        rw [mem_edgeFinset] at hj ⊢
+        exact edgeSet_mono between_le hj
+      exact (joining_edge_crossing M A B X a b hAB hA hB heM (hIn (hK he))).trans (and_iff_left (hK he))
+    have hKFilter : K.filter (boundaryCrosses X) = if a ≠ b then K else ∅ := by
+      ext e
+      by_cases he : e ∈ K
+      · by_cases hab : a ≠ b <;> simp [he,hCross he,hab]
+      · by_cases hab : a ≠ b <;> simp [he,hab]
+    have hb := boundaryPattern_joiningOdd M A B Z
+    change (P.joiningOdd = true ↔ Odd J.card) at hb
+    by_cases hab : a ≠ b
+    · rw [hKFilter,ite_eq_left hab,hParity]
+      by_cases ho : Odd J.card
+      · simp [hab,hb.mpr ho,Nat.odd_iff.mp ho]
+      · have hn : P.joiningOdd ≠ true := fun h => ho (hb.mp h)
+        simp [hab,hn,Nat.even_iff.mp (Nat.not_odd_iff_even.mp ho)]
+    · simp [hKFilter,hab]
+  have hUnion : (E ∪ K).filter (boundaryCrosses X) = F ∪ K.filter (boundaryCrosses X) :=
+    filter_union _ _ _
+  have hDis' : Disjoint F (K.filter (boundaryCrosses X)) :=
+    hDis.mono (filter_subset _ _) (filter_subset _ _)
+  rw [hUnion,card_union_of_disjoint hDis']
+  unfold boundaryPatternCut
+  change _ = (P.internalPairs.filter (fun p => boundaryCrosses T p.val)).card + _ + _
+  rw [hF,← hInternal,← hExternal,hCutK]
+  simp only [P]
+  congr!
+
 end Compression
 
 section Weights
