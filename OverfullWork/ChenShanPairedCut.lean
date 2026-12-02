@@ -93,9 +93,9 @@ private theorem symmetric_density_lower {V : Type u} [Fintype V] (G : SimpleGrap
 there is a balanced cut that splits every pair, keeps linear degree
 toward both sides, and is robust in both directions. The expansion
 margin is measured against the combined order of the two shores. -/
-theorem exists_paired_robust_cut (ν τ α : ℝ)
+theorem exists_paired_robust_cut_with_degree_counts (ν τ α : ℝ)
     (hν : 0 < ν) (hντ : ν ≤ τ) (hτ : 0 < τ) (hτCap : τ ≤ 1/8) (hα : 0 < α) :
-    ∃ η : ℝ, 0 < η ∧ ∃ N : ℕ,
+    ∃ η : ℝ, 0 < η ∧ ∀ δ : ℝ, 0 < δ → ∃ N : ℕ,
       ∀ {V : Type u} {P : Type v} [Fintype V] [Fintype P]
         (G : SimpleGraph V) [DecidableRel G.Adj] (pairing : (P × Bool) ≃ V),
         N ≤ Fintype.card V → ExpandsInside G ν τ univ →
@@ -103,7 +103,9 @@ theorem exists_paired_robust_cut (ν τ α : ℝ)
         ∃ A : Finset V, A.card = Fintype.card P ∧ Aᶜ.card = Fintype.card P ∧
           (∀ i, pairing (i,false) ∈ A ↔ pairing (i,true) ∈ Aᶜ) ∧
           (∀ v, α*(Fintype.card V:ℝ)/3 ≤ neighboursIn G A v ∧
-            α*(Fintype.card V:ℝ)/3 ≤ neighboursIn G Aᶜ v) ∧
+            α*(Fintype.card V:ℝ)/3 ≤ neighboursIn G Aᶜ v ∧
+            |(neighboursIn G A v:ℝ)-(G.degree v:ℝ)/2| < δ*Fintype.card V ∧
+            |(neighboursIn G Aᶜ v:ℝ)-(G.degree v:ℝ)/2| < δ*Fintype.card V) ∧
           ExpandsAcross G η (4*τ) A Aᶜ ∧ ExpandsAcross G η (4*τ) Aᶜ A := by
   let γ := ν/2
   let θ := min (1/16:ℝ) (min (ν/8000) (α/12))
@@ -135,10 +137,12 @@ theorem exists_paired_robust_cut (ν τ α : ℝ)
     ν τ α θ ε (d/16) d k hν hτ hα hθ hθCap (by linarith only [hθν,hν])
     hθα hε hεCap (by positivity) hεSmall hd.le hMargin
   have hC : 4*θ ≤ γ/1000 := by dsimp [γ]; linarith only [hθν]
-  obtain ⟨N₂,hCut⟩ := exists_paired_robust_cut_from_regular_clusters
-    α γ τ (4*θ) (d/2) (max 1 K) hα hγ hγτ hτCap (by positivity) hC (by positivity)
+  refine ⟨(d/2)*γ^2/200, by positivity, ?_⟩
+  intro δ hδ
+  obtain ⟨N₂,hCut⟩ := exists_paired_robust_cut_from_regular_clusters_with_degree_counts
+    α γ τ (4*θ) (d/2) δ (max 1 K) hδ hα hγ hγτ hτCap (by positivity) hC (by positivity)
     (by linarith only [hdOne]) (Nat.zero_lt_one.trans_le (le_max_left _ _))
-  refine ⟨(d/2)*γ^2/200, by positivity, max N₁ N₂, ?_⟩
+  refine ⟨max N₁ N₂, ?_⟩
   intro V P _ _ G _ pairing hn hRob hDegree
   have hDegreeIn (v : V) : DirectedRobustExpansion.inDegree (symmetricDigraph G) v = G.degree v := by
     rw [DirectedRobustExpansion.inDegree, cut_neighbours_symmetric, neighboursIn_eq_filter_card]
@@ -193,6 +197,25 @@ theorem exists_paired_robust_cut (ν τ α : ℝ)
   · have h := hDensity hReverse Y hY X hX hYL hXL
     rw [KLOS.incidences_comm G Y X] at h
     nlinarith only [h]
+
+theorem exists_paired_robust_cut (ν τ α : ℝ)
+    (hν : 0 < ν) (hντ : ν ≤ τ) (hτ : 0 < τ) (hτCap : τ ≤ 1/8) (hα : 0 < α) :
+    ∃ η : ℝ, 0 < η ∧ ∃ N : ℕ,
+      ∀ {V : Type u} {P : Type v} [Fintype V] [Fintype P]
+        (G : SimpleGraph V) [DecidableRel G.Adj] (pairing : (P × Bool) ≃ V),
+        N ≤ Fintype.card V → ExpandsInside G ν τ univ →
+        (∀ v, α*(Fintype.card V:ℝ) ≤ G.degree v) →
+        ∃ A : Finset V, A.card = Fintype.card P ∧ Aᶜ.card = Fintype.card P ∧
+          (∀ i, pairing (i,false) ∈ A ↔ pairing (i,true) ∈ Aᶜ) ∧
+          (∀ v, α*(Fintype.card V:ℝ)/3 ≤ neighboursIn G A v ∧
+            α*(Fintype.card V:ℝ)/3 ≤ neighboursIn G Aᶜ v) ∧
+          ExpandsAcross G η (4*τ) A Aᶜ ∧ ExpandsAcross G η (4*τ) Aᶜ A := by
+  obtain ⟨η,hη,hCut⟩ := exists_paired_robust_cut_with_degree_counts.{u,v} ν τ α hν hντ hτ hτCap hα
+  obtain ⟨N,hCut⟩ := hCut 1 (by norm_num)
+  refine ⟨η,hη,N,?_⟩
+  intro V P _ _ G _ pairing hn hRob hMin
+  obtain ⟨A,hA,hB,hPair,hDeg,hAB,hBA⟩ := hCut G pairing hn hRob hMin
+  exact ⟨A,hA,hB,hPair,fun v => ⟨(hDeg v).1,(hDeg v).2.1⟩,hAB,hBA⟩
 
 /-- A matching can prescribe some of the pairs in the robust cut.
 The free vertices are paired before applying Lemma 3.21. -/

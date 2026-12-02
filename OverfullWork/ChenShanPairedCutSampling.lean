@@ -183,7 +183,7 @@ theorem exists_balanced_paired_cut {V : Type*} [Fintype V]
 /-- The concentration part of Lemma 3.21. The prescribed pairs are
 split, all cluster counts are balanced within the stated error,
 and the crossing degree at every vertex is at least `αm/3`. -/
-theorem exists_balanced_pair_split_with_crossing_min {V : Type*} [Fintype V]
+theorem exists_balanced_pair_split_with_degree_counts {V : Type*} [Fintype V]
     (G : SimpleGraph V) [DecidableRel G.Adj] (pairing : (I × Bool) ≃ V) (X : J → Finset V)
     {α M D : ℝ} (hM : 0 < M) (hSize : (Fintype.card I:ℝ)/2 ≤ M)
     (hD : 0 ≤ D) (hDM : D ≤ 2*M) (hSmall : D ≤ α*(Fintype.card V:ℝ)/6)
@@ -194,7 +194,9 @@ theorem exists_balanced_pair_split_with_crossing_min {V : Type*} [Fintype V]
       (∀ j, |((X j ∩ A).card:ℝ)-(X j).card/2| < D ∧
         |((X j ∩ Aᶜ).card:ℝ)-(X j).card/2| < D) ∧
       (∀ v, α*(Fintype.card V:ℝ)/3 ≤ PrunedCore.neighboursIn G A v ∧
-        α*(Fintype.card V:ℝ)/3 ≤ PrunedCore.neighboursIn G Aᶜ v) := by
+        α*(Fintype.card V:ℝ)/3 ≤ PrunedCore.neighboursIn G Aᶜ v ∧
+          |(PrunedCore.neighboursIn G A v:ℝ)-(G.degree v:ℝ)/2| < D ∧
+          |(PrunedCore.neighboursIn G Aᶜ v:ℝ)-(G.degree v:ℝ)/2| < D) := by
   let Y : V ⊕ J → Finset V := Sum.elim (fun v => G.neighborFinset v) X
   have hBudget : (Fintype.card (V ⊕ J):ℝ)*(2*Real.exp (-(D^2/(4*M)))) < 1 := by
     simpa only [Fintype.card_sum,Nat.cast_add] using hUnion
@@ -212,12 +214,31 @@ theorem exists_balanced_pair_split_with_crossing_min {V : Type*} [Fintype V]
     simp [and_comm]
   rw [hRel A,hRel Aᶜ] at h
   exact ⟨by have hh := (abs_lt.mp h.1).1; linarith only [hh,hSmall,hMin v],
-    by have hh := (abs_lt.mp h.2).1; linarith only [hh,hSmall,hMin v]⟩
+    by have hh := (abs_lt.mp h.2).1; linarith only [hh,hSmall,hMin v],h.1,h.2⟩
+
+/-- The concentration part of Lemma 3.21. The prescribed pairs are
+split, all cluster counts are balanced within the stated error,
+and the crossing degree at every vertex is at least `αm/3`. -/
+theorem exists_balanced_pair_split_with_crossing_min {V : Type*} [Fintype V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] (pairing : (I × Bool) ≃ V) (X : J → Finset V)
+    {α M D : ℝ} (hM : 0 < M) (hSize : (Fintype.card I:ℝ)/2 ≤ M)
+    (hD : 0 ≤ D) (hDM : D ≤ 2*M) (hSmall : D ≤ α*(Fintype.card V:ℝ)/6)
+    (hMin : ∀ v, α*(Fintype.card V:ℝ) ≤ G.degree v)
+    (hUnion : ((Fintype.card V:ℝ)+Fintype.card J)*(2*Real.exp (-(D^2/(4*M)))) < 1) :
+    ∃ A : Finset V, A.card = Fintype.card I ∧ Aᶜ.card = Fintype.card I ∧
+      (∀ i, pairing (i,false) ∈ A ↔ pairing (i,true) ∈ Aᶜ) ∧
+      (∀ j, |((X j ∩ A).card:ℝ)-(X j).card/2| < D ∧
+        |((X j ∩ Aᶜ).card:ℝ)-(X j).card/2| < D) ∧
+      (∀ v, α*(Fintype.card V:ℝ)/3 ≤ PrunedCore.neighboursIn G A v ∧
+        α*(Fintype.card V:ℝ)/3 ≤ PrunedCore.neighboursIn G Aᶜ v) := by
+  obtain ⟨A,hA,hB,hPair,hTest,hDegree⟩ := exists_balanced_pair_split_with_degree_counts
+    G pairing X hM hSize hD hDM hSmall hMin hUnion
+  exact ⟨A,hA,hB,hPair,hTest,fun v => ⟨(hDegree v).1,(hDegree v).2.1⟩⟩
 
 /-- Choose a common cutoff before the graph and its pairing. For
 a linear family of tests the two-sided Chernoff bound pays for all
 cluster and vertex counts at once. -/
-theorem exists_uniform_balanced_pair_split
+theorem exists_uniform_balanced_pair_split_with_degree_counts
     (α ε : ℝ) (hα : 0 < α) (hε : 0 < ε) :
     ∃ N : ℕ, ∀ {V I J : Type*} [Fintype V] [Fintype I] [Fintype J]
       (G : SimpleGraph V) [DecidableRel G.Adj] (pairing : (I × Bool) ≃ V) (X : J → Finset V),
@@ -228,7 +249,9 @@ theorem exists_uniform_balanced_pair_split
         (∀ j, |((X j ∩ A).card:ℝ)-(X j).card/2| < ε*Fintype.card V ∧
           |((X j ∩ Aᶜ).card:ℝ)-(X j).card/2| < ε*Fintype.card V) ∧
         (∀ v, α*(Fintype.card V:ℝ)/3 ≤ PrunedCore.neighboursIn G A v ∧
-          α*(Fintype.card V:ℝ)/3 ≤ PrunedCore.neighboursIn G Aᶜ v) := by
+          α*(Fintype.card V:ℝ)/3 ≤ PrunedCore.neighboursIn G Aᶜ v ∧
+          |(PrunedCore.neighboursIn G A v:ℝ)-(G.degree v:ℝ)/2| < ε*Fintype.card V ∧
+          |(PrunedCore.neighboursIn G Aᶜ v:ℝ)-(G.degree v:ℝ)/2| < ε*Fintype.card V) := by
   let δ := min ε (min (α/6) (1/2))
   have hδ : 0 < δ := lt_min hε (lt_min (div_pos hα (by norm_num)) (by norm_num))
   have hδε : δ ≤ ε := min_le_left _ _
@@ -277,12 +300,36 @@ theorem exists_uniform_balanced_pair_split
     rw [← mul_assoc,← div_eq_mul_inv]
     exact (div_lt_one (Real.exp_pos _)).mpr (hNum.trans_lt hExp)
   obtain ⟨A,hA,hB,hSplit,hTests,hDegrees⟩ :=
-    exists_balanced_pair_split_with_crossing_min G pairing X (M := n/4) (D := δ*n)
+    exists_balanced_pair_split_with_degree_counts G pairing X (M := n/4) (D := δ*n)
       (by positivity) hPair.le (by positivity)
       (by have h := mul_le_mul_of_nonneg_right hδHalf hn.le; linarith only [h])
       (by have h := mul_le_mul_of_nonneg_right hδα hn.le; linarith only [h])
       hMin hUnion
   have hRelax := mul_le_mul_of_nonneg_right hδε hn.le
-  exact ⟨A,hA,hB,hSplit,fun j => ⟨(hTests j).1.trans_le hRelax,(hTests j).2.trans_le hRelax⟩,hDegrees⟩
+  exact ⟨A,hA,hB,hSplit,fun j => ⟨(hTests j).1.trans_le hRelax,(hTests j).2.trans_le hRelax⟩,fun v =>
+    ⟨(hDegrees v).1,(hDegrees v).2.1,(hDegrees v).2.2.1.trans_le hRelax,
+      (hDegrees v).2.2.2.trans_le hRelax⟩⟩
+
+/-- Choose a common cutoff before the graph and its pairing. For
+a linear family of tests the two-sided Chernoff bound pays for all
+cluster and vertex counts at once. -/
+theorem exists_uniform_balanced_pair_split
+    (α ε : ℝ) (hα : 0 < α) (hε : 0 < ε) :
+    ∃ N : ℕ, ∀ {V I J : Type*} [Fintype V] [Fintype I] [Fintype J]
+      (G : SimpleGraph V) [DecidableRel G.Adj] (pairing : (I × Bool) ≃ V) (X : J → Finset V),
+      N ≤ Fintype.card V → Fintype.card J ≤ Fintype.card V →
+      (∀ v, α*(Fintype.card V:ℝ) ≤ G.degree v) →
+      ∃ A : Finset V, A.card = Fintype.card I ∧ Aᶜ.card = Fintype.card I ∧
+        (∀ i, pairing (i,false) ∈ A ↔ pairing (i,true) ∈ Aᶜ) ∧
+        (∀ j, |((X j ∩ A).card:ℝ)-(X j).card/2| < ε*Fintype.card V ∧
+          |((X j ∩ Aᶜ).card:ℝ)-(X j).card/2| < ε*Fintype.card V) ∧
+        (∀ v, α*(Fintype.card V:ℝ)/3 ≤ PrunedCore.neighboursIn G A v ∧
+          α*(Fintype.card V:ℝ)/3 ≤ PrunedCore.neighboursIn G Aᶜ v) := by
+  obtain ⟨N,hCut⟩ := exists_uniform_balanced_pair_split_with_degree_counts α ε hα hε
+  refine ⟨N,?_⟩
+  intro V I J _ _ _ G _ pairing X hN hJ hMin
+  obtain ⟨A,hA,hB,hPair,hTest,hDegrees⟩ := hCut G pairing X hN hJ hMin
+  exact ⟨A,hA,hB,hPair,hTest,fun v => ⟨(hDegrees v).1,(hDegrees v).2.1⟩⟩
+
 
 end OverfullWork.ChenShan

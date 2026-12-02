@@ -218,8 +218,8 @@ theorem paired_cut_expands_of_reduced_graph
 graph, the paired cut of Lemma 3.21 is robust in both directions.
 The common vertex cutoff depends on the fixed upper bound on the
 number of clusters. -/
-theorem exists_paired_robust_cut_from_regular_clusters
-    (α γ τ ε d : ℝ) (TMax : ℕ)
+theorem exists_paired_robust_cut_from_regular_clusters_with_degree_counts
+    (α γ τ ε d δ : ℝ) (TMax : ℕ) (hδ : 0 < δ)
     (hα : 0 < α) (hγ : 0 < γ) (hγτ : γ ≤ τ) (hτ : τ ≤ 1/8)
     (hε : 0 < ε) (hεγ : ε ≤ γ/1000) (hd : 0 < d) (hdOne : d ≤ 1) (hMax : 0 < TMax) :
     ∃ N : ℕ, ∀ {V I P : Type*} [Fintype V] [Fintype I] [Fintype P]
@@ -237,12 +237,14 @@ theorem exists_paired_robust_cut_from_regular_clusters
       ∃ A : Finset V, A.card = Fintype.card P ∧ Aᶜ.card = Fintype.card P ∧
         (∀ i, pairing (i,false) ∈ A ↔ pairing (i,true) ∈ Aᶜ) ∧
         (∀ v, α*(Fintype.card V:ℝ)/3 ≤ neighboursIn G A v ∧
-          α*(Fintype.card V:ℝ)/3 ≤ neighboursIn G Aᶜ v) ∧
+          α*(Fintype.card V:ℝ)/3 ≤ neighboursIn G Aᶜ v ∧
+          |(neighboursIn G A v:ℝ)-(G.degree v:ℝ)/2| < δ*Fintype.card V ∧
+          |(neighboursIn G Aᶜ v:ℝ)-(G.degree v:ℝ)/2| < δ*Fintype.card V) ∧
         ExpandsAcross G (d*γ^2/200) (4*τ) A Aᶜ ∧
         ExpandsAcross G (d*γ^2/200) (4*τ) Aᶜ A := by
-  let ζ := ε/(2*(TMax:ℝ))
-  have hζ : 0 < ζ := by dsimp [ζ]; positivity
-  obtain ⟨N,hRandom⟩ := exists_uniform_balanced_pair_split α ζ hα hζ
+  let ζ := min δ (ε/(2*(TMax:ℝ)))
+  have hζ : 0 < ζ := lt_min hδ (by positivity)
+  obtain ⟨N,hRandom⟩ := exists_uniform_balanced_pair_split_with_degree_counts α ζ hα hζ
   refine ⟨N,?_⟩
   intro V I P _ _ _ G _ R _ pairing cluster w hn htLow htHigh hw hSize hDis hCover hMin hRobust hDense
   let m := (Fintype.card V:ℝ)
@@ -272,7 +274,9 @@ theorem exists_paired_robust_cut_from_regular_clusters
   have hζm : ζ*m ≤ ε*(w:ℝ) := by
     have h := mul_le_mul_of_nonneg_left hTM (show (0:ℝ) ≤ w from Nat.cast_nonneg _)
     have hh : m ≤ 2*(TMax:ℝ)*(w:ℝ) := by nlinarith only [hHalf,h]
-    dsimp only [ζ]
+    have hζ' := mul_le_mul_of_nonneg_right (min_le_right δ (ε/(2*(TMax:ℝ))))
+      (show 0 ≤ m from Nat.cast_nonneg _)
+    refine hζ'.trans ?_
     rw [div_mul_eq_mul_div]
     apply (div_le_iff₀ (by positivity : 0 < 2*(TMax:ℝ))).mpr
     nlinarith only [mul_le_mul_of_nonneg_left hh hε.le]
@@ -307,7 +311,10 @@ theorem exists_paired_robust_cut_from_regular_clusters
     have hb := abs_lt.mp h.2
     exact ⟨by nlinarith only [ha.1,hζm],by nlinarith only [ha.2,hζm],
       by nlinarith only [hb.1,hζm],by nlinarith only [hb.2,hζm]⟩
-  refine ⟨A,hA,hB,hPair,hDeg,?_,?_⟩
+  have hζδ := mul_le_mul_of_nonneg_right (min_le_left δ (ε/(2*(TMax:ℝ))))
+    (show 0 ≤ m from Nat.cast_nonneg _)
+  refine ⟨A,hA,hB,hPair,fun v => ⟨(hDeg v).1,(hDeg v).2.1,
+    (hDeg v).2.2.1.trans_le hζδ,(hDeg v).2.2.2.trans_le hζδ⟩,?_,?_⟩
   · exact paired_cut_expands_of_reduced_graph G R cluster hDis A w hγ hγτ hτ hε.le hεγ
       hd.le hdOne hw hCell hSize hCover hA' (fun i => (hBounds i).2.2.1)
       (fun i => (hBounds i).2.1) hRange hRobust hDense
@@ -316,5 +323,36 @@ theorem exists_paired_robust_cut_from_regular_clusters
     have h := paired_cut_expands_of_reduced_graph G R cluster hDis Aᶜ w hγ hγτ hτ hε.le hεγ
       hd.le hdOne hw hCell hSize hCover hB' hLow (fun i => (hBounds i).2.2.2) hRange hRobust hDense
     simpa only [compl_compl] using h
+
+theorem exists_paired_robust_cut_from_regular_clusters
+    (α γ τ ε d : ℝ) (TMax : ℕ)
+    (hα : 0 < α) (hγ : 0 < γ) (hγτ : γ ≤ τ) (hτ : τ ≤ 1/8)
+    (hε : 0 < ε) (hεγ : ε ≤ γ/1000) (hd : 0 < d) (hdOne : d ≤ 1) (hMax : 0 < TMax) :
+    ∃ N : ℕ, ∀ {V I P : Type*} [Fintype V] [Fintype I] [Fintype P]
+      (G : SimpleGraph V) [DecidableRel G.Adj] (R : SimpleGraph I) [DecidableRel R.Adj]
+      (pairing : (P × Bool) ≃ V) (cluster : I → Finset V) (w : ℕ),
+      N ≤ Fintype.card V → max 2 ⌈100/γ⌉₊ ≤ Fintype.card I → Fintype.card I ≤ TMax →
+      0 < w → (∀ i, (cluster i).card = w) →
+      (Pairwise fun i j => Disjoint (cluster i) (cluster j)) →
+      ((univ.biUnion cluster)ᶜ.card:ℝ) ≤ ε*Fintype.card V →
+      (∀ v, α*(Fintype.card V:ℝ) ≤ G.degree v) →
+      ExpandsInside R γ (2*τ) univ →
+      (∀ i j, R.Adj i j → ∀ X ⊆ cluster i, ∀ Y ⊆ cluster j,
+        γ*(w:ℝ)/20 ≤ X.card → γ*(w:ℝ)/20 ≤ Y.card →
+        d*(X.card:ℝ)*(Y.card:ℝ) ≤ (incidences G X Y:ℝ)) →
+      ∃ A : Finset V, A.card = Fintype.card P ∧ Aᶜ.card = Fintype.card P ∧
+        (∀ i, pairing (i,false) ∈ A ↔ pairing (i,true) ∈ Aᶜ) ∧
+        (∀ v, α*(Fintype.card V:ℝ)/3 ≤ neighboursIn G A v ∧
+          α*(Fintype.card V:ℝ)/3 ≤ neighboursIn G Aᶜ v) ∧
+        ExpandsAcross G (d*γ^2/200) (4*τ) A Aᶜ ∧
+        ExpandsAcross G (d*γ^2/200) (4*τ) Aᶜ A := by
+  obtain ⟨N,hCut⟩ := exists_paired_robust_cut_from_regular_clusters_with_degree_counts
+    α γ τ ε d 1 TMax (by norm_num) hα hγ hγτ hτ hε hεγ hd hdOne hMax
+  refine ⟨N,?_⟩
+  intro V I P _ _ _ G _ R _ pairing cluster w hn htLow htHigh hw hSize hDis hCover hMin hRob hDense
+  obtain ⟨A,hA,hB,hPair,hDeg,hAB,hBA⟩ :=
+    hCut G R pairing cluster w hn htLow htHigh hw hSize hDis hCover hMin hRob hDense
+  exact ⟨A,hA,hB,hPair,fun v => ⟨(hDeg v).1,(hDeg v).2.1⟩,hAB,hBA⟩
+
 
 end OverfullWork.ChenShan

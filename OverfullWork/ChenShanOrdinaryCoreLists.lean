@@ -91,6 +91,31 @@ theorem colouring_avoids_exterior_of_ordinaryCoreLists (G : SimpleGraph V)
     intro e _
     exact hZero i e (Or.inl hi)
 
+/-- Apply the simple-graph list-coloring input of Lemma 5.14 to the
+palette in (5.16), while keeping the prescribed exterior colors. -/
+theorem ordinary_core_colouring_of_list_theorem (G : SimpleGraph V) [DecidableRel G.Adj]
+    (palette : Finset (Fin k)) (forbidden : V → Finset (Fin k))
+    (a : ℕ) (η : ℝ) (hη : 0 ≤ η) (hForbidden : ∀ v, (forbidden v).card ≤ a)
+    (hSize : (1+η)*((G.maxDegree:ℝ)+1) ≤ (palette.card:ℝ)-2*a)
+    (hList : ∀ L : G.edgeSet → Finset (Fin k),
+      (∀ e, (1+η)*((G.maxDegree:ℝ)+1) ≤ ((L e).card:ℝ)) →
+      ∃ C : G.lineGraph.Coloring (Fin k), ∀ e, C e ∈ L e) :
+    ∃ B : (ofSimpleGraph G).EdgeColoring k,
+      AvoidsColourBlocks B (fun i => univ.filter (fun v => i ∈ forbidden v)) ∧
+      ∀ i ∉ palette, B.colourMass i = 0 := by
+  have hNat : 2*a ≤ palette.card := by
+    exact_mod_cast (show (2:ℝ)*(a:ℝ) ≤ palette.card by
+      linarith only [hSize,mul_nonneg (show 0 ≤ 1+η by positivity)
+        (show 0 ≤ (G.maxDegree:ℝ)+1 by positivity)])
+  let L (e : G.edgeSet) := ordinaryCoreList palette forbidden e.val
+  have hBound (e : G.edgeSet) : (1+η)*((G.maxDegree:ℝ)+1) ≤ ((L e).card:ℝ) := by
+    have h : ((palette.card-2*a:ℕ):ℝ) ≤ (L e).card := by
+      exact_mod_cast ordinaryCoreList_card_lower palette forbidden a hForbidden e.val
+    rw [Nat.cast_sub hNat,Nat.cast_mul,Nat.cast_ofNat] at h
+    exact hSize.trans h
+  obtain ⟨C,hC⟩ := hList L hBound
+  exact colouring_avoids_exterior_of_ordinaryCoreLists G palette forbidden C hC
+
 /-- The colors used by the exterior at a core vertex are counted
 exactly by the exterior degree. -/
 theorem exterior_forbidden_colours_card {M : MultiGraph V} (C : M.EdgeColoring k) (v : V) :
