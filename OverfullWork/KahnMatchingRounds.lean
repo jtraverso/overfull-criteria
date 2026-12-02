@@ -103,6 +103,32 @@ theorem colourable_of_matching_rounds (conflict : E → E → Prop) (hSymm : Std
         (hF _ hi) d hd hProper
   simpa only [Nat.sub_self] using hBack n le_rfl
 
+omit [Fintype C] in
+/-- Kahn's terminal marginal test guarantees that each residual list
+is larger than the number of residual edges that conflict with it. -/
+theorem residual_lists_exceed_conflicts
+    (conflict : E → E → Prop) (hSymm : Std.Symm conflict)
+    (U : Finset E) (L : E → Finset C) (activity : C → E → ℝ)
+    (hAct : ∀ c e, 0 ≤ activity c e) (n : ℕ) (K T : ℝ)
+    (hK : 0 < K) (hT : 0 < T)
+    (hSmall : 4*K*Real.exp (-(n:ℝ)) < Real.exp (-1))
+    (hConflict : ∀ e ∈ U, ((((U.erase e).filter (conflict e)).card:ℝ)) ≤
+      4*Real.exp (-(n:ℝ))*T)
+    (hCap : ∀ e ∈ U, ∀ c ∈ L e, activity c e ≤ K/T)
+    (hMass : ∀ e ∈ U, Real.exp (-1) ≤
+      ∑ c ∈ L e, marginal conflict (activity c) (U.filter fun f => c ∈ L f) e) :
+    ∀ e ∈ U, ((U.erase e).filter (conflict e)).card < (L e).card := by
+  intro e he
+  let d := ((U.erase e).filter (conflict e)).card
+  apply list_card_gt_of_residual_marginals conflict hSymm (U) (L) activity hAct (K/T)
+    (div_pos hK hT) d e (hCap e he)
+  have hPay := mul_le_mul_of_nonneg_right (hConflict e he) (div_nonneg hK.le hT.le)
+  have hProduct : 4*Real.exp (-(n:ℝ))*T*(K/T) = 4*K*Real.exp (-(n:ℝ)) := by
+    field_simp [hT.ne']
+  rw [hProduct] at hPay
+  exact (hPay.trans_lt hSmall).trans_le (hMass e he)
+
+
 /-- The final test in Kahn §3, applied after any number of compatible
 rounds. Each conflict bound is twice the residual degree bound. -/
 theorem colourable_of_matching_rounds_and_terminal_mass
@@ -123,14 +149,7 @@ theorem colourable_of_matching_rounds_and_terminal_mass
       (∀ e ∈ U 0, ∃ j ∈ L 0 e, c e = some j) ∧
       (∀ e ∈ U 0, ∀ f ∈ U 0, e ≠ f → conflict e f → c e ≠ c f) := by
   apply colourable_of_matching_rounds conflict hSymm U L F n hF hU hL
-  intro e he
-  let d := (((U n).erase e).filter (conflict e)).card
-  apply list_card_gt_of_residual_marginals conflict hSymm (U n) (L n) activity hAct (K/T)
-    (div_pos hK hT) d e (hCap e he)
-  have hPay := mul_le_mul_of_nonneg_right (hConflict e he) (div_nonneg hK.le hT.le)
-  have hProduct : 4*Real.exp (-(n:ℝ))*T*(K/T) = 4*K*Real.exp (-(n:ℝ)) := by
-    field_simp [hT.ne']
-  rw [hProduct] at hPay
-  exact (hPay.trans_lt hSmall).trans_le (hMass e he)
+  exact residual_lists_exceed_conflicts conflict hSymm (U n) (L n) activity hAct n K T
+    hK hT hSmall hConflict hCap hMass
 
 end OverfullWork.Kahn

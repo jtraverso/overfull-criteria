@@ -3,6 +3,7 @@ module
 public import OverfullWork.ChenShanBlockedColourBalance
 public import OverfullWork.SimpleColouringBridge
 public import OverfullWork.MissingPairs
+public import OverfullWork.KahnAsymptoticSimple
 
 @[expose] public section
 
@@ -10,6 +11,8 @@ namespace OverfullWork.ChenShan
 
 open Finset SimpleGraph MultiGraph
 open scoped Classical
+
+universe u
 
 variable {V : Type*} [Fintype V] [DecidableEq V] {k : ℕ}
 
@@ -171,5 +174,25 @@ theorem exterior_block_budget_of_equitable {M : MultiGraph V}
   have hTwo : k*2 = 2*k := Nat.mul_comm _ _
   rw [hTwo] at hWhole
   exact hWhole.trans (Nat.add_le_add_right hBound _)
+
+/-- Step 1 of Lemma 5.15, with the two remaining probabilistic
+inputs to Kahn's simple-graph list theorem stated explicitly. -/
+theorem ordinary_core_colouring_of_kahn_inputs {W : Type u}
+    (hAvoidance : Kahn.UniformSimpleAvoidance.{u}) (hRound : Kahn.SimpleListRound.{u,0})
+    (η : ℝ) (hη : 0 < η) :
+    ∃ Δ₀ : ℕ, 0 < Δ₀ ∧
+      ∀ [Fintype W] [DecidableEq W] (G : SimpleGraph W) [DecidableRel G.Adj]
+        (palette : Finset (Fin k)) (forbidden : W → Finset (Fin k)) (a : ℕ),
+        Δ₀ ≤ G.maxDegree →
+        (∀ v, (forbidden v).card ≤ a) →
+        (1+η)*((G.maxDegree:ℝ)+1) ≤ (palette.card:ℝ)-2*a →
+        ∃ B : (ofSimpleGraph G).EdgeColoring k,
+          AvoidsColourBlocks B (fun i => univ.filter (fun v => i ∈ forbidden v)) ∧
+          ∀ i ∉ palette, B.colourMass i = 0 := by
+  obtain ⟨Δ₀,hΔ₀,hList⟩ := Kahn.asymptotic_simple_list_colouring hAvoidance hRound η hη
+  refine ⟨Δ₀,hΔ₀,?_⟩
+  intro _ _ G _ palette forbidden a hΔ hForbidden hSize
+  exact ordinary_core_colouring_of_list_theorem G palette forbidden a η hη.le hForbidden hSize
+    (fun L => hList W (Fin k) G L hΔ)
 
 end OverfullWork.ChenShan
