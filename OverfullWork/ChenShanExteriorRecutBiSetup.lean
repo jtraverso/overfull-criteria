@@ -110,6 +110,7 @@ def ExteriorRecutBiSetup
   ∃ (g : Equiv.Perm (Copy (Fin f) I)) (tail : Copy (Fin f) I → List (Copy (Fin f) I))
     (walk : RefinedBiUniversalWalk R₁ g (L+1) (chordSource g tail) (chordTarget tail)
       (fun j => R.side (proj j.1))),
+    R.side start = false ∧
     (∀ b, g b = next s (finRotate f) start b) ∧
     RecutBiSetupCertificate (T := T) (Q := Q) s start R.side tail walk (H.comap emb) side
       (R.shore false ∪ R.shore true) emb labels large endsInCore active
@@ -231,7 +232,7 @@ theorem FixedDensityRecut.finalize_sampled_biSetup
       hSides hCross hMargins hη hDensity hProfile hProfMax hCleanMax hN hAnchored
   unfold ExteriorRecutBiSetup
   intro q₀ shore₀ role₀ cutoff E large endsInCore active rep s R₀ proj R₁
-  refine ⟨g,tail,walk,hNext,?_⟩
+  refine ⟨g,tail,walk,start.property,hNext,?_⟩
   exact hReserves.to_biSetup s start R.side tail walk (H.comap emb) side
     (R.shore false ∪ R.shore true) emb labels₀ ω (4+(z:ℝ)) ((4+(z:ℝ))/R.h) weightError εFinal d₀
     hSide hBip hSame hNext hReq hRoute hCross large endsInCore active
@@ -445,7 +446,7 @@ theorem SampledRecutBiSetup.exists_matching_families
   let role := exteriorPaletteRole A B low pref
   have hPalette' : ExteriorPaletteCertificate q z k (β/2) θmin θ₀ δ N A B
       θ low balanced colour k₁ k₂ P := hPalette
-  obtain ⟨g,tail,walk,hNext,parts,m,F,hPartsDisjoint,hPartsCover,hPartsSide,hPartsSize,hCells,_,hReserves⟩ := hExterior
+  obtain ⟨g,tail,walk,hStartSide,hNext,parts,m,F,hPartsDisjoint,hPartsCover,hPartsSide,hPartsSize,hCells,_,hReserves⟩ := hExterior
   let coreOrder := Fintype.equivFin (R.shore false ∪ R.shore true : Finset W)
   let order : LinearOrder (R.shore false ∪ R.shore true : Finset W) :=
     LinearOrder.lift' coreOrder coreOrder.injective
@@ -512,7 +513,7 @@ theorem SampledRecutBiSetup.exists_matching_families
   have hCard : ∀ i, (P i).card = Sum.elim (fun _ => k₁) (fun _ => k₂) i := by
     obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,hSizes',_⟩ := hPalette
     exact fun i => (hSizes' i).2
-  refine ⟨P,block,start,labels₀,low,θ,cap,rfl,⟨k₁,k₂,hSizes,hCard⟩,?_,g,tail,walk,hNext,parts,m,F,
+  refine ⟨P,block,start,labels₀,low,θ,cap,rfl,⟨k₁,k₂,hSizes,hCard⟩,?_,g,tail,walk,hStartSide,hNext,parts,m,F,
     hPartsDisjoint,hPartsCover,hPartsSide,hPartsSize,hCells,?_,hReserves⟩
   · intro i
     simpa only [hLabelMap] using hBlock i
