@@ -59,4 +59,37 @@ theorem ordinary_reserve_history_budget_of_two_orders
   apply Real.exp_le_exp.mpr
   exact (div_le_iff₀ hn).mpr (by nlinarith only [mul_le_mul_of_nonneg_left hRounds hC])
 
+/-- Preserve the exponential reserve bound when a new round is
+chosen after observing the current prefix. -/
+theorem ordinary_reserve_envelope_step {n ε C T T' : ℝ} {s : ℕ}
+    (hn : 0 < n) (hε : 0 ≤ ε) (hC : 0 ≤ C)
+    (hT : T ≤ (Real.exp (C*(s:ℝ)/n)-1)*(ε*n^2))
+    (hStep : T' ≤ T+C*(ε*n+T/n)) :
+    T' ≤ (Real.exp (C*((s+1:ℕ):ℝ)/n)-1)*(ε*n^2) := by
+  let B := ε*n^2
+  let a := C/n
+  have hB : 0 ≤ B := mul_nonneg hε (sq_nonneg n)
+  have ha : 0 ≤ a := div_nonneg hC hn.le
+  have hScale : a*B = C*(ε*n) := by dsimp [a,B]; field_simp [hn.ne']
+  have hRewrite : C*(T/n) = a*T := by dsimp [a]; ring
+  have hGrow : T'+B ≤ (1+a)*(T+B) := by
+    rw [mul_add,hRewrite] at hStep
+    nlinarith only [hStep,hScale]
+  have hExp : 1+a ≤ Real.exp a := by simpa only [add_comm] using Real.add_one_le_exp a
+  have hB' : T+B ≤ Real.exp (a*(s:ℝ))*B := by
+    change T ≤ (Real.exp (C*(s:ℝ)/n)-1)*B at hT
+    rw [show C*(s:ℝ)/n = a*(s:ℝ) by dsimp [a]; ring] at hT
+    nlinarith only [hT]
+  have hSum := calc
+    T'+B ≤ (1+a)*(T+B) := hGrow
+    _ ≤ (1+a)*(Real.exp (a*(s:ℝ))*B) := mul_le_mul_of_nonneg_left hB' (by positivity)
+    _ ≤ Real.exp a*(Real.exp (a*(s:ℝ))*B) := mul_le_mul_of_nonneg_right hExp (by positivity)
+    _ = Real.exp (C*((s+1:ℕ):ℝ)/n)*B := by
+      rw [← mul_assoc,← Real.exp_add]
+      congr 2
+      push_cast
+      dsimp [a]
+      ring
+  nlinarith only [hSum]
+
 end OverfullWork.ChenShan
