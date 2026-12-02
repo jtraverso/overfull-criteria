@@ -619,6 +619,87 @@ structure SpecialFactorTargetBounds (ℓ s n mass b : ℕ) (d : ℝ) : Prop wher
 
 /-- The quantitative part of (5.12) for the actual fine and coarse
 scales. The lower fractions bound the rounded round counts from
+below. One threshold works across both families and all reduced orders
+up to the supplied bound. -/
+theorem exists_uniform_fine_coarse_targets_of_paper_scales
+    (T f refinement : ℕ) (d μfine μcoarse : ℝ)
+    (hT : 0 < T) (hf : 0 < f) (hRef : 0 < refinement)
+    (hd : 0 < d) (hμfine : 0 < μfine) (hμcoarse : 0 < μcoarse) :
+    ∃ δ N : ℝ, 0 < δ ∧ 0 < N ∧
+      ∀ t : ℕ, 0 < t → t ≤ T → 512 ≤ d^2*(t:ℝ) →
+      ∀ m mcl a r₁ r₂ r r₃ rDiamond blockFine blockCoarse massFine massCoarse : ℕ,
+        N ≤ (m:ℝ) → (a:ℝ) ≤ δ*m →
+        2*m = t*mcl → refinement ∣ mcl →
+        r₃*(f*refinement) = r*f*t → r*t^2 ≤ mcl →
+        rDiamond+(f*refinement-1)*r₃ = r₁+r₂+r →
+        100*(r₂+r+f*refinement*r₃) ≤ r₁ → (r₁:ℝ) ≤ d^2*mcl/1024 →
+        μfine*m ≤ (r₃:ℝ) → μcoarse*m ≤ (rDiamond:ℝ) →
+        blockFine*(f*refinement) ≤ m → blockCoarse*7 ≤ m →
+        massFine ≤ blockFine*a → massCoarse ≤ blockCoarse*a →
+        ∃ bFine bCoarse : ℕ,
+          SpecialFactorTargetBounds (t/(2*f)) r₃ (mcl/refinement) massFine bFine d ∧
+          SpecialFactorTargetBounds (t/14) rDiamond mcl massCoarse bCoarse d := by
+  let ν : ℝ := 2/((T:ℝ)*refinement)
+  let cf : ℝ := 1/((f*refinement:ℕ)*μfine)
+  let cc : ℝ := 1/(7*μcoarse)
+  have hν : 0 < ν := by dsimp [ν]; positivity
+  have hC : 0 ≤ max cf cc := le_max_of_le_right (by dsimp [cc]; positivity)
+  obtain ⟨δ,N,hδ,hN,hUniform⟩ :=
+    exists_special_factor_uniform_error_bounds d ν (max cf cc) T hd hν hC
+  refine ⟨δ,N,hδ,hN,?_⟩
+  intro t ht htBound hFineDensity m mcl a r₁ r₂ r r₃ rDiamond blockFine blockCoarse massFine massCoarse
+    hm ha hCore hDiv hR₃ hr hDiamond hBudget hr₁ hLoFine hLoCoarse hBlockF hBlockC hMassF hMassC
+  let n := mcl/refinement
+  have hSize : refinement*n = mcl := by
+    dsimp [n]
+    rw [Nat.mul_comm, Nat.div_mul_cancel hDiv]
+  have hnExact : (2/((t:ℝ)*refinement))*m = (n:ℝ) := by
+    have hCoreR : 2*(m:ℝ) = (t:ℝ)*mcl := by exact_mod_cast hCore
+    have hSizeR : (refinement:ℝ)*n = mcl := by exact_mod_cast hSize
+    rw [div_mul_eq_mul_div]
+    apply (div_eq_iff (show (t:ℝ)*refinement ≠ 0 by positivity)).mpr
+    rw [hCoreR, ← hSizeR]
+    ring
+  have htReal : (t:ℝ) ≤ T := by exact_mod_cast htBound
+  have hRefReal : (0:ℝ) ≤ refinement := Nat.cast_nonneg _
+  have hνLe : ν ≤ 2/((t:ℝ)*refinement) :=
+    div_le_div_of_nonneg_left (by norm_num) (by positivity)
+      (mul_le_mul_of_nonneg_right htReal hRefReal)
+  have hnFine : ν*m ≤ (n:ℝ) :=
+    (mul_le_mul_of_nonneg_right hνLe (Nat.cast_nonneg _)).trans_eq hnExact
+  have hnCoarse : ν*m ≤ (mcl:ℝ) :=
+    hnFine.trans (by exact_mod_cast Nat.div_le_self mcl refinement)
+  have hmPos : 0 < (m:ℝ) := hN.trans_le hm
+  have hfPos : 0 < r₃ := by
+    exact_mod_cast (mul_pos hμfine hmPos).trans_le hLoFine
+  have hcPos : 0 < rDiamond := by
+    exact_mod_cast (mul_pos hμcoarse hmPos).trans_le hLoCoarse
+  have hRatioF : (blockFine:ℝ) ≤ cf*r₃ :=
+    special_factor_block_ratio m blockFine r₃ (f*refinement) μfine
+      hμfine (Nat.mul_pos hf hRef) hBlockF hLoFine
+  have hRatioC : (blockCoarse:ℝ) ≤ cc*rDiamond :=
+    special_factor_block_ratio m blockCoarse rDiamond 7 μcoarse hμcoarse
+      (by decide) hBlockC hLoCoarse
+  obtain ⟨hErrorF,hLargeF⟩ := hUniform m n (t/(2*f)) a hm hnFine
+    ((Nat.div_le_self _ _).trans htBound) ha cf (le_max_left _ _)
+  obtain ⟨hErrorC,hLargeC⟩ := hUniform m mcl (t/14) a hm hnCoarse
+    ((Nat.div_le_self _ _).trans htBound) ha cc (le_max_right _ _)
+  have hRoundsF := special_factor_fine_round_bound r t mcl refinement n r₃ d hRef hSize
+    (special_factor_fine_round_identity r t f refinement r₃ hf hR₃) hr hFineDensity
+  have hRoundsC := (special_factor_coarse_round_bounds r₁ r₂ r r₃ rDiamond
+    (f*refinement) mcl d hDiamond hBudget hr₁).2.2
+  obtain ⟨bF,hF₁,hF₂,hF₃⟩ := exists_special_factor_target_of_class_bound (t/(2*f)) r₃ n massFine d
+    (special_factor_class_margin_of_small_error (t/(2*f)) r₃ n massFine blockFine a d cf
+      hfPos hMassF hRatioF hErrorF hLargeF) hRoundsF
+  obtain ⟨bC,hC₁,hC₂,hC₃⟩ := exists_special_factor_target_of_class_bound (t/14) rDiamond mcl massCoarse d
+    (special_factor_class_margin_of_small_error (t/14) rDiamond mcl massCoarse blockCoarse a d cc
+      hcPos hMassC hRatioC hErrorC hLargeC) hRoundsC
+  exact ⟨bF,bC,
+    ⟨by linarith only [hLargeF,Nat.cast_nonneg (α := ℝ) (t/(2*f))],hRoundsF,hF₁,hF₂,hF₃⟩,
+    ⟨by linarith only [hLargeC,Nat.cast_nonneg (α := ℝ) (t/14)],hRoundsC,hC₁,hC₂,hC₃⟩⟩
+
+/-- The quantitative part of (5.12) for the actual fine and coarse
+scales. The lower fractions bound the rounded round counts from
 below. The large-order and small-error thresholds are common to
 both families once t and the positive parameters are fixed. -/
 theorem exists_fine_coarse_targets_of_paper_scales
@@ -639,58 +720,9 @@ theorem exists_fine_coarse_targets_of_paper_scales
         ∃ bFine bCoarse : ℕ,
           SpecialFactorTargetBounds (t/(2*f)) r₃ (mcl/refinement) massFine bFine d ∧
           SpecialFactorTargetBounds (t/14) rDiamond mcl massCoarse bCoarse d := by
-  let ν : ℝ := 2/((t:ℝ)*refinement)
-  let cf : ℝ := 1/((f*refinement:ℕ)*μfine)
-  let cc : ℝ := 1/(7*μcoarse)
-  have hν : 0 < ν := by dsimp [ν]; positivity
-  have hC : 0 ≤ max cf cc := le_max_of_le_right (by dsimp [cc]; positivity)
-  obtain ⟨δ,N,hδ,hN,hUniform⟩ :=
-    exists_special_factor_uniform_error_bounds d ν (max cf cc) t hd hν hC
-  refine ⟨δ,N,hδ,hN,?_⟩
-  intro m mcl a r₁ r₂ r r₃ rDiamond blockFine blockCoarse massFine massCoarse
-    hm ha hCore hDiv hR₃ hr hDiamond hBudget hr₁ hLoFine hLoCoarse hBlockF hBlockC hMassF hMassC
-  let n := mcl/refinement
-  have hSize : refinement*n = mcl := by
-    dsimp [n]
-    rw [Nat.mul_comm, Nat.div_mul_cancel hDiv]
-  have hnFine : ν*m = (n:ℝ) := by
-    have hCoreR : 2*(m:ℝ) = (t:ℝ)*mcl := by exact_mod_cast hCore
-    have hSizeR : (refinement:ℝ)*n = mcl := by exact_mod_cast hSize
-    dsimp [ν]
-    rw [div_mul_eq_mul_div]
-    apply (div_eq_iff (show (t:ℝ)*refinement ≠ 0 by positivity)).mpr
-    rw [hCoreR, ← hSizeR]
-    ring
-  have hnCoarse : ν*m ≤ (mcl:ℝ) := by
-    rw [hnFine]
-    exact_mod_cast Nat.div_le_self mcl refinement
-  have hmPos : 0 < (m:ℝ) := hN.trans_le hm
-  have hfPos : 0 < r₃ := by
-    exact_mod_cast (mul_pos hμfine hmPos).trans_le hLoFine
-  have hcPos : 0 < rDiamond := by
-    exact_mod_cast (mul_pos hμcoarse hmPos).trans_le hLoCoarse
-  have hRatioF : (blockFine:ℝ) ≤ cf*r₃ :=
-    special_factor_block_ratio m blockFine r₃ (f*refinement) μfine
-      hμfine (Nat.mul_pos hf hRef) hBlockF hLoFine
-  have hRatioC : (blockCoarse:ℝ) ≤ cc*rDiamond :=
-    special_factor_block_ratio m blockCoarse rDiamond 7 μcoarse hμcoarse
-      (by decide) hBlockC hLoCoarse
-  obtain ⟨hErrorF,hLargeF⟩ := hUniform m n (t/(2*f)) a hm hnFine.le
-    (Nat.div_le_self _ _) ha cf (le_max_left _ _)
-  obtain ⟨hErrorC,hLargeC⟩ := hUniform m mcl (t/14) a hm hnCoarse
-    (Nat.div_le_self _ _) ha cc (le_max_right _ _)
-  have hRoundsF := special_factor_fine_round_bound r t mcl refinement n r₃ d hRef hSize
-    (special_factor_fine_round_identity r t f refinement r₃ hf hR₃) hr hFineDensity
-  have hRoundsC := (special_factor_coarse_round_bounds r₁ r₂ r r₃ rDiamond
-    (f*refinement) mcl d hDiamond hBudget hr₁).2.2
-  obtain ⟨bF,hF₁,hF₂,hF₃⟩ := exists_special_factor_target_of_class_bound (t/(2*f)) r₃ n massFine d
-    (special_factor_class_margin_of_small_error (t/(2*f)) r₃ n massFine blockFine a d cf
-      hfPos hMassF hRatioF hErrorF hLargeF) hRoundsF
-  obtain ⟨bC,hC₁,hC₂,hC₃⟩ := exists_special_factor_target_of_class_bound (t/14) rDiamond mcl massCoarse d
-    (special_factor_class_margin_of_small_error (t/14) rDiamond mcl massCoarse blockCoarse a d cc
-      hcPos hMassC hRatioC hErrorC hLargeC) hRoundsC
-  exact ⟨bF,bC,
-    ⟨by linarith only [hLargeF,Nat.cast_nonneg (α := ℝ) (t/(2*f))],hRoundsF,hF₁,hF₂,hF₃⟩,
-    ⟨by linarith only [hLargeC,Nat.cast_nonneg (α := ℝ) (t/14)],hRoundsC,hC₁,hC₂,hC₃⟩⟩
+  obtain ⟨δ,N,hδ,hN,h⟩ :=
+    exists_uniform_fine_coarse_targets_of_paper_scales t f refinement d μfine μcoarse
+      ht hf hRef hd hμfine hμcoarse
+  exact ⟨δ,N,hδ,hN,h t ht le_rfl hFineDensity⟩
 
 end OverfullWork.ChenShan
