@@ -18,7 +18,7 @@ produced by the critical-graph reduction. -/
 def MixedCoreColouringAt (ν τ η ε : ℝ) (N : ℕ) : Prop :=
   ∀ {V : Type u} [Fintype V] [DecidableEq V]
     (G : SimpleGraph V) [DecidableRel G.Adj] (k a : ℕ) (A B U Z : Finset V),
-    N ≤ Fintype.card V → (1/4:ℝ)*(Fintype.card V:ℝ) ≤ k → G.maxDegree ≤ k →
+    N ≤ Fintype.card V → (1/4:ℝ)*(Fintype.card V:ℝ) ≤ k → G.maxDegree ≤ k → k < Fintype.card V →
     ¬(MultiGraph.ofSimpleGraph G).HasOverfullSubset k →
     MixedCorePartition G k a ν τ η A B U Z →
     (a:ℝ)+Z.card+1 ≤ ε*(Fintype.card V:ℝ) →
@@ -83,6 +83,6 @@ theorem quarter_overfull_of_core_colourings
     rintro ⟨S,hS⟩
     rw [← OddCutDeficit.internalEdges_eq_multigraph] at hS
     exact w.no_overfull ⟨S,hS⟩
-  exact w.critical.2.1 (hMixed j H H.maxDegree a A B U Z hAmbient hDensity₀ le_rfl hNo' hP' hE)
+  exact w.critical.2.1 (hMixed j H H.maxDegree a A B U Z hAmbient hDensity₀ le_rfl H.maxDegree_lt_card_verts hNo' hP' hE)
 
 end OverfullWork.ChenShan
