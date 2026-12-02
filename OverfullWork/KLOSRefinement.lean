@@ -286,9 +286,10 @@ theorem exists_terminal_on_schedule (ρ ν : ℕ → ℝ) (τ : ℝ) (B : ℕ)
 
 universe u
 
-private def RefinementAt (α τ ρ ν ρ' : ℝ) : Prop :=
+private def RefinementAt (α τ ρ ν ρ' κ : ℝ) : Prop :=
   ∀ {W : Type u} [Fintype W] [DecidableEq W] (H : SimpleGraph W) [DecidableRel H.Adj]
-    (D : ℕ), 0 < Fintype.card W → (∀ v, H.degree v = D) →
+    (D : ℕ), 0 < Fintype.card W → (∀ v, D ≤ H.degree v) →
+        (∀ v, (H.degree v : ℝ) ≤ D + κ * (Fintype.card W : ℝ)) →
     α * (Fintype.card W : ℝ) ≤ D → ∀ P : SparsePartition H ρ,
     IsTerminal H P ν τ ∨ ∃ Q : SparsePartition H ρ',
       refinementPotential H P < refinementPotential H Q
@@ -298,9 +299,10 @@ private theorem exists_refinement_input (α τ ρ' : ℝ) (Q : ℝ → ℝ → P
       ∀ ρ : ℝ, 0 < ρ → ρ ≤ c → Q ρ ν)
     (hα : 0 < α) (hαOne : α ≤ 1) (hτ : 0 < τ) (hτOne : τ ≤ 1)
     (hρ' : 0 < ρ') (hρ'One : ρ' ≤ 1) (hScale : 4 * Real.sqrt ρ' ≤ τ * α) :
-    ∃ ρ ν : ℝ, 0 < ρ ∧ ρ ≤ ρ' ∧ Q ρ ν ∧ RefinementAt.{u} α τ ρ ν ρ' := by
-  obtain ⟨a, ha, hOrd⟩ := exists_nonexpanding_split_scale.{u} α τ ρ' hα hτ hτOne hρ' hρ'One hScale
-  obtain ⟨b, hb, hBip⟩ := exists_bipartite_split_scale.{u} α τ ρ' hα hαOne hτ hτOne hρ' hScale
+    ∃ ρ ν : ℝ, 0 < ρ ∧ ρ ≤ ρ' ∧ 0 < ν ∧ Q ρ ν ∧
+      ∀ κ, 0 ≤ κ → κ ≤ ν → RefinementAt.{u} α τ ρ ν ρ' κ := by
+  obtain ⟨a, ha, hOrd⟩ := exists_nonexpanding_split_scale_almost_regular.{u} α τ ρ' hα hτ hτOne hρ' hρ'One hScale
+  obtain ⟨b, hb, hBip⟩ := exists_bipartite_split_scale_almost_regular.{u} α τ ρ' hα hαOne hτ hτOne hρ' hScale
   let ν := min τ (min a b)
   have hν : 0 < ν := lt_min hτ (lt_min ha hb)
   obtain ⟨c, hc, hQ⟩ := hPick ν hν (min_le_left _ _)
@@ -312,10 +314,10 @@ private theorem exists_refinement_input (α τ ρ' : ℝ) (Q : ℝ → ℝ → P
     ((min_le_right _ _).trans (min_le_left _ _))
   have hρb : ρ ≤ (α * ν / 2) ^ 2 := (min_le_right _ _).trans
     ((min_le_right _ _).trans (min_le_right _ _))
-  refine ⟨ρ, ν, hρ, hMono, hQ ρ hρ hCut, ?_⟩
-  intro W _ _ H _ D hn hReg hDense P
+  refine ⟨ρ, ν, hρ, hMono, hν, hQ ρ hρ hCut, ?_⟩
+  intro κ hκ hκν W _ _ H _ D hn hLower hUpper hDense P
   have : Nonempty W := Fintype.card_pos_iff.mp hn
-  have hMin : D ≤ H.minDegree := H.le_minDegree_of_forall_le_degree D (fun v => (hReg v).ge)
+  have hMin : D ≤ H.minDegree := H.le_minDegree_of_forall_le_degree D hLower
   have hThree : 3 * Real.sqrt ρ' * (Fintype.card W : ℝ) ≤ H.minDegree := by
     have hτα : τ * α ≤ α := by simpa using mul_le_mul_of_nonneg_right hτOne hα.le
     have hs : 3 * Real.sqrt ρ' ≤ α := by linarith only [hScale, hτα, Real.sqrt_nonneg ρ']
@@ -330,60 +332,65 @@ private theorem exists_refinement_input (α τ ρ' : ℝ) (Q : ℝ → ℝ → P
   · rintro X ⟨A, B, hX, hClose⟩
     exact ⟨A, B, hX, closeToBipartite_relax H A B ρ ρ' hρ hn hMono hThree hClose⟩
   · intro X hX hNot
-    exact hOrd ν ρ ((min_le_right _ _).trans (min_le_left _ _)) hρ hρν H D X hn hReg hDense (P.sparse X hX) hNot
+    exact hOrd ν ρ κ ((min_le_right _ _).trans (min_le_left _ _)) hρ hρν hκ hκν H D X hn hLower hUpper hDense (P.sparse X hX) hNot
   · intro A B hClose hNot
-    exact hBip ν ρ ((min_le_right _ _).trans (min_le_right _ _)) hρ hρb hν H D A B hn hReg hDense hClose hNot
+    exact hBip ν ρ κ ((min_le_right _ _).trans (min_le_right _ _)) hρ hρb hν hκ hκν H D A B hn hLower hUpper hDense hClose hNot
 
 private theorem exists_refinement_schedule (α τ r : ℝ) (B : ℕ) (Q : ℝ → ℝ → Prop)
     (hPick : ∀ ν : ℝ, 0 < ν → ν ≤ τ → ∃ c : ℝ, 0 < c ∧
       ∀ ρ : ℝ, 0 < ρ → ρ ≤ c → Q ρ ν)
     (hα : 0 < α) (hαOne : α ≤ 1) (hτ : 0 < τ) (hτOne : τ ≤ 1)
     (hr : 0 < r) (hrOne : r ≤ 1) (hScale : 4 * Real.sqrt r ≤ τ * α) :
-    ∃ ρ ν : ℕ → ℝ, (∀ i, 0 < ρ i ∧ ρ i ≤ r) ∧
-      ∀ i < B, Q (ρ i) (ν i) ∧ RefinementAt.{u} α τ (ρ i) (ν i) (ρ (i + 1)) := by
+    ∃ (κ₀ : ℝ) (ρ ν : ℕ → ℝ), 0 < κ₀ ∧ (∀ i, 0 < ρ i ∧ ρ i ≤ r) ∧
+      ∀ i < B, Q (ρ i) (ν i) ∧
+        ∀ κ, 0 ≤ κ → κ ≤ κ₀ → RefinementAt.{u} α τ (ρ i) (ν i) (ρ (i + 1)) κ := by
   induction B with
   | zero =>
-    exact ⟨fun _ => r, fun _ => r, fun _ => ⟨hr, le_rfl⟩, fun i hi => (Nat.not_lt_zero i hi).elim⟩
+    exact ⟨1, fun _ => r, fun _ => r, by norm_num, fun _ => ⟨hr, le_rfl⟩, fun i hi => (Nat.not_lt_zero i hi).elim⟩
   | succ B ih =>
-    obtain ⟨ρ, ν, hρ, hStep⟩ := ih
-    obtain ⟨ρ₀, ν₀, hp, hMono, hQ, hRoot⟩ := exists_refinement_input.{u} α τ (ρ 0) Q hPick
+    obtain ⟨κ₀, ρ, ν, hκ₀, hρ, hStep⟩ := ih
+    obtain ⟨ρ₀, ν₀, hp, hMono, hν₀, hQ, hRoot⟩ := exists_refinement_input.{u} α τ (ρ 0) Q hPick
       hα hαOne hτ hτOne (hρ 0).1 ((hρ 0).2.trans hrOne) (by
         have h := Real.sqrt_le_sqrt (hρ 0).2
         linarith only [h, hScale])
-    refine ⟨(fun i => Nat.casesOn i ρ₀ ρ), (fun i => Nat.casesOn i ν₀ ν), ?_, ?_⟩
+    refine ⟨min ν₀ κ₀, (fun i => Nat.casesOn i ρ₀ ρ), (fun i => Nat.casesOn i ν₀ ν),
+      lt_min hν₀ hκ₀, ?_, ?_⟩
     · intro i
       cases i with
       | zero => exact ⟨hp, hMono.trans (hρ 0).2⟩
       | succ i => exact hρ i
     · intro i hi
       cases i with
-      | zero => exact ⟨hQ, hRoot⟩
-      | succ i => exact hStep i (by omega)
+      | zero => exact ⟨hQ, fun κ hp hκ => hRoot κ hp (hκ.trans (min_le_left _ _))⟩
+      | succ i =>
+        obtain ⟨hQi, hiStep⟩ := hStep i (by omega)
+        exact ⟨hQi, fun κ hp hκ => hiStep κ hp (hκ.trans (min_le_right _ _))⟩
 
 /-- The finite, graph-independent schedule from §4.5. At each stage one can
 impose any further condition that holds for all sufficiently small input
 errors at the expansion threshold of that stage. -/
-theorem exists_regular_prepartition_with (α τ r : ℝ) (Q : ℝ → ℝ → Prop)
+theorem exists_almost_regular_prepartition_with (α τ r : ℝ) (Q : ℝ → ℝ → Prop)
     (hPick : ∀ ν : ℝ, 0 < ν → ν ≤ τ → ∃ c : ℝ, 0 < c ∧
       ∀ ρ : ℝ, 0 < ρ → ρ ≤ c → Q ρ ν)
     (hα : 0 < α) (hαOne : α ≤ 1) (hτ : 0 < τ) (hτOne : τ ≤ 1)
     (hr : 0 < r) (hrOne : r ≤ 1) (hScale : 4 * Real.sqrt r ≤ τ * α) :
-    ∃ B : ℕ, ∃ ρ ν : ℕ → ℝ, (∀ i, 0 < ρ i ∧ ρ i ≤ r) ∧
+    ∃ (κ : ℝ) (B : ℕ) (ρ ν : ℕ → ℝ), 0 < κ ∧ (∀ i, 0 < ρ i ∧ ρ i ≤ r) ∧
       (∀ i < B, Q (ρ i) (ν i)) ∧ ∀ {W : Type u} [Fintype W] [DecidableEq W] (H : SimpleGraph W) [DecidableRel H.Adj]
-        (D : ℕ), 0 < Fintype.card W → (∀ v, H.degree v = D) →
+        (D : ℕ), 0 < Fintype.card W → (∀ v, D ≤ H.degree v) →
+        (∀ v, (H.degree v : ℝ) ≤ D + κ * (Fintype.card W : ℝ)) →
         α * (Fintype.card W : ℝ) ≤ D →
         ∃ i < B, ∃ P : SparsePartition H (ρ i), IsTerminal H P (ν i) τ := by
   obtain ⟨m, hm⟩ := exists_nat_gt (2 / α)
   have hmα : 2 ≤ (m : ℝ) * α := (div_lt_iff₀ hα).mp hm |>.le
-  obtain ⟨ρ, ν, hρ, hSchedule⟩ := exists_refinement_schedule.{u} α τ r (3 * m) Q hPick
+  obtain ⟨κ, ρ, ν, hκ, hρ, hSchedule⟩ := exists_refinement_schedule.{u} α τ r (3 * m) Q hPick
     hα hαOne hτ hτOne hr hrOne hScale
-  refine ⟨3 * m, ρ, ν, hρ, fun i hi => (hSchedule i hi).1, ?_⟩
-  intro W _ _ H _ D hn hRegular hDense
+  refine ⟨κ, 3 * m, ρ, ν, hκ, hρ, fun i hi => (hSchedule i hi).1, ?_⟩
+  intro W _ _ H _ D hn hLower hUpper hDense
   let n := (Fintype.card W : ℝ)
   have hnR : (0 : ℝ) ≤ n := by positivity
   have : Nonempty W := Fintype.card_pos_iff.mp hn
   have hMin : (D : ℝ) ≤ H.minDegree := by
-    exact_mod_cast H.le_minDegree_of_forall_le_degree D (fun v => (hRegular v).ge)
+    exact_mod_cast H.le_minDegree_of_forall_le_degree D hLower
   let start : SparsePartition H (ρ 0) := {
     parts := {univ}
     cover := by simp
@@ -419,7 +426,24 @@ theorem exists_regular_prepartition_with (α τ r : ℝ) (Q : ℝ → ℝ → Pr
     have ht := mul_le_mul_of_nonneg_left hLow (Nat.cast_nonneg (α := ℝ) m)
     exact_mod_cast (show (Fintype.card W : ℝ) ≤ (m : ℝ) * (X.card : ℝ) by linarith only [hs, ht])
   · intro i hi P
-    exact (hSchedule i hi).2 H D hn hRegular hDense P
+    exact (hSchedule i hi).2 κ hκ.le le_rfl H D hn hLower hUpper hDense P
+
+theorem exists_regular_prepartition_with (α τ r : ℝ) (Q : ℝ → ℝ → Prop)
+    (hPick : ∀ ν : ℝ, 0 < ν → ν ≤ τ → ∃ c : ℝ, 0 < c ∧
+      ∀ ρ : ℝ, 0 < ρ → ρ ≤ c → Q ρ ν)
+    (hα : 0 < α) (hαOne : α ≤ 1) (hτ : 0 < τ) (hτOne : τ ≤ 1)
+    (hr : 0 < r) (hrOne : r ≤ 1) (hScale : 4 * Real.sqrt r ≤ τ * α) :
+    ∃ B : ℕ, ∃ ρ ν : ℕ → ℝ, (∀ i, 0 < ρ i ∧ ρ i ≤ r) ∧
+      (∀ i < B, Q (ρ i) (ν i)) ∧ ∀ {W : Type u} [Fintype W] [DecidableEq W] (H : SimpleGraph W) [DecidableRel H.Adj]
+        (D : ℕ), 0 < Fintype.card W → (∀ v, H.degree v = D) →
+        α * (Fintype.card W : ℝ) ≤ D →
+        ∃ i < B, ∃ P : SparsePartition H (ρ i), IsTerminal H P (ν i) τ := by
+  obtain ⟨κ, B, ρ, ν, hκ, hρ, hQ, hTerminal⟩ := exists_almost_regular_prepartition_with.{u}
+    α τ r Q hPick hα hαOne hτ hτOne hr hrOne hScale
+  refine ⟨B, ρ, ν, hρ, hQ, ?_⟩
+  intro W _ _ H _ D hn hRegular hDense
+  exact hTerminal H D hn (fun v => (hRegular v).ge)
+    (fun v => by rw [hRegular v]; exact le_add_of_nonneg_right (by positivity)) hDense
 
 /-- The initial terminal partition, with no further restrictions on the
 graph-independent schedule. -/

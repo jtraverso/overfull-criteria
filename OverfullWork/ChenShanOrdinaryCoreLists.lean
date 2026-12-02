@@ -1,0 +1,150 @@
+module
+
+public import OverfullWork.ChenShanBlockedColourBalance
+public import OverfullWork.SimpleColouringBridge
+public import OverfullWork.MissingPairs
+
+@[expose] public section
+
+namespace OverfullWork.ChenShan
+
+open Finset SimpleGraph MultiGraph
+open scoped Classical
+
+variable {V : Type*} [Fintype V] [DecidableEq V] {k : ℕ}
+
+/-- The list for an internal edge is the selected palette with the
+fixed exterior colors at its two endpoints deleted. -/
+def ordinaryCoreList (palette : Finset (Fin k)) (forbidden : V → Finset (Fin k))
+    (e : Sym2 V) : Finset (Fin k) :=
+  palette \ e.toFinset.biUnion forbidden
+
+theorem ordinaryCoreList_card_lower (palette : Finset (Fin k))
+    (forbidden : V → Finset (Fin k)) (a : ℕ) (hForbidden : ∀ v, (forbidden v).card ≤ a)
+    (e : Sym2 V) : palette.card-2*a ≤ (ordinaryCoreList palette forbidden e).card := by
+  induction e using Sym2.inductionOn with
+  | hf x y =>
+    have he : s(x,y).toFinset.biUnion forbidden = forbidden x ∪ forbidden y := by
+      simp [Sym2.toFinset_mk_eq,biUnion_insert]
+    have hUnion : (forbidden x ∪ forbidden y).card ≤ 2*a :=
+      (card_union_le _ _).trans (by have hx := hForbidden x; have hy := hForbidden y; omega)
+    unfold ordinaryCoreList
+    rw [he]
+    have hCard : palette.card ≤ (palette \ (forbidden x ∪ forbidden y)).card +
+        (forbidden x ∪ forbidden y).card := card_le_card_sdiff_add_card
+    omega
+
+private def colourFromLists (G : SimpleGraph V) [DecidableRel G.Adj]
+    (C : G.lineGraph.Coloring (Fin k)) : (ofSimpleGraph G).EdgeColoring k where
+  col e i := if he : e ∈ G.edgeSet then if C ⟨e,he⟩ = i then 1 else 0 else 0
+  sum_col e := by
+    by_cases he : e ∈ G.edgeSet <;> simp [he,ofSimpleGraph]
+  proper v i := by
+    apply Finset.sum_le_one_iff.mpr
+    intro e f he hf hPosE hPosF
+    have heG : e ∈ G.edgeSet := by by_contra hn; exact hPosE (dite_eq_right hn)
+    have hfG : f ∈ G.edgeSet := by by_contra hn; exact hPosF (dite_eq_right hn)
+    have heColour : C ⟨e,heG⟩ = i := by
+      by_contra hn
+      exact hPosE (by simp [heG,hn])
+    have hfColour : C ⟨f,hfG⟩ = i := by
+      by_contra hn
+      exact hPosF (by simp [hfG,hn])
+    refine ⟨?_,by simp [heG,heColour]⟩
+    by_contra hne
+    apply C.valid (v := ⟨e,heG⟩) (w := ⟨f,hfG⟩) ?_ (heColour.trans hfColour.symm)
+    exact lineGraph_adj_iff_exists.mpr ⟨fun he => hne (congrArg Subtype.val he),
+      v,(mem_filter.mp he).2,(mem_filter.mp hf).2⟩
+
+/-- The output of the list-coloring step is a proper internal
+coloring that leaves all fixed exterior colors untouched. -/
+theorem colouring_avoids_exterior_of_ordinaryCoreLists (G : SimpleGraph V)
+    [DecidableRel G.Adj] (palette : Finset (Fin k)) (forbidden : V → Finset (Fin k))
+    (C : G.lineGraph.Coloring (Fin k))
+    (hList : ∀ e : G.edgeSet, C e ∈ ordinaryCoreList palette forbidden e.val) :
+    ∃ B : (ofSimpleGraph G).EdgeColoring k,
+      AvoidsColourBlocks B (fun i => univ.filter (fun v => i ∈ forbidden v)) ∧
+      ∀ i ∉ palette, B.colourMass i = 0 := by
+  let B := colourFromLists G C
+  have hZero (i : Fin k) (e : Sym2 V)
+      (hBad : i ∉ palette ∨ ∃ v ∈ e, i ∈ forbidden v) : B.col e i = 0 := by
+    change (if he : e ∈ G.edgeSet then if C ⟨e,he⟩ = i then 1 else 0 else 0) = 0
+    split
+    next he =>
+      apply ite_eq_right
+      intro hi
+      have hh := hList ⟨e,he⟩
+      rw [hi] at hh
+      rcases hBad with hn | ⟨v,hv,hForbid⟩
+      · exact hn (mem_sdiff.mp hh).1
+      · exact (mem_sdiff.mp hh).2 (mem_biUnion.mpr ⟨v,by simpa using hv,hForbid⟩)
+    next => rfl
+  refine ⟨B,?_,?_⟩
+  · intro i v hv
+    unfold MultiGraph.degree
+    apply sum_eq_zero
+    intro e he
+    exact hZero i e (Or.inr ⟨v,(mem_filter.mp he).2,(mem_filter.mp hv).2⟩)
+  · intro i hi
+    unfold EdgeColoring.colourMass MultiGraph.edgeCount
+    apply sum_eq_zero
+    intro e _
+    exact hZero i e (Or.inl hi)
+
+/-- The colors used by the exterior at a core vertex are counted
+exactly by the exterior degree. -/
+theorem exterior_forbidden_colours_card {M : MultiGraph V} (C : M.EdgeColoring k) (v : V) :
+    ((univ : Finset (Fin k)).filter (fun i => (C.colourGraph i).degree v = 1)).card = M.degree v := by
+  rw [card_filter,← C.sum_colour_degree]
+  apply sum_congr rfl
+  intro i _
+  have h := C.colourGraph_degree_le_one i v
+  split <;> omega
+
+/-- The bound on the number of core vertices covered by each exterior
+color in Lemma 5.15. The integer form avoids rounding the average. -/
+theorem exterior_block_budget_of_equitable {M : MultiGraph V}
+    (C : M.EdgeColoring k) (hEq : C.IsEquitable) (U : Finset V) (a : ℕ)
+    (hCore : ∀ v ∈ U, M.degree v ≤ a) (hExterior : ∀ v ∈ Uᶜ, M.degree v = k)
+    (i : Fin k) :
+    k*(U.filter (fun v => (C.colourGraph i).degree v = 1)).card ≤ U.card*a+2*k := by
+  let d (j : Fin k) := (U.filter (fun v => (C.colourGraph j).degree v = 1)).card
+  have hCoreSum (j : Fin k) : d j = ∑ v ∈ U, (C.colourGraph j).degree v := by
+    unfold d
+    rw [card_filter]
+    apply sum_congr rfl
+    intro v _
+    have h := C.colourGraph_degree_le_one j v
+    split <;> omega
+  have hFull (v : V) (hv : v ∈ Uᶜ) (j : Fin k) : (C.colourGraph j).degree v = 1 := by
+    have hSum : (∑ i : Fin k, (C.colourGraph i).degree v) = ∑ _i : Fin k, (1:ℕ) := by
+      rw [C.sum_colour_degree,hExterior v hv]
+      simp
+    exact (sum_eq_sum_iff_of_le (fun i _ => C.colourGraph_degree_le_one i v)).mp hSum j (mem_univ _)
+  have hClass (j : Fin k) : d j+Uᶜ.card = 2*C.colourMass j := by
+    rw [hCoreSum]
+    have h := sum_add_sum_compl U (fun v => (C.colourGraph j).degree v)
+    rw [(C.colourGraph j).sum_degrees_eq_twice_edgeCount] at h
+    have hh : (∑ v ∈ Uᶜ, (C.colourGraph j).degree v) = Uᶜ.card := by
+      rw [sum_congr rfl (fun v hv => hFull v hv j)]
+      simp
+    rw [hh] at h
+    exact h
+  have hLocal (j : Fin k) : d i ≤ d j+2 := by
+    have h := hEq i j
+    have hi := hClass i
+    have hj := hClass j
+    omega
+  have hBound : (∑ j : Fin k, d j) ≤ U.card*a := by
+    simp_rw [hCoreSum]
+    rw [sum_comm]
+    simp_rw [C.sum_colour_degree]
+    simpa only [sum_const,Nat.nsmul_eq_mul] using sum_le_sum (s := U) hCore
+  have hWhole := sum_le_sum (s := (univ : Finset (Fin k))) (fun j _ => hLocal j)
+  rw [sum_add_distrib] at hWhole
+  simp only [sum_const,Nat.nsmul_eq_mul,card_univ,Fintype.card_fin] at hWhole
+  have hTwo : k*2 = 2*k := Nat.mul_comm _ _
+  rw [hTwo] at hWhole
+  exact hWhole.trans (Nat.add_le_add_right hBound _)
+
+end OverfullWork.ChenShan

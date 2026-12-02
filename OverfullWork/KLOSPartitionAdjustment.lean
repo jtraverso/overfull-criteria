@@ -203,7 +203,7 @@ theorem exists_optimal_reassignment (initial : V → I) (X : Finset V) :
 /-- Lemma 4.11 for a partition represented by its part labels and with
 an explicit error budget `η`. The four conclusions give the size of the
 move, a sparse boundary, local degree dominance, and a high-degree core. -/
-theorem adjust_regular_partition (initial : V → I) (D : ℕ) (hRegular : ∀ v, G.degree v = D)
+theorem adjust_partition_min_degree (initial : V → I) (D : ℕ) (hDegree : ∀ v, D ≤ G.degree v)
     (ρ η : ℝ) (hρ : 0 < ρ) (hn : 0 < Fintype.card V)
     (hSparse : ∀ i, IsSparseComponent G ρ (assignmentPart initial i))
     (hMoveScale : (Fintype.card I : ℝ) * Real.sqrt ρ ≤ η)
@@ -246,11 +246,13 @@ theorem adjust_regular_partition (initial : V → I) (D : ℕ) (hRegular : ∀ v
     intro v hv
     apply mem_filter.mpr
     exact ⟨mem_univ _, (hFixed v (hRemoved i hv)).trans (mem_filter.mp (mem_sdiff.mp hv).1).2⟩
+  have hDegreeR (v : V) : (D:ℝ) ≤ G.degree v := by exact_mod_cast hDegree v
+  have hHighActual (i : I) (v : V) (hv : v ∈ U i \ E i) :
+      (G.degree v:ℝ) - 2 * Real.sqrt ρ * n ≤ (neighboursIn G (W i) v : ℝ) :=
+    ((hTrim i).2 v hv).trans (by exact_mod_cast neighboursIn_mono G (hKept i) v)
   have hHigh (i : I) (v : V) (hv : v ∈ U i \ E i) :
-      (D : ℝ) - 2 * Real.sqrt ρ * n ≤ (neighboursIn G (W i) v : ℝ) := by
-    have h := (hTrim i).2 v hv
-    rw [hRegular] at h
-    exact h.trans (by exact_mod_cast neighboursIn_mono G (hKept i) v)
+      (D:ℝ) - 2 * Real.sqrt ρ * n ≤ (neighboursIn G (W i) v : ℝ) :=
+    (sub_le_sub_right (hDegreeR v) _).trans (hHighActual i v hv)
   have hBoundary : ∑ i : I, OddCutDeficit.cutEdges G (W i) ≤
       ∑ i : I, OddCutDeficit.cutEdges G (U i) := by
     have hOld := internalScore_add_total_boundary G initial
@@ -269,7 +271,7 @@ theorem adjust_regular_partition (initial : V → I) (D : ℕ) (hRegular : ∀ v
       _ ≤ _ := mul_le_mul_of_nonneg_right hCutScale (sq_nonneg n)
   have : Nonempty V := Fintype.card_pos_iff.mp hn
   have hMin : (D : ℝ) ≤ G.minDegree := by
-    exact_mod_cast G.le_minDegree_of_forall_le_degree D (fun v => (hRegular v).ge)
+    exact_mod_cast G.le_minDegree_of_forall_le_degree D hDegree
   refine ⟨f, ?_, ?_, ?_, ?_⟩
   · intro i
     have h : ((U i \ W i) ∪ (W i \ U i)) ⊆ X := by
@@ -306,12 +308,12 @@ theorem adjust_regular_partition (initial : V → I) (D : ℕ) (hRegular : ∀ v
         exact hj ((mem_filter.mp hw).2.symm.trans (mem_filter.mp h).2)
       have hAdd := LowSetEdgePreprocessing.neighboursIn_add_compl G (W (f v)) v
       have hAddR : (neighboursIn G (W (f v)) v : ℝ) +
-          (neighboursIn G (W (f v))ᶜ v : ℝ) = D := by rw [← Nat.cast_add, hAdd, hRegular]
-      have hHigh' := hHigh (f v) v hc
+          (neighboursIn G (W (f v))ᶜ v : ℝ) = G.degree v := by rw [← Nat.cast_add, hAdd]
+      have hHigh' := hHighActual (f v) v hc
       have hMon : (neighboursIn G (W j) v : ℝ) ≤ (neighboursIn G (W (f v))ᶜ v : ℝ) := by
         exact_mod_cast neighboursIn_mono G hOther v
       exact_mod_cast (show (neighboursIn G (W j) v : ℝ) ≤ (neighboursIn G (W (f v)) v : ℝ) by
-        linarith only [hHigh', hMon, hAddR, hDominance])
+        linarith only [hHigh', hMon, hAddR, hDominance, hDegreeR v])
   · intro i
     have h : (W i).filter (fun v => (neighboursIn G (W i) v : ℝ) <
         (D : ℝ) - 2 * Real.sqrt ρ * (Fintype.card V : ℝ)) ⊆ X := by
@@ -323,6 +325,25 @@ theorem adjust_regular_partition (initial : V → I) (D : ℕ) (hRegular : ∀ v
         fun h => hNot (mem_biUnion.mpr ⟨i, mem_univ _, h⟩)⟩
       exact (not_lt_of_ge (hHigh i v hvCore)) hvLow
     exact (by exact_mod_cast card_le_card h : (((W i).filter _).card : ℝ) ≤ X.card).trans hX
+
+/-- Specialization of the minimum-degree adjustment to a regular graph. -/
+theorem adjust_regular_partition (initial : V → I) (D : ℕ) (hRegular : ∀ v, G.degree v = D)
+    (ρ η : ℝ) (hρ : 0 < ρ) (hn : 0 < Fintype.card V)
+    (hSparse : ∀ i, IsSparseComponent G ρ (assignmentPart initial i))
+    (hMoveScale : (Fintype.card I : ℝ) * Real.sqrt ρ ≤ η)
+    (hCutScale : (Fintype.card I : ℝ) * ρ ≤ η)
+    (hSize : (Real.sqrt η + 2 * Real.sqrt ρ) * (Fintype.card V : ℝ) ≤ D)
+    (hDominance : 4 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ D) :
+    ∃ f : V → I,
+      (∀ i, let U := assignmentPart initial i; let W := assignmentPart f i
+        (((U \ W) ∪ (W \ U)).card : ℝ) ≤ η * (Fintype.card V : ℝ)) ∧
+      (∀ i, IsSparseComponent G η (assignmentPart f i)) ∧
+      (∀ v j, neighboursIn G (assignmentPart f j) v ≤ neighboursIn G (assignmentPart f (f v)) v) ∧
+      ∀ i, let W := assignmentPart f i
+        ((W.filter fun v => (neighboursIn G W v : ℝ) <
+          (D : ℝ) - 2 * Real.sqrt ρ * (Fintype.card V : ℝ)).card : ℝ) ≤ η * (Fintype.card V : ℝ) :=
+  adjust_partition_min_degree G initial D (fun v => (hRegular v).ge) ρ η hρ hn
+    hSparse hMoveScale hCutScale hSize hDominance
 
 /-- Use the parts of the refinement partition as labels for Lemma 4.11. -/
 theorem exists_assignment_of_sparsePartition {ρ : ℝ} (P : SparsePartition G ρ) :
@@ -348,8 +369,8 @@ theorem exists_assignment_of_sparsePartition {ρ : ℝ} (P : SparsePartition G �
 
 /-- Apply the adjustment of Lemma 4.11 directly to the partition produced
 by refinement. The labels retain the identity of every original part. -/
-theorem adjust_sparsePartition {ρ : ℝ} (P : SparsePartition G ρ)
-    (D : ℕ) (hRegular : ∀ v, G.degree v = D) (η : ℝ)
+theorem adjust_sparsePartition_min_degree {ρ : ℝ} (P : SparsePartition G ρ)
+    (D : ℕ) (hDegree : ∀ v, D ≤ G.degree v) (η : ℝ)
     (hρ : 0 < ρ) (hn : 0 < Fintype.card V)
     (hMoveScale : (P.parts.card : ℝ) * Real.sqrt ρ ≤ η)
     (hCutScale : (P.parts.card : ℝ) * ρ ≤ η)
@@ -368,9 +389,28 @@ theorem adjust_sparsePartition {ρ : ℝ} (P : SparsePartition G ρ)
     rw [hInitial]
     exact P.sparse i.val i.property
   obtain ⟨f, hEdit, hParts, hLocal, hCore⟩ :=
-    adjust_regular_partition G initial D hRegular ρ η hρ hn hSparse
+    adjust_partition_min_degree G initial D hDegree ρ η hρ hn hSparse
       (by simpa using hMoveScale) (by simpa using hCutScale) hSize hDominance
   exact ⟨f, fun i => by simpa only [hInitial i] using hEdit i, hParts, hLocal, hCore⟩
+
+/-- Specialization of the sparse-partition adjustment to regular graphs. -/
+theorem adjust_sparsePartition {ρ : ℝ} (P : SparsePartition G ρ)
+    (D : ℕ) (hRegular : ∀ v, G.degree v = D) (η : ℝ)
+    (hρ : 0 < ρ) (hn : 0 < Fintype.card V)
+    (hMoveScale : (P.parts.card : ℝ) * Real.sqrt ρ ≤ η)
+    (hCutScale : (P.parts.card : ℝ) * ρ ≤ η)
+    (hSize : (Real.sqrt η + 2 * Real.sqrt ρ) * (Fintype.card V : ℝ) ≤ D)
+    (hDominance : 4 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ D) :
+    ∃ f : V → ↥P.parts,
+      (∀ i, let W := assignmentPart f i
+        (((i.val \ W) ∪ (W \ i.val)).card : ℝ) ≤ η * (Fintype.card V : ℝ)) ∧
+      (∀ i, IsSparseComponent G η (assignmentPart f i)) ∧
+      (∀ v j, neighboursIn G (assignmentPart f j) v ≤ neighboursIn G (assignmentPart f (f v)) v) ∧
+      ∀ i, let W := assignmentPart f i
+        ((W.filter fun v => (neighboursIn G W v : ℝ) <
+          (D : ℝ) - 2 * Real.sqrt ρ * (Fintype.card V : ℝ)).card : ℝ) ≤ η * (Fintype.card V : ℝ) :=
+  adjust_sparsePartition_min_degree G P D (fun v => (hRegular v).ge) η hρ hn
+    hMoveScale hCutScale hSize hDominance
 
 /-- The degree bound in Lemma 4.11(iii), expressed without division. -/
 theorem degree_le_card_mul_of_part_dominance (f : V → I) (v : V)

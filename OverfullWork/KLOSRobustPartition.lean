@@ -170,8 +170,8 @@ theorem exists_adjustment_scales (α ν τ r : ℝ) (hα : 0 < α) (hν : 0 < ν
 
 /-- Assemble (D1)–(D7) once a terminal partition and the numerical
 inequalities for the adjustments are available. -/
-theorem robustPartition_of_terminal {ρ α ν τ r η : ℝ} (P : SparsePartition G ρ)
-    (D : ℕ) (hRegular : ∀ v, G.degree v = D) (hn : 0 < Fintype.card V)
+theorem robustPartition_of_terminal_min_degree {ρ α ν τ r η : ℝ} (P : SparsePartition G ρ)
+    (D : ℕ) (hMinNat : G.minDegree = D) (hn : 0 < Fintype.card V)
     (hDense : α * (Fintype.card V : ℝ) ≤ D)
     (hα : 0 < α) (hρ : 0 < ρ) (hν : 0 ≤ ν) (hνOne : ν ≤ 1)
     (hτ : 0 ≤ τ) (hτQuarter : τ ≤ 1 / 4) (hηr : η ≤ r) (hrOne : r ≤ 1)
@@ -180,11 +180,7 @@ theorem robustPartition_of_terminal {ρ α ν τ r η : ℝ} (P : SparsePartitio
   let n := (Fintype.card V : ℝ)
   have hnPos : 0 < n := by dsimp only [n]; exact_mod_cast hn
   have : Nonempty V := Fintype.card_pos_iff.mp hn
-  have hMinNat : G.minDegree = D := by
-    apply le_antisymm
-    · obtain ⟨v⟩ := ‹Nonempty V›
-      simpa only [hRegular] using G.minDegree_le_degree v
-    · exact G.le_minDegree_of_forall_le_degree D fun v => (hRegular v).ge
+  have hDegree (v : V) : D ≤ G.degree v := hMinNat ▸ G.minDegree_le_degree v
   have hMin : (G.minDegree : ℝ) = D := by exact_mod_cast hMinNat
   have hScaleToDegree (x : ℝ) (hx : x ≤ α) : x * n ≤ (D : ℝ) :=
     (mul_le_mul_of_nonneg_right hx hnPos.le).trans hDense
@@ -212,7 +208,7 @@ theorem robustPartition_of_terminal {ρ α ν τ r η : ℝ} (P : SparsePartitio
     (by have h := Real.sqrt_le_sqrt (show η ≤ 3 * η by linarith only [hη])
         linarith only [h, hScales.transport_degree, hη])
   obtain ⟨f, hEdit, hSparse, hLocal, hCore⟩ :=
-    adjust_sparsePartition G P D hRegular η hρ hn hMove hCut hMoveDegree hDominance
+    adjust_sparsePartition_min_degree G P D hDegree η hρ hn hMove hCut hMoveDegree hDominance
   let bip := (univ : Finset ↥P.parts).filter fun i => ¬ ExpandsInside G ν τ i.val
   have hBip (i : ↥P.parts) (hi : i ∈ bip) :
       ∃ A B, A ∪ B = i.val ∧ CloseToBipartite G ρ A B ∧ ExpandsAcross G ν τ A B := by
@@ -321,6 +317,23 @@ theorem robustPartition_of_terminal {ρ α ν τ r η : ℝ} (P : SparsePartitio
     refine (show (↑(_ : ℕ) : ℝ) ≤ ↑(_ : ℕ) by exact_mod_cast card_le_card hSub).trans ?_
     exact (hCore i).trans (mul_le_mul_of_nonneg_right hηr hnPos.le)
 
+/-- The regular specialization of the terminal-partition adjustment. -/
+theorem robustPartition_of_terminal {ρ α ν τ r η : ℝ} (P : SparsePartition G ρ)
+    (D : ℕ) (hRegular : ∀ v, G.degree v = D) (hn : 0 < Fintype.card V)
+    (hDense : α * (Fintype.card V : ℝ) ≤ D)
+    (hα : 0 < α) (hρ : 0 < ρ) (hν : 0 ≤ ν) (hνOne : ν ≤ 1)
+    (hτ : 0 ≤ τ) (hτQuarter : τ ≤ 1 / 4) (hηr : η ≤ r) (hrOne : r ≤ 1)
+    (hScales : AdjustmentScales α ν τ r ρ η) (hTerminal : IsTerminal G P ν τ) :
+    Nonempty (RobustPartition G D r (ν / 4) (4 * τ)) := by
+  let _ : Nonempty V := Fintype.card_pos_iff.mp hn
+  have hMin : G.minDegree = D := by
+    apply le_antisymm
+    · obtain ⟨v⟩ := ‹Nonempty V›
+      simpa only [hRegular v] using G.minDegree_le_degree v
+    · exact G.le_minDegree_of_forall_le_degree D (fun v => (hRegular v).ge)
+  exact robustPartition_of_terminal_min_degree G P D hMin hn hDense
+    hα hρ hν hνOne hτ hτQuarter hηr hrOne hScales hTerminal
+
 /-- Enlarging the small-set cutoff preserves a robust partition. -/
 def RobustPartition.mono_window {D : ℕ} {r ν τ τ' : ℝ}
     (P : RobustPartition G D r ν τ) (hτ : τ ≤ τ') : RobustPartition G D r ν τ' where
@@ -343,25 +356,25 @@ universe u
 of the paper's function on `(0,1)`. Positivity on that interval suffices:
 a finite common cutoff handles the values of the function at all possible
 terminal stages. -/
-theorem exists_robustPartition_regular (α τ : ℝ) (f : ℝ → ℝ)
+theorem exists_robustPartition_almost_regular (α τ : ℝ) (f : ℝ → ℝ)
     (hα : 0 < α) (hτ : 0 < τ)
     (hf : ∀ x : ℝ, 0 < x → x < 1 → 0 < f x) :
-    ∃ n₀ : ℕ, 0 < n₀ ∧
+    ∃ (κ : ℝ) (n₀ : ℕ), 0 < κ ∧ 0 < n₀ ∧
       ∀ {W : Type u} [Fintype W] [DecidableEq W] (H : SimpleGraph W) [DecidableRel H.Adj]
-        (D : ℕ), n₀ ≤ Fintype.card W → (∀ v, H.degree v = D) →
+        (D : ℕ), n₀ ≤ Fintype.card W → H.minDegree = D →
+        (∀ v, (H.degree v : ℝ) ≤ D + κ * (Fintype.card W : ℝ)) →
         α * (Fintype.card W : ℝ) ≤ D →
         ∃ r ν : ℝ, 1 / (n₀ : ℝ) ≤ r ∧ r ≤ ν ∧ ν ≤ τ ∧ r ≤ f ν ∧
           1 / (n₀ : ℝ) ≤ f r ∧ Nonempty (RobustPartition H D r ν τ) := by
   by_cases hαOne : α ≤ 1
   swap
-  · refine ⟨1, by norm_num, ?_⟩
-    intro W _ _ H _ D hn hRegular hDense
+  · refine ⟨1, 1, by norm_num, by norm_num, ?_⟩
+    intro W _ _ H _ D hn hMin hUpper hDense
     have hPos : 0 < Fintype.card W := hn
     have hnR : (0 : ℝ) < Fintype.card W := by exact_mod_cast hPos
     obtain ⟨v⟩ := Fintype.card_pos_iff.mp hPos
     have hD : D ≤ Fintype.card W := by
-      rw [← hRegular v, ← card_neighborFinset_eq_degree]
-      exact card_le_univ _
+      exact (hMin ▸ H.minDegree_le_degree v).trans (H.degree_lt_card_verts v).le
     have hDR : (D : ℝ) ≤ Fintype.card W := by exact_mod_cast hD
     have hLt := mul_lt_mul_of_pos_right (lt_of_not_ge hαOne) hnR
     rw [one_mul] at hLt
@@ -402,7 +415,7 @@ theorem exists_robustPartition_regular (α τ : ℝ) (f : ℝ → ℝ)
     obtain ⟨c, hc, hChoice⟩ := exists_adjustment_scales α x t (finalError x)
       hα hx ht he.1 he.2.2.2.2
     exact ⟨c, hc, fun ρ hρ hle => ⟨hx, hxt, hChoice ρ hρ hle⟩⟩
-  obtain ⟨B, ρ, ν, hρ, hQ, hTerminal⟩ := exists_regular_prepartition_with.{u}
+  obtain ⟨κ, B, ρ, ν, hκ, hρ, hQ, hTerminal⟩ := exists_almost_regular_prepartition_with.{u}
     α t seed Q hPick hα hαOne ht (by linarith only [htCap]) (by dsimp only [seed]; positivity)
     hSeedOne (by rw [hSeedRoot]; ring_nf; exact le_rfl)
   have hCutoff (i : Fin B) : ∃ N : ℕ, 1 / finalError (ν i) ≤ N ∧ 1 / f (finalError (ν i)) ≤ N := by
@@ -412,10 +425,10 @@ theorem exists_robustPartition_regular (α τ : ℝ) (f : ℝ → ℝ)
   let n₀ : ℕ := max 1 ((univ : Finset (Fin B)).sup cutoff)
   have hn₀ : 0 < n₀ := Nat.zero_lt_one.trans_le (le_max_left _ _)
   have hn₀R : (0 : ℝ) < n₀ := by exact_mod_cast hn₀
-  refine ⟨n₀, hn₀, ?_⟩
-  intro W _ _ H _ D hn hRegular hDense
+  refine ⟨κ, n₀, hκ, hn₀, ?_⟩
+  intro W _ _ H _ D hn hMin hUpper hDense
   have hnPos := hn₀.trans_le hn
-  obtain ⟨i, hi, P, hTerm⟩ := hTerminal H D hnPos hRegular hDense
+  obtain ⟨i, hi, P, hTerm⟩ := hTerminal H D hnPos (fun v => hMin ▸ H.minDegree_le_degree v) hUpper hDense
   obtain ⟨hν, hνt, η, hηr, hScales⟩ := hQ i hi
   rcases hError (ν i) hν hνt with ⟨hr, hrν, hrf, hrOne, _⟩
   have hντ : ν i / 4 ≤ τ := by linarith only [hνt, htτ, hτ]
@@ -430,10 +443,36 @@ theorem exists_robustPartition_regular (α τ : ℝ) (f : ℝ → ℝ)
       rw [mul_comm]
       exact (div_le_iff₀ hx).mp (h.trans hBound))
   have hνOne : ν i ≤ 1 := by linarith only [hνt, htCap]
-  obtain ⟨partition⟩ := robustPartition_of_terminal H P D hRegular hnPos hDense
+  obtain ⟨partition⟩ := robustPartition_of_terminal_min_degree H P D hMin hnPos hDense
     hα (hρ i).1 hν.le hνOne ht.le (by linarith only [htCap]) hηr hrOne hScales hTerm
   exact ⟨finalError (ν i), ν i / 4,
     hInv _ hr (hCutoff ⟨i, hi⟩).1, hrν, hντ, hrf, hInv _ hfr (hCutoff ⟨i, hi⟩).2,
     ⟨partition.mono_window H htτ⟩⟩
+
+/-- Kühn–Lo–Osthus–Staden, Theorem 3.1. We use a real-valued extension
+of the paper's function on `(0,1)`. Positivity on that interval suffices:
+a finite common cutoff handles the values of the function at all possible
+terminal stages. -/
+theorem exists_robustPartition_regular (α τ : ℝ) (f : ℝ → ℝ)
+    (hα : 0 < α) (hτ : 0 < τ)
+    (hf : ∀ x : ℝ, 0 < x → x < 1 → 0 < f x) :
+    ∃ n₀ : ℕ, 0 < n₀ ∧
+      ∀ {W : Type u} [Fintype W] [DecidableEq W] (H : SimpleGraph W) [DecidableRel H.Adj]
+        (D : ℕ), n₀ ≤ Fintype.card W → (∀ v, H.degree v = D) →
+        α * (Fintype.card W : ℝ) ≤ D →
+        ∃ r ν : ℝ, 1 / (n₀ : ℝ) ≤ r ∧ r ≤ ν ∧ ν ≤ τ ∧ r ≤ f ν ∧
+          1 / (n₀ : ℝ) ≤ f r ∧ Nonempty (RobustPartition H D r ν τ) := by
+  obtain ⟨κ, n₀, hκ, hn₀, hPartition⟩ :=
+    exists_robustPartition_almost_regular.{u} α τ f hα hτ hf
+  refine ⟨n₀, hn₀, ?_⟩
+  intro W _ _ H _ D hn hRegular hDense
+  have hPos : 0 < Fintype.card W := hn₀.trans_le hn
+  let _ : Nonempty W := Fintype.card_pos_iff.mp hPos
+  have hMin : H.minDegree = D := by
+    obtain ⟨v⟩ := (inferInstance : Nonempty W)
+    exact le_antisymm (by simpa only [hRegular v] using H.minDegree_le_degree v)
+      (H.le_minDegree_of_forall_le_degree D (fun v => (hRegular v).ge))
+  exact hPartition H D hn hMin
+    (fun v => by rw [hRegular v]; exact le_add_of_nonneg_right (by positivity)) hDense
 
 end OverfullWork.KLOS

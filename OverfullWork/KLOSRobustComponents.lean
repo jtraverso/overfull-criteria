@@ -338,13 +338,111 @@ theorem robustNeighbourhoodIn_lower (D : ℕ) (hRegular : ∀ v, G.degree v = D)
     have h := mul_le_mul_of_nonneg_right hSDouble hSqrt
     linarith only [hExact, hCapS, hLoss, h, hSquare]
 
+/-- The robust-neighborhood estimate of Lemma 4.2 with a small
+degree gap. Counting from below uses the minimum degree. Counting
+toward the neighborhood charges the extra degree to the error budget. -/
+theorem robustNeighbourhoodIn_lower_almost_regular
+    (G : SimpleGraph V) [DecidableRel G.Adj] (D : ℕ) (κ ρ ν τ : ℝ)
+    (hDegree : ∀ v, D ≤ G.degree v)
+    (hUpper : ∀ v, (G.degree v:ℝ) ≤ D+κ*(Fintype.card V:ℝ))
+    (hκ : 0 ≤ κ) (hκν : κ ≤ ν)
+    (U S : Finset V) (hn : 0 < Fintype.card V)
+    (hρ : 0 < ρ) (hρν : ρ ≤ ν) (hτ : 0 < τ) (hτOne : τ ≤ 1)
+    (hU : IsSparseComponent G ρ U) (hS : S ⊆ U)
+    (hSize : τ*(U.card:ℝ) ≤ S.card)
+    (hMin : 2*Real.sqrt ρ*(Fintype.card V:ℝ) ≤ D)
+    (hScale : 6*Real.sqrt ν*(Fintype.card V:ℝ) ≤ τ*(D:ℝ)) :
+    let N := robustNeighbourhoodIn G ν U S
+    (incidences G S (S \ N):ℝ) ≤ ν*(Fintype.card V:ℝ)^2 ∧
+      (incidences G S (S ∪ N)ᶜ:ℝ) ≤ 2*ν*(Fintype.card V:ℝ)^2 ∧
+      (S.card:ℝ)-Real.sqrt ν*(Fintype.card V:ℝ) ≤ N.card ∧
+      (D:ℝ)-Real.sqrt ν*(Fintype.card V:ℝ) ≤ N.card := by
+  intro N
+  let n := (Fintype.card V:ℝ)
+  have hnR : 0 < n := by dsimp only [n]; exact_mod_cast hn
+  let _ : Nonempty V := Fintype.card_pos_iff.mp hn
+  have hν : 0 < ν := hρ.trans_le hρν
+  have hD : (0:ℝ) < D := by
+    have h := mul_pos (Real.sqrt_pos.mpr hρ) hnR
+    nlinarith only [hMin,h]
+  have hMinDeg : (D:ℝ) ≤ G.minDegree := by
+    exact_mod_cast G.le_minDegree_of_forall_le_degree D hDegree
+  have hUS := sparseComponent_card_lower G ρ U hρ hn hU
+  change (G.minDegree:ℝ)-Real.sqrt ρ*n ≤ U.card at hUS
+  have hHalf : (D:ℝ)/2 ≤ U.card := by nlinarith only [hUS,hMinDeg,hMin]
+  have hSSize : τ*(D:ℝ)/2 ≤ S.card := by
+    have h := mul_le_mul_of_nonneg_left hHalf hτ.le
+    linarith only [h,hSize]
+  have hSPositive : (0:ℝ) < S.card := (by positivity : 0 < τ*(D:ℝ)/2).trans_le hSSize
+  have hSqrt : 0 ≤ Real.sqrt ν*n := by positivity
+  have hSThree : 3*(Real.sqrt ν*n) ≤ S.card := by linarith only [hScale,hSSize]
+  have hDThree : 3*(Real.sqrt ν*n) ≤ (D:ℝ) := by
+    have h := mul_le_mul_of_nonneg_right hτOne hD.le
+    linarith only [hScale,h,hSqrt]
+  have hLoss : (incidences G S Nᶜ:ℝ) ≤ 2*ν*n^2 := by
+    have h := incidences_outside_robustNeighbourhoodIn G ρ ν U S hν.le hU hS
+    have hh := mul_le_mul_of_nonneg_right hρν (sq_nonneg n)
+    linarith only [h,hh]
+  have hLow : (D:ℝ)*(S.card:ℝ) ≤ (incidences G S N:ℝ)+(incidences G S Nᶜ:ℝ) := by
+    have h : D*S.card ≤ ∑ v ∈ S, G.degree v := by
+      calc
+        _ = ∑ _ ∈ S, D := by simp [Nat.mul_comm]
+        _ ≤ _ := sum_le_sum (fun v _ => hDegree v)
+    rw [← incidences_add_compl G S N] at h
+    exact_mod_cast h
+  have hCap : (incidences G S N:ℝ) ≤ D*(N.card:ℝ)+ν*n^2 := by
+    have hCard : (N.card:ℝ) ≤ n := by dsimp only [n]; exact_mod_cast card_le_univ N
+    have h₁ : (incidences G S N:ℝ) ≤ (D+κ*n)*(N.card:ℝ) := by
+      unfold incidences
+      push_cast
+      calc
+        _ ≤ ∑ x ∈ N, ((D:ℝ)+κ*n) := by
+          apply sum_le_sum
+          intro v _
+          have hv : (neighboursIn G S v:ℝ) ≤ G.degree v := by
+            exact_mod_cast (show neighboursIn G S v ≤ G.degree v by
+              rw [neighboursIn_eq_filter_card,← card_neighborFinset_eq_degree]
+              apply card_le_card
+              intro x hx
+              exact (G.mem_neighborFinset v x).mpr (mem_filter.mp hx).2)
+          exact hv.trans (hUpper v)
+        _ = _ := by simp only [sum_const,nsmul_eq_mul]; ring
+    have h₂ := mul_le_mul_of_nonneg_left hCard (show 0 ≤ κ*n by positivity)
+    have h₃ := mul_le_mul_of_nonneg_right hκν (sq_nonneg n)
+    nlinarith only [h₁,h₂,h₃]
+  have hCapS : (incidences G S N:ℝ) ≤ (S.card:ℝ)*(N.card:ℝ) := by
+    exact_mod_cast incidences_le_card_mul G S N
+  have hSquare : (Real.sqrt ν*n)^2 = ν*n^2 := by rw [mul_pow,Real.sq_sqrt hν.le]
+  refine ⟨?_,?_,?_,?_⟩
+  · have hv (v : V) (hv : v ∈ S \ N) : (neighboursIn G S v:ℝ) ≤ ν*(U.card:ℝ) := by
+      apply le_of_lt
+      exact lt_of_not_ge (fun hh => (mem_sdiff.mp hv).2 (mem_filter.mpr ⟨hS (mem_sdiff.mp hv).1,hh⟩))
+    calc
+      _ ≤ ∑ _v ∈ S \ N, ν*(U.card:ℝ) := by
+        unfold incidences
+        push_cast
+        exact sum_le_sum hv
+      _ = ν*(U.card:ℝ)*((S \ N).card:ℝ) := by simp only [sum_const,nsmul_eq_mul]; ring
+      _ ≤ ν*(Fintype.card V:ℝ)^2 := by
+        rw [pow_two,← mul_assoc]
+        gcongr <;> exact_mod_cast Finset.card_le_univ _
+  · have h := incidences_mono G (Subset.rfl : S ⊆ S)
+      (compl_subset_compl.mpr (subset_union_right : N ⊆ S ∪ N))
+    exact (by exact_mod_cast h : (incidences G S (S ∪ N)ᶜ:ℝ) ≤ incidences G S Nᶜ).trans hLoss
+  · apply (mul_le_mul_iff_of_pos_right hD).mp
+    have h := mul_le_mul_of_nonneg_right hDThree hSqrt
+    nlinarith only [hLow,hCap,hLoss,h,hSquare]
+  · apply (mul_le_mul_iff_of_pos_right hSPositive).mp
+    have h := mul_le_mul_of_nonneg_right hSThree hSqrt
+    nlinarith only [hLow,hCapS,hLoss,h,hSquare]
+
 /-- Case 1 of Lemma 4.6. With a small `S \ N`, the two components are
 `S ∪ N` and its complement in `U`. -/
-theorem split_of_small_neighbourhood_difference (D : ℕ) (hRegular : ∀ v, G.degree v = D)
+theorem split_of_small_neighbourhood_difference_of_bounds (D : ℕ)
+    (hDegree : D ≤ G.minDegree)
     (ρ ν ρ' τ : ℝ) (U S : Finset V) (hn : 0 < Fintype.card V)
-    (hρ : 0 < ρ) (hρν : ρ ≤ ν) (hνQuarter : ν ≤ 1 / 4) (hτ : 0 < τ) (hτOne : τ ≤ 1)
+    (hρ : 0 < ρ) (hν : 0 ≤ ν) (hνQuarter : ν ≤ 1 / 4) (hτ : 0 < τ)
     (hU : IsSparseComponent G ρ U) (hS : S ⊆ U)
-    (hLower : τ * (U.card : ℝ) ≤ (S.card : ℝ))
     (hUpper : (S.card : ℝ) ≤ (1 - τ) * (U.card : ℝ))
     (hMin : 2 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ (D : ℝ))
     (hScale : 8 * Real.sqrt ν * (Fintype.card V : ℝ) ≤ τ * (D : ℝ))
@@ -352,19 +450,17 @@ theorem split_of_small_neighbourhood_difference (D : ℕ) (hRegular : ∀ v, G.d
     (hFirstSize : (Real.sqrt ρ' + Real.sqrt ν) * (Fintype.card V : ℝ) ≤ (D : ℝ))
     (hSecondSize : Real.sqrt ρ' * (Fintype.card V : ℝ) ≤ τ * (D : ℝ) / 4) :
     let N := robustNeighbourhoodIn G ν U S
+    (incidences G S (S ∪ N)ᶜ : ℝ) ≤ 2 * ν * (Fintype.card V : ℝ) ^ 2 →
+    (D : ℝ) - Real.sqrt ν * (Fintype.card V : ℝ) ≤ N.card →
     (N.card : ℝ) ≤ (S.card : ℝ) + ν * (U.card : ℝ) →
     ((S \ N).card : ℝ) ≤ Real.sqrt ν * (Fintype.card V : ℝ) →
     let U₁ := S ∪ N
     let U₂ := U \ U₁
     Disjoint U₁ U₂ ∧ U₁ ∪ U₂ = U ∧
       IsSparseComponent G ρ' U₁ ∧ IsSparseComponent G ρ' U₂ := by
-  intro N hNonExpand hSmall U₁ U₂
+  intro N hFar hNear hNonExpand hSmall U₁ U₂
   let n := (Fintype.card V : ℝ)
   let Z := N \ S
-  have hRootNonneg : 0 ≤ Real.sqrt ν * n := by positivity
-  have hScale' : 4 * Real.sqrt ν * n ≤ τ * (D : ℝ) := by linarith only [hScale, hRootNonneg]
-  obtain ⟨_, hFar, _, hNear⟩ := robustNeighbourhoodIn_lower G D hRegular ρ ν τ U S hn
-    hρ hρν hτ hτOne hU hS hLower hMin hScale'
   have hνRoot : ν ≤ Real.sqrt ν := Real.le_sqrt_self_iff.mpr (hνQuarter.trans (by norm_num))
   have hνU : ν * (U.card : ℝ) ≤ Real.sqrt ν * n := by
     have hCard : (U.card : ℝ) ≤ n := by dsimp [n]; exact_mod_cast U.card_le_univ
@@ -397,8 +493,8 @@ theorem split_of_small_neighbourhood_difference (D : ℕ) (hRegular : ∀ v, G.d
     linarith only [hNear, hFirstSize, hCard]
   have hU₂size : Real.sqrt ρ' * n ≤ (U₂.card : ℝ) := by
     have hULower := sparseComponent_card_lower G ρ U hρ hn hU
-    rw [minDegree_eq_of_regular G D hRegular hn] at hULower
-    have hHalf : (D : ℝ) / 2 ≤ (U.card : ℝ) := by linarith only [hULower, hMin]
+    have hDegreeR : (D : ℝ) ≤ G.minDegree := by exact_mod_cast hDegree
+    have hHalf : (D : ℝ) / 2 ≤ (U.card : ℝ) := by linarith only [hULower, hMin, hDegreeR]
     have hTauHalf := mul_le_mul_of_nonneg_left hHalf hτ.le
     have h₁ : (U₁.card : ℝ) = (S.card : ℝ) + (Z.card : ℝ) := by
       exact_mod_cast (hSplit ▸ card_union_of_disjoint hDisjoint)
@@ -426,7 +522,7 @@ theorem split_of_small_neighbourhood_difference (D : ℕ) (hRegular : ∀ v, G.d
         using hνQuarter⟩
     have hDouble : 2 * ν ≤ Real.sqrt ν := by
       have h := mul_le_mul_of_nonneg_left hRootHalf (Real.sqrt_nonneg ν)
-      linarith only [h, Real.sq_sqrt (hρ.le.trans hρν)]
+      linarith only [h, Real.sq_sqrt hν]
     have hν := mul_le_mul_of_nonneg_right hDouble (sq_nonneg n)
     linarith only [hFar, hIntoZ, hZ, hν]
   have hCut₁ := mul_le_mul_of_nonneg_right
@@ -438,6 +534,37 @@ theorem split_of_small_neighbourhood_difference (D : ℕ) (hRegular : ∀ v, G.d
   have hBudget := mul_le_mul_of_nonneg_right hCutScale (sq_nonneg n)
   exact ⟨hDisjParts, hUnionParts, ⟨hU₁size, hU₁cut.trans hCut₁⟩,
     ⟨hU₂size, by linarith only [hCut₂, hU.2, hU₁cut, hBudget]⟩⟩
+
+/-- Case 1 of Lemma 4.6. With a small `S \ N`, the two components are
+`S ∪ N` and its complement in `U`. -/
+theorem split_of_small_neighbourhood_difference (D : ℕ) (hRegular : ∀ v, G.degree v = D)
+    (ρ ν ρ' τ : ℝ) (U S : Finset V) (hn : 0 < Fintype.card V)
+    (hρ : 0 < ρ) (hρν : ρ ≤ ν) (hνQuarter : ν ≤ 1 / 4) (hτ : 0 < τ) (hτOne : τ ≤ 1)
+    (hU : IsSparseComponent G ρ U) (hS : S ⊆ U)
+    (hLower : τ * (U.card : ℝ) ≤ (S.card : ℝ))
+    (hUpper : (S.card : ℝ) ≤ (1 - τ) * (U.card : ℝ))
+    (hMin : 2 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ (D : ℝ))
+    (hScale : 8 * Real.sqrt ν * (Fintype.card V : ℝ) ≤ τ * (D : ℝ))
+    (hCutScale : ρ + 3 * Real.sqrt ν ≤ ρ')
+    (hFirstSize : (Real.sqrt ρ' + Real.sqrt ν) * (Fintype.card V : ℝ) ≤ (D : ℝ))
+    (hSecondSize : Real.sqrt ρ' * (Fintype.card V : ℝ) ≤ τ * (D : ℝ) / 4) :
+    let N := robustNeighbourhoodIn G ν U S
+    (N.card : ℝ) ≤ (S.card : ℝ) + ν * (U.card : ℝ) →
+    ((S \ N).card : ℝ) ≤ Real.sqrt ν * (Fintype.card V : ℝ) →
+    let U₁ := S ∪ N
+    let U₂ := U \ U₁
+    Disjoint U₁ U₂ ∧ U₁ ∪ U₂ = U ∧
+      IsSparseComponent G ρ' U₁ ∧ IsSparseComponent G ρ' U₂ := by
+  intro N hNonExpand hSmall
+  have hRootNonneg : 0 ≤ Real.sqrt ν * (Fintype.card V : ℝ) := by positivity
+  have hScale' : 4 * Real.sqrt ν * (Fintype.card V : ℝ) ≤ τ * (D : ℝ) := by
+    linarith only [hScale, hRootNonneg]
+  obtain ⟨_, hFar, _, hNear⟩ := robustNeighbourhoodIn_lower G D hRegular ρ ν τ U S hn
+    hρ hρν hτ hτOne hU hS hLower hMin hScale'
+  exact split_of_small_neighbourhood_difference_of_bounds G D
+    (minDegree_eq_of_regular G D hRegular hn).ge ρ ν ρ' τ U S hn
+    hρ (hρ.le.trans hρν) hνQuarter hτ hU hS hUpper hMin hScale hCutScale
+    hFirstSize hSecondSize hFar hNear hNonExpand hSmall
 
 theorem incidences_away_sum (A B : Finset V) (hDisjoint : Disjoint A B) :
     incidences G A Bᶜ + incidences G B Aᶜ =
@@ -459,31 +586,30 @@ theorem incidences_away_sum (A B : Finset V) (hDisjoint : Disjoint A B) :
 /-- Lemma 4.4 with explicit inequalities for the scales. If a witness to
 failure of ordinary expansion has large `S \ N`, the two differences
 `S \ N` and `N \ S` give a close-to-bipartite set. -/
-theorem bipartite_of_large_neighbourhood_difference (D : ℕ) (hRegular : ∀ v, G.degree v = D)
-    (ρ ν θ τ : ℝ) (U S : Finset V) (hn : 0 < Fintype.card V)
-    (hρ : 0 < ρ) (hρν : ρ ≤ ν) (hνOne : ν ≤ 1) (hτ : 0 < τ) (hτOne : τ ≤ 1)
-    (hU : IsSparseComponent G ρ U) (hS : S ⊆ U)
-    (hLower : τ * (U.card : ℝ) ≤ (S.card : ℝ))
-    (hMin : 2 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ (D : ℝ))
-    (hScale : 4 * Real.sqrt ν * (Fintype.card V : ℝ) ≤ τ * (D : ℝ))
-    (hBoundaryScale : Real.sqrt ν + 6 * ν ≤ θ)
+theorem bipartite_of_large_neighbourhood_difference_of_bounds (D : ℕ) (κ : ℝ)
+    (hDegree : ∀ v, D ≤ G.degree v)
+    (hUpperDegree : ∀ v, (G.degree v : ℝ) ≤ D + κ * (Fintype.card V : ℝ))
+    (hκ : 0 ≤ κ)
+    (ν θ : ℝ) (U S : Finset V) (hn : 0 < Fintype.card V)
+    (hν : 0 < ν) (hνOne : ν ≤ 1)
+    (hBoundaryScale : Real.sqrt ν + 6 * ν + κ ≤ θ)
     (hSideScale : (Real.sqrt θ + 4 * Real.sqrt ν) * (Fintype.card V : ℝ) ≤ (D : ℝ)) :
     let N := robustNeighbourhoodIn G ν U S
+    (incidences G S (S \ N) : ℝ) ≤ ν * (Fintype.card V : ℝ) ^ 2 →
+    (incidences G S (S ∪ N)ᶜ : ℝ) ≤ 2 * ν * (Fintype.card V : ℝ) ^ 2 →
+    (S.card : ℝ) - Real.sqrt ν * (Fintype.card V : ℝ) ≤ N.card →
     (N.card : ℝ) ≤ (S.card : ℝ) + ν * (U.card : ℝ) →
     let Y := S \ N
     let Z := N \ S
     |(Y.card : ℝ) - (Z.card : ℝ)| ≤ Real.sqrt ν * (Fintype.card V : ℝ) ∧
       (Real.sqrt ν * (Fintype.card V : ℝ) < (Y.card : ℝ) → CloseToBipartite G θ Y Z) := by
-  intro N hNonExpand Y Z
+  intro N hToY hFar hNear hNonExpand Y Z
   let n := (Fintype.card V : ℝ)
   let W := (S ∪ N)ᶜ
   have hnR : (0 : ℝ) < n := by dsimp [n]; exact_mod_cast hn
-  have hν : 0 < ν := hρ.trans_le hρν
   have hνU : ν * (U.card : ℝ) ≤ Real.sqrt ν * n := by
     have hCard : (U.card : ℝ) ≤ n := by dsimp [n]; exact_mod_cast U.card_le_univ
     exact mul_le_mul (Real.le_sqrt_self_iff.mpr hνOne) hCard (Nat.cast_nonneg _) (Real.sqrt_nonneg _)
-  obtain ⟨hToY, hFar, hNear, _⟩ := robustNeighbourhoodIn_lower G D hRegular ρ ν τ U S hn
-    hρ hρν hτ hτOne hU hS hLower hMin hScale
   have hBalance : |(Y.card : ℝ) - (Z.card : ℝ)| ≤ Real.sqrt ν * n := by
     have h₁ : (Y.card : ℝ) + ((S ∩ N).card : ℝ) = S.card := by
       exact_mod_cast card_sdiff_add_card_inter S N
@@ -505,7 +631,14 @@ theorem bipartite_of_large_neighbourhood_difference (D : ℕ) (hRegular : ∀ v,
     have hNat := incidences_mono G (show Y ⊆ S from sdiff_subset) (Subset.rfl : W ⊆ W)
     have hYW : (incidences G Y W : ℝ) ≤ incidences G S W := by exact_mod_cast hNat
     linarith only [hToY, hFar, hYW]
-  have hCross := incidences_add_compl_of_regular G D hRegular Y Z
+  have hCross : (D : ℝ) * Y.card ≤
+      (incidences G Y Z : ℝ) + (incidences G Y Zᶜ : ℝ) := by
+    have h : D * Y.card ≤ ∑ v ∈ Y, G.degree v := by
+      calc
+        _ = ∑ _ ∈ Y, D := by simp [Nat.mul_comm]
+        _ ≤ _ := sum_le_sum (fun v _ => hDegree v)
+    rw [← incidences_add_compl G Y Z] at h
+    exact_mod_cast h
   have hCrossUpper : (incidences G Y Z : ℝ) ≤ (Y.card : ℝ) * (Z.card : ℝ) := by
     exact_mod_cast incidences_le_card_mul G Y Z
   have hCharge : 3 * ν * n ^ 2 ≤ (3 * Real.sqrt ν * n) * (Y.card : ℝ) := by
@@ -521,13 +654,17 @@ theorem bipartite_of_large_neighbourhood_difference (D : ℕ) (hRegular : ∀ v,
     linarith only [hCross, hCrossUpper, hAway, hCharge]
   have hDUpper : (D : ℝ) ≤ n := by
     obtain ⟨v⟩ := Fintype.card_pos_iff.mp hn
-    have h := (G.degree_lt_card_verts v).le
-    rw [hRegular v] at h
     dsimp [n]
-    exact_mod_cast h
-  have hRev := incidences_add_compl_of_regular G D hRegular Z Y
-  rw [incidences_comm G Z Y] at hRev
-  have hRevAway : (incidences G Z Yᶜ : ℝ) ≤ Real.sqrt ν * n ^ 2 + 3 * ν * n ^ 2 := by
+    exact_mod_cast (hDegree v).trans (G.degree_lt_card_verts v).le
+  have hRev : (incidences G Y Z : ℝ) + (incidences G Z Yᶜ : ℝ) ≤
+      (D : ℝ) * Z.card + κ * n^2 := by
+    rw [incidences_comm G Y Z, ← Nat.cast_add, incidences_add_compl G Z Y, Nat.cast_sum]
+    have hCard : (Z.card : ℝ) ≤ n := by dsimp [n]; exact_mod_cast card_le_univ Z
+    have hErr := mul_le_mul_of_nonneg_left hCard (show 0 ≤ κ * n from mul_nonneg hκ hnR.le)
+    calc
+      _ ≤ ∑ _ ∈ Z, ((D : ℝ) + κ * n) := sum_le_sum (fun v _ => hUpperDegree v)
+      _ ≤ _ := by simp only [sum_const, nsmul_eq_mul]; nlinarith only [hErr]
+  have hRevAway : (incidences G Z Yᶜ : ℝ) ≤ Real.sqrt ν * n ^ 2 + 3 * ν * n ^ 2 + κ * n^2 := by
     have h := mul_le_mul_of_nonneg_right (abs_le.mp hBalance).1 (Nat.cast_nonneg D : (0 : ℝ) ≤ D)
     have hD := mul_le_mul_of_nonneg_left hDUpper (show 0 ≤ Real.sqrt ν * n by positivity)
     linarith only [hRev, hCross, hAway, h, hD]
@@ -536,7 +673,7 @@ theorem bipartite_of_large_neighbourhood_difference (D : ℕ) (hRegular : ∀ v,
     exact_mod_cast incidences_away_sum G Y Z hYZ
   have hScaleCut := mul_le_mul_of_nonneg_right hBoundaryScale (sq_nonneg n)
   have hScaleBalance : Real.sqrt ν * n ≤ θ * n := by
-    have h : Real.sqrt ν ≤ θ := by linarith only [hν, hBoundaryScale]
+    have h : Real.sqrt ν ≤ θ := by linarith only [hν, hκ, hBoundaryScale]
     exact mul_le_mul_of_nonneg_right h hnR.le
   refine ⟨hYZ, ?_, ?_, hBalance.trans hScaleBalance, ?_⟩
   · linarith only [hZ, (abs_le.mp hBalance).1, hSideScale]
@@ -544,6 +681,33 @@ theorem bipartite_of_large_neighbourhood_difference (D : ℕ) (hRegular : ∀ v,
   · have hY := Nat.cast_nonneg (α := ℝ) (internalEdges G Y)
     have hZ' := Nat.cast_nonneg (α := ℝ) (internalEdges G Z)
     linarith only [hAway, hRevAway, hUnionCount, hScaleCut, hY, hZ']
+
+/-- Lemma 4.4 with explicit inequalities for the scales. If a witness to
+failure of ordinary expansion has large `S \ N`, the two differences
+`S \ N` and `N \ S` give a close-to-bipartite set. -/
+theorem bipartite_of_large_neighbourhood_difference (D : ℕ) (hRegular : ∀ v, G.degree v = D)
+    (ρ ν θ τ : ℝ) (U S : Finset V) (hn : 0 < Fintype.card V)
+    (hρ : 0 < ρ) (hρν : ρ ≤ ν) (hνOne : ν ≤ 1) (hτ : 0 < τ) (hτOne : τ ≤ 1)
+    (hU : IsSparseComponent G ρ U) (hS : S ⊆ U)
+    (hLower : τ * (U.card : ℝ) ≤ (S.card : ℝ))
+    (hMin : 2 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ (D : ℝ))
+    (hScale : 4 * Real.sqrt ν * (Fintype.card V : ℝ) ≤ τ * (D : ℝ))
+    (hBoundaryScale : Real.sqrt ν + 6 * ν ≤ θ)
+    (hSideScale : (Real.sqrt θ + 4 * Real.sqrt ν) * (Fintype.card V : ℝ) ≤ (D : ℝ)) :
+    let N := robustNeighbourhoodIn G ν U S
+    (N.card : ℝ) ≤ (S.card : ℝ) + ν * (U.card : ℝ) →
+    let Y := S \ N
+    let Z := N \ S
+    |(Y.card : ℝ) - (Z.card : ℝ)| ≤ Real.sqrt ν * (Fintype.card V : ℝ) ∧
+      (Real.sqrt ν * (Fintype.card V : ℝ) < (Y.card : ℝ) → CloseToBipartite G θ Y Z) := by
+  intro N hNonExpand
+  obtain ⟨hToY, hFar, hNear, _⟩ := robustNeighbourhoodIn_lower G D hRegular ρ ν τ U S hn
+    hρ hρν hτ hτOne hU hS hLower hMin hScale
+  have hUpper (v : V) : (G.degree v : ℝ) ≤ (D : ℝ) + 0 * (Fintype.card V : ℝ) := by
+    simp [hRegular v]
+  exact bipartite_of_large_neighbourhood_difference_of_bounds G D 0
+    (fun v => (hRegular v).ge) hUpper le_rfl ν θ U S hn (hρ.trans_le hρν) hνOne
+    (by simpa only [add_zero] using hBoundaryScale) hSideScale hToY hFar hNear hNonExpand
 
 private theorem internalEdges_union_le (A W : Finset V) (hAW : Disjoint A W) :
     internalEdges G (A ∪ W) ≤ internalEdges G A + W.card * Fintype.card V := by
@@ -649,6 +813,67 @@ def ExpandsInside (ν τ : ℝ) (U : Finset V) : Prop :=
 
 /-- Lemma 4.6 with explicit sufficient numerical inequalities in place of
 the asymptotic hierarchy. `θ` is the intermediate bipartite error. -/
+theorem split_or_closeToBipartite_of_not_expanding_almost_regular
+    (D : ℕ) (κ : ℝ) (hLowerDegree : ∀ v, D ≤ G.degree v)
+    (hUpperDegree : ∀ v, (G.degree v : ℝ) ≤ D + κ * (Fintype.card V : ℝ))
+    (hκ : 0 ≤ κ)
+    (ρ ν θ ρ' τ : ℝ) (U : Finset V) (hn : 0 < Fintype.card V)
+    (hρ : 0 < ρ) (hρν : ρ ≤ ν) (hκν : κ ≤ ν) (hνQuarter : ν ≤ 1 / 4)
+    (hρ' : 0 < ρ') (hρ'One : ρ' ≤ 1) (hτ : 0 < τ) (hτOne : τ ≤ 1)
+    (hU : IsSparseComponent G ρ U) (hNot : ¬ ExpandsInside G ν τ U)
+    (hMin : 2 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ (D : ℝ))
+    (hScale : 8 * Real.sqrt ν * (Fintype.card V : ℝ) ≤ τ * (D : ℝ))
+    (hCutScale : ρ + 3 * Real.sqrt ν ≤ ρ')
+    (hSecondSize : Real.sqrt ρ' * (Fintype.card V : ℝ) ≤ τ * (D : ℝ) / 4)
+    (hBoundaryScale : Real.sqrt ν + 6 * ν + κ ≤ θ)
+    (hSideScale : (Real.sqrt θ + 4 * Real.sqrt ν) * (Fintype.card V : ℝ) ≤ (D : ℝ))
+    (hExtendScale : ρ + θ ≤ (ρ' / 3) ^ 2)
+    (hDegree : (Real.sqrt ρ' + 2 * Real.sqrt θ + ρ' / 3) * (Fintype.card V : ℝ) ≤ (D : ℝ)) :
+    (∃ U₁ U₂ : Finset V, Disjoint U₁ U₂ ∧ U₁ ∪ U₂ = U ∧
+      IsSparseComponent G ρ' U₁ ∧ IsSparseComponent G ρ' U₂) ∨
+      ∃ A B : Finset V, A ∪ B = U ∧ CloseToBipartite G ρ' A B := by
+  unfold ExpandsInside at hNot
+  push Not at hNot
+  obtain ⟨S, hS, hLower, hUpper, hNonExpand⟩ := hNot
+  let N := robustNeighbourhoodIn G ν U S
+  let n := (Fintype.card V : ℝ)
+  let _ : Nonempty V := Fintype.card_pos_iff.mp hn
+  have hDeg := G.le_minDegree_of_forall_le_degree D hLowerDegree
+  have hν := hρ.trans_le hρν
+  have hνOne : ν ≤ 1 := hνQuarter.trans (by norm_num)
+  have hScale' : 6 * Real.sqrt ν * n ≤ τ * (D : ℝ) := by
+    linarith only [hScale, show 0 ≤ Real.sqrt ν * n by positivity]
+  obtain ⟨hToY, hFar, hNear, hMinNear⟩ := robustNeighbourhoodIn_lower_almost_regular
+    G D κ ρ ν τ hLowerDegree hUpperDegree hκ hκν U S hn hρ hρν hτ hτOne hU hS
+    hLower hMin hScale'
+  have hSqrt : Real.sqrt ν ≤ Real.sqrt θ := by
+    apply Real.sqrt_le_sqrt
+    have h := Real.le_sqrt_self_iff.mpr hνOne
+    linarith only [h, hν, hκ, hBoundaryScale]
+  have hθ : 0 < θ := by linarith only [hν, hκ, hBoundaryScale, Real.sqrt_nonneg ν]
+  by_cases hDiff : ((S \ N).card : ℝ) ≤ Real.sqrt ν * n
+  · left
+    have hFirstSize : (Real.sqrt ρ' + Real.sqrt ν) * n ≤ (D : ℝ) := by
+      refine le_trans (mul_le_mul_of_nonneg_right ?_ (by positivity)) hDegree
+      linarith only [hSqrt, Real.sqrt_nonneg θ, hρ']
+    exact ⟨S ∪ N, U \ (S ∪ N), split_of_small_neighbourhood_difference_of_bounds
+      G D hDeg ρ ν ρ' τ U S hn hρ hν.le hνQuarter hτ hU hS hUpper
+      hMin hScale hCutScale hFirstSize hSecondSize hFar hMinNear hNonExpand.le hDiff⟩
+  · let A := S \ N
+    let B := N \ S
+    have hBip := (bipartite_of_large_neighbourhood_difference_of_bounds
+      G D κ hLowerDegree hUpperDegree hκ ν θ U S hn hν hνOne
+      hBoundaryScale hSideScale hToY hFar hNear hNonExpand.le).2 (lt_of_not_ge hDiff)
+    have hSub : A ∪ B ⊆ U := union_subset (sdiff_subset.trans hS)
+      (sdiff_subset.trans (robustNeighbourhoodIn_subset G ν U S))
+    have hDegree' := hDegree.trans (show (D : ℝ) ≤ G.minDegree by exact_mod_cast hDeg)
+    rcases split_or_extend_closeToBipartite G ρ θ ρ' U A B hn hρ hθ hρ' hρ'One
+      hU hSub hBip hExtendScale hDegree' with h | h
+    · exact Or.inl ⟨A ∪ B, U \ (A ∪ B), h⟩
+    · exact Or.inr ⟨A ∪ (U \ (A ∪ B)), B, h⟩
+
+/-- Lemma 4.6 with explicit sufficient numerical inequalities in place of
+the asymptotic hierarchy. `θ` is the intermediate bipartite error. -/
 theorem split_or_closeToBipartite_of_not_expanding (D : ℕ) (hRegular : ∀ v, G.degree v = D)
     (ρ ν θ ρ' τ : ℝ) (U : Finset V) (hn : 0 < Fintype.card V)
     (hρ : 0 < ρ) (hρν : ρ ≤ ν) (hνQuarter : ν ≤ 1 / 4)
@@ -665,51 +890,23 @@ theorem split_or_closeToBipartite_of_not_expanding (D : ℕ) (hRegular : ∀ v, 
     (∃ U₁ U₂ : Finset V, Disjoint U₁ U₂ ∧ U₁ ∪ U₂ = U ∧
       IsSparseComponent G ρ' U₁ ∧ IsSparseComponent G ρ' U₂) ∨
       ∃ A B : Finset V, A ∪ B = U ∧ CloseToBipartite G ρ' A B := by
-  unfold ExpandsInside at hNot
-  push Not at hNot
-  obtain ⟨S, hS, hLower, hUpper, hNonExpand⟩ := hNot
-  let N := robustNeighbourhoodIn G ν U S
-  let n := (Fintype.card V : ℝ)
-  have hν := hρ.trans_le hρν
-  have hνOne : ν ≤ 1 := hνQuarter.trans (by norm_num)
-  have hSqrt : Real.sqrt ν ≤ Real.sqrt θ := by
-    apply Real.sqrt_le_sqrt
-    have h := Real.le_sqrt_self_iff.mpr hνOne
-    linarith only [h, hν, hBoundaryScale]
-  have hθ : 0 < θ := by linarith only [hν, hBoundaryScale, Real.sqrt_nonneg ν]
-  by_cases hDiff : ((S \ N).card : ℝ) ≤ Real.sqrt ν * n
-  · left
-    have hFirstSize : (Real.sqrt ρ' + Real.sqrt ν) * n ≤ (D : ℝ) := by
-      refine le_trans (mul_le_mul_of_nonneg_right ?_ (by positivity)) hDegree
-      linarith only [hSqrt, Real.sqrt_nonneg θ, hρ']
-    exact ⟨S ∪ N, U \ (S ∪ N), split_of_small_neighbourhood_difference G D hRegular
-      ρ ν ρ' τ U S hn hρ hρν hνQuarter hτ hτOne hU hS hLower hUpper
-      hMin hScale hCutScale hFirstSize hSecondSize hNonExpand.le hDiff⟩
-  · let A := S \ N
-    let B := N \ S
-    have hScale' : 4 * Real.sqrt ν * n ≤ τ * (D : ℝ) := by
-      have h := mul_nonneg (Real.sqrt_nonneg ν) (show 0 ≤ n by positivity)
-      linarith only [h, hScale]
-    have hBip := (bipartite_of_large_neighbourhood_difference G D hRegular ρ ν θ τ U S hn
-      hρ hρν hνOne hτ hτOne hU hS hLower hMin hScale' hBoundaryScale hSideScale hNonExpand.le).2
-        (lt_of_not_ge hDiff)
-    have hSub : A ∪ B ⊆ U := union_subset (sdiff_subset.trans hS)
-      (sdiff_subset.trans (robustNeighbourhoodIn_subset G ν U S))
-    rw [← minDegree_eq_of_regular G D hRegular hn] at hDegree
-    rcases split_or_extend_closeToBipartite G ρ θ ρ' U A B hn hρ hθ hρ' hρ'One
-      hU hSub hBip hExtendScale hDegree with h | h
-    · exact Or.inl ⟨A ∪ B, U \ (A ∪ B), h⟩
-    · exact Or.inr ⟨A ∪ (U \ (A ∪ B)), B, h⟩
+  have hUpper (v : V) : (G.degree v : ℝ) ≤ (D : ℝ) + 0 * (Fintype.card V : ℝ) := by
+    simp [hRegular v]
+  exact split_or_closeToBipartite_of_not_expanding_almost_regular G D 0
+    (fun v => (hRegular v).ge) hUpper le_rfl ρ ν θ ρ' τ U hn hρ hρν (hρ.le.trans hρν)
+    hνQuarter hρ' hρ'One hτ hτOne hU hNot hMin hScale hCutScale hSecondSize
+    (by simpa only [add_zero] using hBoundaryScale) hSideScale hExtendScale hDegree
 
 /-- Lemma 4.6 with the scales chosen before the graph. The final error
 `ρ'` is fixed below the range and minimum-degree scales. -/
-theorem exists_nonexpanding_split_scale (α τ ρ' : ℝ)
+theorem exists_nonexpanding_split_scale_almost_regular (α τ ρ' : ℝ)
     (hα : 0 < α) (hτ : 0 < τ) (hτOne : τ ≤ 1) (hρ' : 0 < ρ') (hρ'One : ρ' ≤ 1)
     (hFinal : 4 * Real.sqrt ρ' ≤ τ * α) :
-    ∃ ν₀ : ℝ, 0 < ν₀ ∧ ∀ ν ρ : ℝ, ν ≤ ν₀ → 0 < ρ → ρ ≤ ν →
+    ∃ ν₀ : ℝ, 0 < ν₀ ∧ ∀ ν ρ κ : ℝ, ν ≤ ν₀ → 0 < ρ → ρ ≤ ν → 0 ≤ κ → κ ≤ ν →
       ∀ {W : Type*} [Fintype W] [DecidableEq W] (H : SimpleGraph W) [DecidableRel H.Adj]
         (D : ℕ) (U : Finset W),
-        0 < Fintype.card W → (∀ v, H.degree v = D) → α * (Fintype.card W : ℝ) ≤ (D : ℝ) →
+        0 < Fintype.card W → (∀ v, D ≤ H.degree v) →
+        (∀ v, (H.degree v : ℝ) ≤ D + κ * (Fintype.card W : ℝ)) → α * (Fintype.card W : ℝ) ≤ (D : ℝ) →
         IsSparseComponent H ρ U → ¬ ExpandsInside H ν τ U →
         (∃ U₁ U₂ : Finset W, Disjoint U₁ U₂ ∧ U₁ ∪ U₂ = U ∧
           IsSparseComponent H ρ' U₁ ∧ IsSparseComponent H ρ' U₂) ∨
@@ -721,7 +918,7 @@ theorem exists_nonexpanding_split_scale (α τ ρ' : ℝ)
     exact lt_min (by norm_num) (lt_min (by positivity)
       (lt_min (by positivity) (lt_min (by positivity) (by positivity))))
   refine ⟨b ^ 2, by positivity, ?_⟩
-  intro ν ρ hνBudget hρ hρν W _ _ H _ D U hn hRegular hDense hU hNot
+  intro ν ρ κ hνBudget hρ hρν hκ hκν W _ _ H _ D U hn hLower hUpper hDense hU hNot
   let t := Real.sqrt ν
   let θ := 7 * t
   let n := (Fintype.card W : ℝ)
@@ -754,15 +951,39 @@ theorem exists_nonexpanding_split_scale (α τ ρ' : ℝ)
   have hSecond : Real.sqrt ρ' * n ≤ τ * (D : ℝ) / 4 := by
     have h := mul_le_mul_of_nonneg_right hFinal hn₀
     linarith only [h, hτDense]
-  refine split_or_closeToBipartite_of_not_expanding H D hRegular ρ ν θ ρ' τ U hn hρ hρν
+  refine split_or_closeToBipartite_of_not_expanding_almost_regular
+    H D κ hLower hUpper hκ ρ ν θ ρ' τ U hn hρ hρν hκν
     hνQuarter hρ' hρ'One hτ hτOne hU hNot hMin hScale ?_ hSecond ?_ ?_ ?_ ?_
   · linarith only [hρν, hνt, htCut]
   · dsimp only [θ]
-    linarith only [hνt]
+    have hHalfν : 2 * ν ≤ t := by
+      have h := mul_le_mul_of_nonneg_left htHalf (Real.sqrt_nonneg ν)
+      nlinarith only [h, Real.sq_sqrt hν.le]
+    linarith only [hνt, hκν, hHalfν]
   · exact (mul_le_mul_of_nonneg_right (by linarith only [hθRoot, htRange, hτα, hα]) hn₀).trans hDense
   · dsimp only [θ]
     linarith only [hρν, hνt, htExtend]
   · exact (mul_le_mul_of_nonneg_right (by linarith only [hθRoot, hFinal, hρ'Root, hτα, hα]) hn₀).trans hDense
+
+/-- Lemma 4.6 with the scales chosen before the graph. The final error
+`ρ'` is fixed below the range and minimum-degree scales. -/
+theorem exists_nonexpanding_split_scale (α τ ρ' : ℝ)
+    (hα : 0 < α) (hτ : 0 < τ) (hτOne : τ ≤ 1) (hρ' : 0 < ρ') (hρ'One : ρ' ≤ 1)
+    (hFinal : 4 * Real.sqrt ρ' ≤ τ * α) :
+    ∃ ν₀ : ℝ, 0 < ν₀ ∧ ∀ ν ρ : ℝ, ν ≤ ν₀ → 0 < ρ → ρ ≤ ν →
+      ∀ {W : Type*} [Fintype W] [DecidableEq W] (H : SimpleGraph W) [DecidableRel H.Adj]
+        (D : ℕ) (U : Finset W),
+        0 < Fintype.card W → (∀ v, H.degree v = D) → α * (Fintype.card W : ℝ) ≤ (D : ℝ) →
+        IsSparseComponent H ρ U → ¬ ExpandsInside H ν τ U →
+        (∃ U₁ U₂ : Finset W, Disjoint U₁ U₂ ∧ U₁ ∪ U₂ = U ∧
+          IsSparseComponent H ρ' U₁ ∧ IsSparseComponent H ρ' U₂) ∨
+          ∃ A B : Finset W, A ∪ B = U ∧ CloseToBipartite H ρ' A B := by
+  obtain ⟨ν₀, hν₀, hSplit⟩ :=
+    exists_nonexpanding_split_scale_almost_regular α τ ρ' hα hτ hτOne hρ' hρ'One hFinal
+  refine ⟨ν₀, hν₀, ?_⟩
+  intro ν ρ hνBudget hρ hρν W _ _ H _ D U hn hRegular hDense hU hNot
+  exact hSplit ν ρ 0 hνBudget hρ hρν le_rfl (hρ.le.trans hρν) H D U hn
+    (fun v => (hRegular v).ge) (fun v => by simp [hRegular v]) hDense hU hNot
 
 /-- Equation (3.4.14) in Staden's thesis. Few robust neighbours of a set
 in `A` can also lie in `A`, since these incidences consume internal edges. -/
@@ -806,21 +1027,29 @@ def ExpandsAcross (ν τ : ℝ) (A B : Finset V) : Prop :=
 
 /-- Lemma 4.7 with explicit scales, following Staden's Lemma 3.4.7.
 The ordinary neighbourhood uses the larger threshold `μ`. -/
-theorem split_of_not_expanding_across (D : ℕ) (hRegular : ∀ v, G.degree v = D)
+theorem split_of_not_expanding_across_of_neighbourhood_bounds (D : ℕ) (κ : ℝ)
+    (hLowerDegree : ∀ v, D ≤ G.degree v)
+    (hUpperDegree : ∀ v, (G.degree v : ℝ) ≤ D + κ * (Fintype.card V : ℝ))
+    (hκ : 0 ≤ κ)
     (ρ ν μ θ ρ' τ : ℝ) (A B : Finset V) (hn : 0 < Fintype.card V)
-    (hρ : 0 < ρ) (hνμ : ν ≤ μ) (hμOne : μ ≤ 1) (hτ : 0 < τ) (hτOne : τ ≤ 1)
+    (hρ : 0 < ρ) (hνμ : ν ≤ μ) (hμOne : μ ≤ 1) (hτ : 0 < τ)
     (hBip : CloseToBipartite G ρ A B) (hNot : ¬ ExpandsAcross G ν τ A B)
     (hSmall : Real.sqrt ρ ≤ ν)
     (hDense : 4 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ (D : ℝ))
     (hSame : 2 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ ν * (D : ℝ))
     (hPay : 2 * ν * (Fintype.card V : ℝ) ≤ μ * (D : ℝ))
-    (hScale : 12 * Real.sqrt μ * (Fintype.card V : ℝ) ≤ τ * (D : ℝ))
     (hDiff : (Real.sqrt ρ + Real.sqrt μ) * (Fintype.card V : ℝ) < τ * (D : ℝ) / 2)
-    (hBipCut : Real.sqrt μ + 6 * μ ≤ θ)
+    (hBipCut : Real.sqrt μ + 6 * μ + κ ≤ θ)
     (hBipSize : (Real.sqrt θ + 4 * Real.sqrt μ) * (Fintype.card V : ℝ) ≤ (D : ℝ))
     (hCut : ρ + θ ≤ ρ')
     (hFirst : (Real.sqrt ρ' + 2 * Real.sqrt θ) * (Fintype.card V : ℝ) ≤ (D : ℝ))
-    (hSecond : (Real.sqrt ρ' + ρ + 2 * ν) * (Fintype.card V : ℝ) ≤ τ * (D : ℝ)) :
+    (hSecond : (Real.sqrt ρ' + ρ + 2 * ν) * (Fintype.card V : ℝ) ≤ τ * (D : ℝ))
+    (hEstimate : ∀ S ⊆ A ∪ B, (τ / 3) * ((A ∪ B).card : ℝ) ≤ S.card →
+      IsSparseComponent G ρ (A ∪ B) →
+      let M := robustNeighbourhoodIn G μ (A ∪ B) S
+      (incidences G S (S \ M) : ℝ) ≤ μ * (Fintype.card V : ℝ) ^ 2 ∧
+        (incidences G S (S ∪ M)ᶜ : ℝ) ≤ 2 * μ * (Fintype.card V : ℝ) ^ 2 ∧
+        (S.card : ℝ) - Real.sqrt μ * (Fintype.card V : ℝ) ≤ M.card) :
     ∃ U₁ U₂ : Finset V, Disjoint U₁ U₂ ∧ U₁ ∪ U₂ = A ∪ B ∧
       IsSparseComponent G ρ' U₁ ∧ IsSparseComponent G ρ' U₂ := by
   unfold ExpandsAcross at hNot
@@ -840,14 +1069,14 @@ theorem split_of_not_expanding_across (D : ℕ) (hRegular : ∀ v, G.degree v = 
   have hρRoot : ρ ≤ Real.sqrt ρ := Real.le_sqrt_self_iff.mpr (by
     have h := hSmall.trans (hνμ.trans hμOne)
     exact (Real.sqrt_le_sqrt_iff (by norm_num : (0 : ℝ) ≤ 1)).mp (by simpa using h))
-  have hρν : ρ ≤ ν := hρRoot.trans hSmall
-  have hReg := minDegree_eq_of_regular G D hRegular hn
+  let _ : Nonempty V := Fintype.card_pos_iff.mp hn
+  have hMin : (D : ℝ) ≤ G.minDegree := by
+    exact_mod_cast G.le_minDegree_of_forall_le_degree D hLowerDegree
   obtain ⟨hA, hB⟩ := bipartite_sides_lower G ρ A B hρ hn hBip
-  rw [hReg] at hA hB
   have hu : (U.card : ℝ) = (A.card : ℝ) + B.card := by
     exact_mod_cast card_union_of_disjoint hBip.1
-  have hHalf : (D : ℝ) / 2 ≤ (A.card : ℝ) := by linarith only [hA, hDense]
-  have hUD : (D : ℝ) ≤ (U.card : ℝ) := by linarith only [hA, hB, hDense, hu]
+  have hHalf : (D : ℝ) / 2 ≤ (A.card : ℝ) := by linarith only [hA, hDense, hMin]
+  have hUD : (D : ℝ) ≤ (U.card : ℝ) := by linarith only [hA, hB, hDense, hu, hMin]
   have hUn : (U.card : ℝ) ≤ n := by dsimp [n]; exact_mod_cast U.card_le_univ
   have hN : N ⊆ U := robustNeighbourhoodIn_subset G ν U S
   have hM : M ⊆ N := by
@@ -895,12 +1124,11 @@ theorem split_of_not_expanding_across (D : ℕ) (hRegular : ∀ v, G.degree v = 
       linarith only [hu, (abs_le.mp hBip.2.2.2.1).1, hHalf, hDense, hRho]
     have h := mul_le_mul_of_nonneg_left hUSize (show 0 ≤ τ / 3 by positivity)
     linarith only [h, hSLower]
-  have hOrdScale : 4 * Real.sqrt μ * n ≤ (τ / 3) * (D : ℝ) := by linarith only [hScale]
-  have hBip' := (bipartite_of_large_neighbourhood_difference G D hRegular ρ μ θ (τ / 3) U S hn
-    hρ (hρν.trans hνμ) hμOne (by positivity) (by linarith only [hτOne])
-    hU (hS.trans subset_union_left) hOrdLower (by linarith only [hDense, show 0 ≤ Real.sqrt ρ * n by positivity])
-    hOrdScale hBipCut hBipSize hFailμ).2 hLargeY
-  have hθ : 0 < θ := by linarith only [hBipCut, hμ, Real.sqrt_nonneg μ]
+  obtain ⟨hToY, hFar, hNear⟩ := hEstimate S (hS.trans subset_union_left) hOrdLower hU
+  have hBip' := (bipartite_of_large_neighbourhood_difference_of_bounds
+    G D κ hLowerDegree hUpperDegree hκ μ θ U S hn hμ hμOne
+    hBipCut hBipSize hToY hFar hNear hFailμ).2 hLargeY
+  have hθ : 0 < θ := by linarith only [hBipCut, hμ, hκ, Real.sqrt_nonneg μ]
   have hInside : U₁ ⊆ U := union_subset (sdiff_subset.trans (hS.trans subset_union_left))
     (sdiff_subset.trans (hM.trans hN))
   have hDisj : Disjoint U₁ U₂ := Finset.disjoint_left.mpr (fun _ hv hw => (mem_sdiff.mp hw).2 hv)
@@ -916,9 +1144,8 @@ theorem split_of_not_expanding_across (D : ℕ) (hRegular : ∀ v, G.degree v = 
     exact ⟨hBip'.2.1.trans hSide, by linarith only [hBip'.2.2.2.2, h₁, h₂]⟩
   have hU₁size : Real.sqrt ρ' * n ≤ (U₁.card : ℝ) := by
     have hSide := (bipartite_sides_lower G θ Y Z hθ hn hBip').1
-    rw [hReg] at hSide
     have hCard : (Y.card : ℝ) ≤ U₁.card := by exact_mod_cast card_le_card (subset_union_left : Y ⊆ U₁)
-    linarith only [hSide, hCard, hFirst]
+    linarith only [hSide, hCard, hFirst, hMin]
   have hU₂size : Real.sqrt ρ' * n ≤ (U₂.card : ℝ) := by
     have hParts : (U₁.card : ℝ) + U₂.card = U.card := by
       exact_mod_cast (hUnion ▸ card_union_of_disjoint hDisj).symm
@@ -933,24 +1160,96 @@ theorem split_of_not_expanding_across (D : ℕ) (hRegular : ∀ v, G.degree v = 
     ⟨hU₂size, sparseComponent_split_boundary G U₁ U₂ hDisj ρ θ ρ' hCut
       (hUnion.symm ▸ hU) hU₁Theta⟩⟩
 
+/-- Lemma 4.7 with explicit scales, following Staden's Lemma 3.4.7.
+The ordinary neighbourhood uses the larger threshold `μ`. -/
+theorem split_of_not_expanding_across (D : ℕ) (hRegular : ∀ v, G.degree v = D)
+    (ρ ν μ θ ρ' τ : ℝ) (A B : Finset V) (hn : 0 < Fintype.card V)
+    (hρ : 0 < ρ) (hνμ : ν ≤ μ) (hμOne : μ ≤ 1) (hτ : 0 < τ) (hτOne : τ ≤ 1)
+    (hBip : CloseToBipartite G ρ A B) (hNot : ¬ ExpandsAcross G ν τ A B)
+    (hSmall : Real.sqrt ρ ≤ ν)
+    (hDense : 4 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ (D : ℝ))
+    (hSame : 2 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ ν * (D : ℝ))
+    (hPay : 2 * ν * (Fintype.card V : ℝ) ≤ μ * (D : ℝ))
+    (hScale : 12 * Real.sqrt μ * (Fintype.card V : ℝ) ≤ τ * (D : ℝ))
+    (hDiff : (Real.sqrt ρ + Real.sqrt μ) * (Fintype.card V : ℝ) < τ * (D : ℝ) / 2)
+    (hBipCut : Real.sqrt μ + 6 * μ ≤ θ)
+    (hBipSize : (Real.sqrt θ + 4 * Real.sqrt μ) * (Fintype.card V : ℝ) ≤ (D : ℝ))
+    (hCut : ρ + θ ≤ ρ')
+    (hFirst : (Real.sqrt ρ' + 2 * Real.sqrt θ) * (Fintype.card V : ℝ) ≤ (D : ℝ))
+    (hSecond : (Real.sqrt ρ' + ρ + 2 * ν) * (Fintype.card V : ℝ) ≤ τ * (D : ℝ)) :
+    ∃ U₁ U₂ : Finset V, Disjoint U₁ U₂ ∧ U₁ ∪ U₂ = A ∪ B ∧
+      IsSparseComponent G ρ' U₁ ∧ IsSparseComponent G ρ' U₂ := by
+  have hUpper (v : V) : (G.degree v : ℝ) ≤ (D : ℝ) + 0 * (Fintype.card V : ℝ) := by
+    simp [hRegular v]
+  apply split_of_not_expanding_across_of_neighbourhood_bounds G D 0
+    (fun v => (hRegular v).ge) hUpper le_rfl ρ ν μ θ ρ' τ A B hn hρ hνμ hμOne hτ
+    hBip hNot hSmall hDense hSame hPay hDiff
+    (by simpa only [add_zero] using hBipCut) hBipSize hCut hFirst hSecond
+  intro S hS hLower hU
+  have hρOne : ρ ≤ 1 := (Real.sqrt_le_sqrt_iff (by norm_num : (0 : ℝ) ≤ 1)).mp (by
+    simpa using hSmall.trans (hνμ.trans hμOne))
+  have hρμ := (Real.le_sqrt_self_iff.mpr hρOne).trans (hSmall.trans hνμ)
+  obtain ⟨hToY, hFar, hNear, _⟩ := robustNeighbourhoodIn_lower G D hRegular ρ μ (τ / 3)
+    (A ∪ B) S hn hρ hρμ (by positivity) (by linarith only [hτOne]) hU hS hLower
+    (by linarith only [hDense, show 0 ≤ Real.sqrt ρ * (Fintype.card V : ℝ) by positivity])
+    (by linarith only [hScale])
+  exact ⟨hToY, hFar, hNear⟩
+
+/-- Lemma 4.7 with explicit scales, following Staden's Lemma 3.4.7.
+The ordinary neighbourhood uses the larger threshold `μ`. -/
+theorem split_of_not_expanding_across_almost_regular
+    (D : ℕ) (κ : ℝ) (hLowerDegree : ∀ v, D ≤ G.degree v)
+    (hUpperDegree : ∀ v, (G.degree v : ℝ) ≤ D + κ * (Fintype.card V : ℝ))
+    (hκ : 0 ≤ κ)
+    (ρ ν μ θ ρ' τ : ℝ) (A B : Finset V) (hn : 0 < Fintype.card V)
+    (hρ : 0 < ρ) (hνμ : ν ≤ μ) (hκμ : κ ≤ μ) (hμOne : μ ≤ 1) (hτ : 0 < τ) (hτOne : τ ≤ 1)
+    (hBip : CloseToBipartite G ρ A B) (hNot : ¬ ExpandsAcross G ν τ A B)
+    (hSmall : Real.sqrt ρ ≤ ν)
+    (hDense : 4 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ (D : ℝ))
+    (hSame : 2 * Real.sqrt ρ * (Fintype.card V : ℝ) ≤ ν * (D : ℝ))
+    (hPay : 2 * ν * (Fintype.card V : ℝ) ≤ μ * (D : ℝ))
+    (hScale : 18 * Real.sqrt μ * (Fintype.card V : ℝ) ≤ τ * (D : ℝ))
+    (hDiff : (Real.sqrt ρ + Real.sqrt μ) * (Fintype.card V : ℝ) < τ * (D : ℝ) / 2)
+    (hBipCut : Real.sqrt μ + 6 * μ + κ ≤ θ)
+    (hBipSize : (Real.sqrt θ + 4 * Real.sqrt μ) * (Fintype.card V : ℝ) ≤ (D : ℝ))
+    (hCut : ρ + θ ≤ ρ')
+    (hFirst : (Real.sqrt ρ' + 2 * Real.sqrt θ) * (Fintype.card V : ℝ) ≤ (D : ℝ))
+    (hSecond : (Real.sqrt ρ' + ρ + 2 * ν) * (Fintype.card V : ℝ) ≤ τ * (D : ℝ)) :
+    ∃ U₁ U₂ : Finset V, Disjoint U₁ U₂ ∧ U₁ ∪ U₂ = A ∪ B ∧
+      IsSparseComponent G ρ' U₁ ∧ IsSparseComponent G ρ' U₂ := by
+  apply split_of_not_expanding_across_of_neighbourhood_bounds G D κ
+    hLowerDegree hUpperDegree hκ ρ ν μ θ ρ' τ A B hn hρ hνμ hμOne hτ
+    hBip hNot hSmall hDense hSame hPay hDiff
+    hBipCut hBipSize hCut hFirst hSecond
+  intro S hS hLower hU
+  have hρOne : ρ ≤ 1 := (Real.sqrt_le_sqrt_iff (by norm_num : (0 : ℝ) ≤ 1)).mp (by
+    simpa using hSmall.trans (hνμ.trans hμOne))
+  have hρμ := (Real.le_sqrt_self_iff.mpr hρOne).trans (hSmall.trans hνμ)
+  obtain ⟨hToY, hFar, hNear, _⟩ := robustNeighbourhoodIn_lower_almost_regular G D κ ρ μ (τ / 3)
+    hLowerDegree hUpperDegree hκ hκμ (A ∪ B) S hn hρ hρμ (by positivity) (by linarith only [hτOne]) hU hS hLower
+    (by linarith only [hDense, show 0 ≤ Real.sqrt ρ * (Fintype.card V : ℝ) by positivity])
+    (by linarith only [hScale])
+  exact ⟨hToY, hFar, hNear⟩
+
 /-- Lemma 4.7 with a cutoff for the two input errors chosen before
 the graph and witness. This uses the rescaling `μ = 2ν / α`. -/
-theorem exists_bipartite_split_scale (α τ ρ' : ℝ)
+theorem exists_bipartite_split_scale_almost_regular (α τ ρ' : ℝ)
     (hα : 0 < α) (hαOne : α ≤ 1) (hτ : 0 < τ) (hτOne : τ ≤ 1)
     (hρ' : 0 < ρ') (hFinal : 4 * Real.sqrt ρ' ≤ τ * α) :
-    ∃ ν₀ : ℝ, 0 < ν₀ ∧ ∀ ν ρ : ℝ, ν ≤ ν₀ → 0 < ρ → ρ ≤ (α * ν / 2) ^ 2 → 0 < ν →
+    ∃ ν₀ : ℝ, 0 < ν₀ ∧ ∀ ν ρ κ : ℝ, ν ≤ ν₀ → 0 < ρ → ρ ≤ (α * ν / 2) ^ 2 → 0 < ν → 0 ≤ κ → κ ≤ ν →
       ∀ {W : Type*} [Fintype W] [DecidableEq W] (H : SimpleGraph W) [DecidableRel H.Adj]
-        (D : ℕ) (A B : Finset W), 0 < Fintype.card W → (∀ v, H.degree v = D) →
+        (D : ℕ) (A B : Finset W), 0 < Fintype.card W → (∀ v, D ≤ H.degree v) →
+        (∀ v, (H.degree v : ℝ) ≤ D + κ * (Fintype.card W : ℝ)) →
         α * (Fintype.card W : ℝ) ≤ (D : ℝ) →
         CloseToBipartite H ρ A B → ¬ ExpandsAcross H ν τ A B →
         ∃ U₁ U₂ : Finset W, Disjoint U₁ U₂ ∧ U₁ ∪ U₂ = A ∪ B ∧
           IsSparseComponent H ρ' U₁ ∧ IsSparseComponent H ρ' U₂ := by
-  let b := min (1 / 2 : ℝ) (min (τ * α / 24) (min (ρ' / 8) ((α / 8) ^ 2 / 7)))
+  let b := min (1 / 2 : ℝ) (min (τ * α / 36) (min (ρ' / 8) ((α / 8) ^ 2 / 7)))
   have hb : 0 < b := by
     unfold b
     exact lt_min (by norm_num) (lt_min (by positivity) (lt_min (by positivity) (by positivity)))
   refine ⟨α * b ^ 2 / 2, by positivity, ?_⟩
-  intro ν ρ hνBudget hρ hρBudget hν W _ _ H _ D A B hn hRegular hDense hBip hNot
+  intro ν ρ κ hνBudget hρ hρBudget hν hκ hκν W _ _ H _ D A B hn hLower hUpper hDense hBip hNot
   let μ := 2 * ν / α
   let t := Real.sqrt μ
   let θ := 7 * t
@@ -964,7 +1263,7 @@ theorem exists_bipartite_split_scale (α τ ρ' : ℝ)
     linarith only [hνBudget]
   have ht : t ≤ b := Real.sqrt_le_iff.mpr ⟨hb.le, hμBudget⟩
   have htHalf : t ≤ 1 / 2 := ht.trans (by simp [b, min_le_iff])
-  have htRange : t ≤ τ * α / 24 := ht.trans (by simp [b, min_le_iff])
+  have htRange : t ≤ τ * α / 36 := ht.trans (by simp [b, min_le_iff])
   have htCut : t ≤ ρ' / 8 := ht.trans (by simp [b, min_le_iff])
   have htSide : t ≤ (α / 8) ^ 2 / 7 := ht.trans (by simp [b, min_le_iff])
   have hμOne : μ ≤ 1 := by
@@ -988,7 +1287,8 @@ theorem exists_bipartite_split_scale (α τ ρ' : ℝ)
   have hτα : τ * α ≤ α := by simpa using mul_le_mul_of_nonneg_right hτOne hα.le
   have hτDense := mul_le_mul_of_nonneg_left hDense hτ.le
   have hSmallT : Real.sqrt ρ ≤ t := hSmall.trans (hνμ.trans hμt)
-  refine split_of_not_expanding_across H D hRegular ρ ν μ θ ρ' τ A B hn hρ hνμ hμOne
+  refine split_of_not_expanding_across_almost_regular H D κ hLower hUpper hκ
+    ρ ν μ θ ρ' τ A B hn hρ hνμ (hκν.trans hνμ) hμOne
     hτ hτOne hBip hNot hSmall ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · exact (mul_le_mul_of_nonneg_right (by linarith only [hSmallT, htRange, hτα, hα]) hnR.le).trans hDense
   · have h := mul_le_mul_of_nonneg_right hRoot hnR.le
@@ -998,13 +1298,16 @@ theorem exists_bipartite_split_scale (α τ ρ' : ℝ)
     have h' := mul_le_mul_of_nonneg_left hDense hμ.le
     linarith only [h, h']
   · have h := mul_le_mul_of_nonneg_right
-      (show 12 * t ≤ τ * α by linarith only [htRange, mul_pos hτ hα]) hnR.le
+      (show 18 * t ≤ τ * α by linarith only [htRange, mul_pos hτ hα]) hnR.le
     linarith only [h, hτDense]
   · have h := mul_lt_mul_of_pos_right
       (show Real.sqrt ρ + t < τ * α / 2 by linarith only [hSmallT, htRange, mul_pos hτ hα]) hnR
     linarith only [h, hτDense]
   · dsimp only [θ]
-    linarith only [hμt]
+    have hHalfμ : 2 * μ ≤ t := by
+      have h := mul_le_mul_of_nonneg_left htHalf (Real.sqrt_nonneg μ)
+      nlinarith only [h, Real.sq_sqrt hμ.le]
+    linarith only [hμt, hHalfμ, hκν, hνμ]
   · exact (mul_le_mul_of_nonneg_right (by linarith only [hθRoot, htRange, hτα, hα]) hnR.le).trans hDense
   · dsimp only [θ]
     linarith only [hρRoot, hSmallT, htCut]
@@ -1019,6 +1322,25 @@ when its degree outside the opposite side reaches four square-root units. -/
 noncomputable def bipartitionExceptions (ρ : ℝ) (A B : Finset V) : Finset V :=
   (A.filter fun v => 4 * (Real.sqrt ρ * (Fintype.card V : ℝ)) ≤ (neighboursIn G Bᶜ v : ℝ)) ∪
     (B.filter fun v => 4 * (Real.sqrt ρ * (Fintype.card V : ℝ)) ≤ (neighboursIn G Aᶜ v : ℝ))
+
+/-- Lemma 4.7 with a cutoff for the two input errors chosen before
+the graph and witness. This uses the rescaling `μ = 2ν / α`. -/
+theorem exists_bipartite_split_scale (α τ ρ' : ℝ)
+    (hα : 0 < α) (hαOne : α ≤ 1) (hτ : 0 < τ) (hτOne : τ ≤ 1)
+    (hρ' : 0 < ρ') (hFinal : 4 * Real.sqrt ρ' ≤ τ * α) :
+    ∃ ν₀ : ℝ, 0 < ν₀ ∧ ∀ ν ρ : ℝ, ν ≤ ν₀ → 0 < ρ → ρ ≤ (α * ν / 2) ^ 2 → 0 < ν →
+      ∀ {W : Type*} [Fintype W] [DecidableEq W] (H : SimpleGraph W) [DecidableRel H.Adj]
+        (D : ℕ) (A B : Finset W), 0 < Fintype.card W → (∀ v, H.degree v = D) →
+        α * (Fintype.card W : ℝ) ≤ (D : ℝ) →
+        CloseToBipartite H ρ A B → ¬ ExpandsAcross H ν τ A B →
+        ∃ U₁ U₂ : Finset W, Disjoint U₁ U₂ ∧ U₁ ∪ U₂ = A ∪ B ∧
+          IsSparseComponent H ρ' U₁ ∧ IsSparseComponent H ρ' U₂ := by
+  obtain ⟨ν₀, hν₀, hSplit⟩ :=
+    exists_bipartite_split_scale_almost_regular α τ ρ' hα hαOne hτ hτOne hρ' hFinal
+  refine ⟨ν₀, hν₀, ?_⟩
+  intro ν ρ hνBudget hρ hρBudget hν W _ _ H _ D A B hn hRegular hDense hBip hNot
+  exact hSplit ν ρ 0 hνBudget hρ hρBudget hν le_rfl hν.le H D A B hn
+    (fun v => (hRegular v).ge) (fun v => by simp [hRegular v]) hDense hBip hNot
 
 /-- The incidence budget for Lemma 4.12. The larger marking threshold
 pays for counting each moved vertex in the edits of both sides. -/
