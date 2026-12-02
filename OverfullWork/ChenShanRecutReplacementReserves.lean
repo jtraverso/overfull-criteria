@@ -18,9 +18,11 @@ The initial fine pack is available before the chord absorber is chosen.
 The coarse pack is then available after removing arcs from the first
 half, and the final fine pack after removing the regular remainder from
 the second half. All three preserve the actual palette endpoints. -/
-theorem exists_recut_replacement_reserves (C : ℕ) (hC : 0 < C)
-    (β d₀ : ℝ) (hβ : 0 < β) (hd : 0 < d₀) (hdOne : d₀ ≤ 1) :
-    ∃ δ γ : ℝ, 0 < δ ∧ 0 < γ ∧ ∃ hostMin cellMin₀ : ℕ,
+theorem exists_recut_replacement_reserves (d₀ : ℝ) (hd : 0 < d₀) (hdOne : d₀ ≤ 1)
+    (εCap : {x : ℝ // 0 < x} := ⟨1, by norm_num⟩) :
+    let γ := paletteReplacementFraction (d₀/2)
+    ∃ δ : ℝ, 0 < δ ∧ δ ≤ εCap.val ∧ 0 < γ ∧ ∃ cellMin₀ : ℕ,
+      ∀ (C : ℕ) (β : ℝ), 0 < C → 0 < β → ∃ hostMin : ℕ,
       ∀ {W : Type u} {V : Type v} {I : Type w} {T : Type}
         [Fintype W] [Fintype V] [DecidableEq V] [Fintype I] [Fintype T]
         (emb : W ↪ V) {D : Digraph W} {side : W → Bool}
@@ -57,13 +59,17 @@ theorem exists_recut_replacement_reserves (C : ℕ) (hC : 0 < C)
             Pairwise (fun i j => Disjoint (rows i) (rows j)) ∧
             (∀ x, (∃ i, x ∈ rows i) ↔ ∃ i, x ∈ coarse.clusters i) ∧
             ∀ i, IsLowerSuperregularPair H δ (d₀/2) (rows i) (rows (finRotate len i)) := by
-  obtain ⟨ε₀,γ,hε₀,hγ,nMin,hPack⟩ := exists_uniform_palette_replacement_after_deletion.{v}
+  let γ := paletteReplacementFraction (d₀/2)
+  obtain ⟨ε₀,hε₀,hγ,nMin,hPack⟩ := exists_uniform_palette_replacement_after_deletion.{v}
     (d₀/2) (by positivity) (by linarith only [hdOne])
-  let δ := min 1 ε₀
-  have hδ : 0 < δ := lt_min (by norm_num) hε₀
-  have hδOne : δ ≤ 1 := min_le_left _ _
+  let δ := min (min 1 εCap.val) ε₀
+  have hδ : 0 < δ := lt_min (lt_min (by norm_num) εCap.prop) hε₀
+  have hδOne : δ ≤ 1 := (min_le_left _ _).trans (min_le_left _ _)
+  have hδCap : δ ≤ εCap.val := (min_le_left _ _).trans (min_le_right _ _)
+  refine ⟨δ,hδ,hδCap,hγ,nMin,?_⟩
+  intro C β hC hβ
   obtain ⟨N,hSplit⟩ := exists_half_split_of_superregular_pairs.{v,0} C hC β δ hβ hδ hδOne
-  refine ⟨δ,γ,hδ,hγ,N,nMin,?_⟩
+  refine ⟨N,?_⟩
   intro W V I T _ _ _ _ _ emb D side ν τ α d ε θMax kMin K f q L cellMin bOther m₀
     ℓF ℓC sF sC nF nC R core A B DF GF DC GC fine coarse P Q reserve εFinal εFine
     hε hDensity hRef hFineSmall hCount hn hMassF hMassC hSizeF hSizeC hRoundF hRoundC hSetup

@@ -15,8 +15,17 @@ open scoped Classical
 
 universe u
 
+/-- Uniform fraction available for both removed arcs and replacement rounds. -/
+noncomputable def paletteReplacementFraction (d : ℝ) : ℝ := ((d/2)^15/112/8)^2/8
+
+theorem paletteReplacementFraction_pos {d : ℝ} (hd : 0 < d) :
+    0 < paletteReplacementFraction d := by
+  unfold paletteReplacementFraction
+  positivity
+
 private theorem residual_factor_parameters (d : ℝ) (hd : 0 < d) (hdOne : d ≤ 1) :
-    ∃ ε₀ γ : ℝ, 0 < ε₀ ∧ 0 < γ ∧ ∃ N : ℕ,
+    let γ := paletteReplacementFraction d
+    ∃ ε₀ : ℝ, 0 < ε₀ ∧ 0 < γ ∧ ∃ N : ℕ,
       ∀ m k rounds : ℕ, N ≤ m → (k:ℝ) ≤ γ*m → (rounds:ℝ) ≤ γ*m →
         ∃ ζ η μ a : ℝ, ∃ cut : ℕ,
           0 < ζ ∧ ζ ≤ 1 ∧ 0 < η ∧ η ≤ 1 ∧ 0 ≤ μ ∧ 0 ≤ a ∧ 2*η < d ∧
@@ -27,11 +36,11 @@ private theorem residual_factor_parameters (d : ℝ) (hd : 0 < d) (hdOne : d ≤
   let b := (d/2)^15
   let η := b/112
   let ζ := η/8
-  let γ := ζ^2/8
+  let γ := paletteReplacementFraction d
   have hb : 0 < b := by dsimp [b]; positivity
   have hη : 0 < η := by dsimp [η]; positivity
   have hζ : 0 < ζ := by dsimp [ζ]; positivity
-  have hγ : 0 < γ := by dsimp [γ]; positivity
+  have hγ : 0 < γ := paletteReplacementFraction_pos hd
   have hbd : b ≤ d/2 := by
     dsimp only [b]
     exact pow_le_of_le_one (by positivity) (by linarith only [hdOne]) (by norm_num)
@@ -39,7 +48,7 @@ private theorem residual_factor_parameters (d : ℝ) (hd : 0 < d) (hdOne : d ≤
   have hηOne : η ≤ 1 := by linarith only [hηd,hdOne]
   have hζη : ζ ≤ η := by dsimp [ζ]; linarith only [hη]
   obtain ⟨N,hN⟩ := exists_nat_ge (112/b)
-  refine ⟨ζ/8,γ,by positivity,hγ,max N 1,?_⟩
+  refine ⟨ζ/8,by positivity,hγ,max N 1,?_⟩
   intro m k rounds hm hk hRounds
   have hmPos : 0 < m := (le_max_right N 1).trans hm
   have hmReal : (0:ℝ) < m := by exact_mod_cast hmPos
@@ -64,12 +73,12 @@ private theorem residual_factor_parameters (d : ℝ) (hd : 0 < d) (hdOne : d ≤
   have hCost : (rounds:ℝ) ≤ (η/8)*((m:ℝ)*η) := by
     apply hRounds.trans
     have he : ζ^2 ≤ η^2 := by gcongr
-    dsimp [γ]
+    change ζ^2/8*(m:ℝ) ≤ _
     nlinarith only [mul_le_mul_of_nonneg_right he hmReal.le]
   refine ⟨ζ,η,η/8,ζ/8,cut,hζ,hζη.trans hηOne,hη,hηOne,by positivity,by positivity,
     by linarith only [hηd,hd],by linarith only [hζ],?_,?_,hCost,hCutPos,hCut,?_⟩
   · convert hk using 1
-    dsimp [γ]
+    change (ζ/8)*((m:ℝ)*ζ) = ζ^2/8*m
     ring
   · dsimp [ζ]
     linarith only [hη]
@@ -201,7 +210,8 @@ theorem PaletteSpecialFactorWitness.exists_replacement_after_deletion
 /-- One choice of error tolerance, deletion fraction and cluster
 cutoff works for all palette inputs at a fixed density floor. -/
 theorem exists_uniform_palette_replacement_after_deletion (d : ℝ) (hd : 0 < d) (hdOne : d ≤ 1) :
-    ∃ ε₀ γ : ℝ, 0 < ε₀ ∧ 0 < γ ∧ ∃ N : ℕ,
+    let γ := paletteReplacementFraction d
+    ∃ ε₀ : ℝ, 0 < ε₀ ∧ 0 < γ ∧ ∃ N : ℕ,
       ∀ {V : Type u} [Fintype V] [DecidableEq V] {h f ℓ s n : ℕ}
         {core A B : Finset V} {D G : Digraph V}
         {I : PaletteSpecialFactorInput h f ℓ s n core A B D G}
@@ -212,8 +222,8 @@ theorem exists_uniform_palette_replacement_after_deletion (d : ℝ) (hd : 0 < d)
         (∀ j i, IsLowerSuperregularPair reserve ε d
           (I.clusters (j,i)) (I.clusters (j,finRotate _ i))) →
         Nonempty (PaletteSpecialFactorReplacement original (reserve \ removed)) := by
-  obtain ⟨ε₀,γ,hε₀,hγ,N,hN⟩ := residual_factor_parameters d hd hdOne
-  refine ⟨ε₀,γ,hε₀,hγ,N,?_⟩
+  obtain ⟨ε₀,hε₀,hγ,N,hN⟩ := residual_factor_parameters d hd hdOne
+  refine ⟨ε₀,hε₀,hγ,N,?_⟩
   intro V _ _ h f ℓ s n core A B D G I original reserve removed ε k hε hn hk hs hLoss hPairs
   obtain ⟨ζ,η,μ,a,cut,hζ,hζOne,hη,hηOne,hμ,ha,hGap,hTol₀,hDel,hTol,hLoad,hCut,hCutSize,hBudget⟩ :=
     hN n k s hn hk hs

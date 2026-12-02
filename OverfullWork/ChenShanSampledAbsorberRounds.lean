@@ -110,12 +110,13 @@ theorem exists_sampled_anchored_recut_with_absorber_rounds
     (hProfile : 0 < profileError) (hProfileOne : profileError ≤ 1)
     (hβ : 0 < β) (hβOne : β ≤ 1) (hθ : 0 < θ₀) (hθβ : θ₀ ≤ β/2)
     (hC : 0 < C) (hDegreeRate : 0 < degreeRate) (hProfileRate : 0 ≤ profileRate)
+    (ξCap : ℕ → {x : ℝ // 0 < x} := fun _ => ⟨1, by norm_num⟩)
     (extraCell : ℕ → ℝ → ℕ := fun _ _ => 0) :
     let L := ⌈72/(ν/4)^4⌉₊
     let q := Fintype.card (Labels × Fin f × T)
     let θmin := θ₀/(2^16*((z:ℝ)+1))^z
     ∃ ε ξ δ cap : ℝ, 0 < ε ∧ ε ≤ εMax ∧ 0 < ξ ∧ 0 < δ ∧ 0 < cap ∧
-    ∃ N K Nk : ℕ, 0 < K ∧
+    ∃ N K Nk : ℕ, 0 < K ∧ ξ ≤ (ξCap K).val ∧
     ∀ {W : Type u} {V : Type*} {X : Type v} [Fintype W] [Fintype V] [Fintype X]
       (emb : W ↪ V) (H : SimpleGraph V) [DecidableRel H.Adj]
       (M : MultiGraph V) (side : W → Bool) (m₀ k a : ℕ) (special : Finset V)
@@ -159,8 +160,8 @@ theorem exists_sampled_anchored_recut_with_absorber_rounds
     simp only [q,Fintype.card_prod,Fintype.card_fin]
     ring
   have hθmin : 0 < θmin := by dsimp only [θmin]; positivity
-  obtain ⟨ξ,δ,hξ,hδ,Nround,hRound⟩ := exists_recut_special_factor_palettes K f q L g
-    hK hf hq hDiv ρ α (β/2) θmin hρ hα (by positivity) hθmin
+  obtain ⟨ξ,δ,hξ,hξCap,hδ,Nround,hRound⟩ := exists_recut_special_factor_palettes K f q L g
+    hK hf hq hDiv ρ α (β/2) θmin hρ hα (by positivity) hθmin (ξCap := ξCap K)
   obtain ⟨cap,hCap,Nk,hPalette⟩ := exists_ambient_anchored_recut_with_sizes
     K f L bOther z hK Labels T hq κ tol β θ₀ C degreeRate profileRate profileError δ hδ
     hβ hβOne hθ hθβ hC hDegreeRate hProfileRate hProfile hProfileOne
@@ -168,7 +169,7 @@ theorem exists_sampled_anchored_recut_with_absorber_rounds
   obtain ⟨N,hHost⟩ := hRecut needed
   let deleted := 2*(bOther*(12*K*q*(2*(L+1))))
   refine ⟨ε,ξ,δ,min cap (1/4),hε,hεUpper,hξ,hδ,lt_min hCap (by norm_num),
-    max N (max 1 (4*deleted)),K,Nk,hK,?_⟩
+    max N (max 1 (4*deleted)),K,Nk,hK,hξCap,?_⟩
   intro W V X _ _ _ emb H _ M side m₀ k a special profile group D A
     hN hNk ha hSides hCross hExp hMin hKbound hHostSize hProfileCount hGroup
     hEven hRegular hCore hColour hOrd hSpecial

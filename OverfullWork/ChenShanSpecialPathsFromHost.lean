@@ -44,14 +44,16 @@ theorem exists_sampled_recut_special_paths_from_host
     (hCoarseError : εFinal ≤ d₀/64)
     (hFineScale : max (2*εFinal) ((Fintype.card T:ℝ)*εFinal) ≤ εFine) (hFineError : εFine ≤ d₀/64)
     (hReducedDensity : 512 ≤ d₀^2*((f*(kMin*3):ℕ):ℝ))
-    (hFloor : d₀ ≤ (min (densityCut/4) ((α/4)/4)/4)/40) :
+    (hFloor : d₀ ≤ (min (densityCut/4) ((α/4)/4)/4)/40)
+    (ξCap : ℕ → {x : ℝ // 0 < x} := fun _ => ⟨1, by norm_num⟩)
+    (extraCell : ℕ → ℝ → ℕ := fun _ _ => 0) :
     let L := ⌈72/(ν/4)^4⌉₊
     let q := Fintype.card (Unit × Fin f × T)
     ∃ Hmin : ℕ, 0 < Hmin ∧
       let lower := max (max kMin (2*Hmin)) (max ⌈16/α⌉₊ ⌈16/ν⌉₊)
       ∃ θMax ε ξ cap : ℝ,
         0 < ε ∧ 0 < ξ ∧ 0 < cap ∧
-        ∃ N K Nk : ℕ,
+        ∃ N K Nk : ℕ, 0 < K ∧ ξ ≤ (ξCap K).val ∧
         ∀ {W : Type u} {V : Type v} [Fintype W] [Fintype V] [Nonempty V]
           (emb : W ↪ V) (H : SimpleGraph V) [DecidableRel H.Adj]
           (M : MultiGraph V) (side : W → Bool) (m₀ k a : ℕ) (special : Finset V),
@@ -73,31 +75,33 @@ theorem exists_sampled_recut_special_paths_from_host
                 ((M.neighboursInto (A true) x).card:ℝ))) →
           special.card ≤ z →
           ∃ (I : Type u) (hI : Fintype I), letI := hI
-            ∃ minCell ≥ cellMin,
+            ∃ minCell ≥ max cellMin (extraCell K ξ),
             ∃ R : FixedDensityRecut (I := I) D side ν τ α (densityCut/2) ε θMax
               (max lower (coarsePaletteClusterThreshold ρ α (β/2) (θ₀/(2^16*((z:ℝ)+1))^z))) K f q L minCell bOther m₀,
+            k ≤ 2*R.m ∧
             RecutSpecialPathsWithRounds (T := T) emb H M R εFinal d₀ ρ ξ (k := k) (g := g) := by
   intro L q
   have hPlan (K : ℕ) (ξ : ℝ) (hK : 0 < K) (hξ : 0 < ξ) :=
     exists_uniform_recut_special_paths.{u,v,u} K f L g T d₀ ρ ξ hK hf hSeven
       hd₀ hd₀One hρ hξ hρSmall
   choose δ threshold hδ hThreshold hPaths using hPlan
-  let extra (K : ℕ) (ξ : ℝ) :=
+  let target (K : ℕ) (ξ : ℝ) :=
     if h : 0 < K ∧ 0 < ξ then max ⌈2048/d₀^2⌉₊ ⌈threshold K ξ h.1 h.2⌉₊ else 0
-  obtain ⟨Hmin,hHmin,θMax,ε,ξ,cap,hε,hξ,hCap,N,K,Nk,group,hK,hCanonical,hHost⟩ :=
+  let extra (K : ℕ) (ξ : ℝ) := max (extraCell K ξ) (target K ξ)
+  obtain ⟨Hmin,hHmin,θMax,ε,ξ,cap,hε,hξ,hCap,N,K,Nk,group,hK,hξCap,hCanonical,hHost⟩ :=
     exists_sampled_recut_matching_families_with_rounds.{u,v}
       ν τ α densityCut kMin f cellMin bClean bOther z g Unit T
       β θ₀ C degreeRate ηMax d₀ εFinal ρ hρ
       hν hα hαOne hντ hτα hd hdν hdα hf hbClean hbOther
       hβ hβOne hθ hθβ hC hDegreeRate hηMax hFinal hFinalOne hSeven hFloor
-      (extraCell := extra)
+      (ξCap := ξCap) (extraCell := extra)
   let budget := δ K ξ hK hξ
   have hBudget : 0 < budget := hδ K ξ hK hξ
   let cap' := min cap (min (1/6) (budget/4))
   let B := 2*(bOther*(12*K*q*(2*(L+1))))
   let deletionCut := max (4*B) (max (⌈12*(B:ℝ)/α⌉₊+1) ⌈4*(B:ℝ)/budget⌉₊)
   refine ⟨Hmin,hHmin,θMax,ε,ξ,cap',hε,hξ,lt_min hCap (lt_min (by norm_num) (by positivity)),
-    max N deletionCut,K,Nk,?_⟩
+    max N deletionCut,K,Nk,hK,hξCap,?_⟩
   intro W V _ _ _ emb H _ M side m₀ k a special D A
     hm₀ hk ha hSides hCross hExp hMin hUpper hHostSize hEven hRegular hCore hColour hRows hz
   have hNatCut := (le_max_right N deletionCut).trans hm₀
@@ -110,7 +114,8 @@ theorem exists_sampled_recut_special_paths_from_host
   let _ := hI
   have hExt : extra K ξ ≤ minCell := (le_max_right _ _).trans hCell
   have hCuts : max ⌈2048/d₀^2⌉₊ ⌈threshold K ξ hK hξ⌉₊ ≤ minCell := by
-    simpa only [extra,dite_eq_left (show 0 < K ∧ 0 < ξ from ⟨hK,hξ⟩)] using hExt
+    have hTarget : target K ξ ≤ minCell := (le_max_right _ _).trans hExt
+    simpa only [target,dite_eq_left (show 0 < K ∧ 0 < ξ from ⟨hK,hξ⟩)] using hTarget
   have hLarge : 2048 ≤ d₀^2*(minCell:ℝ) := by
     have h := (Nat.le_ceil (2048/d₀^2)).trans
       (show (⌈2048/d₀^2⌉₊:ℝ) ≤ minCell by exact_mod_cast (le_max_left _ _).trans hCuts)
@@ -164,7 +169,8 @@ theorem exists_sampled_recut_special_paths_from_host
       (Nat.cast_nonneg _))) hDropBound
   obtain ⟨rounds,hIntervals⟩ := hMatch.exists_matching_intervals emb H M special R group
     β _ εFinal d₀ ρ ξ hf hSeven hCanonical
-  refine ⟨I,hI,minCell,(le_max_left _ _).trans hCell,R,rounds,?_⟩
+  refine ⟨I,hI,minCell,max_le ((le_max_left _ _).trans hCell)
+    ((le_max_left _ _).trans hExt),R,hKUpper,rounds,?_⟩
   apply hPaths K ξ hK hξ emb H M R group εFinal εFine hFinal.le hCoarseError hFineScale
     hFineError ?_ hLarge hThreshold' hExterior rounds hIntervals
   apply hReducedDensity.trans
