@@ -345,14 +345,36 @@ theorem exists_removable_triangle_of_equal_bundles_of_mono
     exact triangle_hits_tight_cut_of_equal_arms ends label F D c a b hac.symm hbc.symm hab
       hLoop hVc hAC' f g hf' hg' hfD hgD hOwnC v l ht
 
+/-- Data for choosing one or two prescribed incidence labels in a bundle. -/
+def SupportedBundleMarks (B : Finset E) (f : E → L) (T : L → Prop) : Prop :=
+  (∃ u, (∃ e ∈ B, f e = u) ∧ ∀ l, T l → l = u) ∨
+  (∃ u v, u ≠ v ∧ (∃ e ∈ B, f e = u) ∧ (∃ e ∈ B, f e = v) ∧
+    (∀ e ∈ B, f e = u ∨ f e = v) ∧ ∀ l, T l → l = u ∨ l = v)
+
+theorem supportedBundleMarks_of_exhaustion
+    (B : Finset E) (f : E → L) (T : L → Prop) (hNe : B.Nonempty)
+    (hMem : ∀ l, T l → ∃ e ∈ B, f e = l)
+    (hExhaust : ∀ u v, T u → T v → u ≠ v → ∀ e ∈ B, f e = u ∨ f e = v) :
+    SupportedBundleMarks B f T := by
+  by_cases h : ∃ u v, T u ∧ T v ∧ u ≠ v
+  · obtain ⟨u,v,hu,hv,huv⟩ := h
+    have hf := hExhaust u v hu hv huv
+    refine Or.inr ⟨u,v,huv,hMem u hu,hMem v hv,hf,?_⟩
+    intro l hl
+    obtain ⟨e,he,hEq⟩ := hMem l hl
+    simpa only [hEq] using hf e he
+  · by_cases ht : ∃ l, T l
+    · obtain ⟨u,hu⟩ := ht
+      exact Or.inl ⟨u,hMem u hu,fun l hl => by by_contra hn; exact h ⟨l,u,hl,hu,hn⟩⟩
+    · obtain ⟨e,he⟩ := hNe
+      exact Or.inl ⟨f e,⟨e,he,rfl⟩,fun l hl => (ht ⟨l,hl⟩).elim⟩
+
 private theorem equal_bundle_marks_supported
     (A B : Finset E) (f : E → L) (hSize : A.card = B.card)
     (hVarA : ∃ e ∈ A, ∃ d ∈ A, f e ≠ f d)
     (hVarB : ∃ e ∈ B, ∃ d ∈ B, f e ≠ f d) :
     let T (l : L) := (A.filter (fun e => f e = l)).card + (B.filter (fun e => f e = l)).card = A.card
-    (∃ u, (∃ e ∈ A, f e = u) ∧ ∀ l, T l → l = u) ∨
-    (∃ u v, u ≠ v ∧ (∃ e ∈ A, f e = u) ∧ (∃ e ∈ A, f e = v) ∧
-      (∀ e ∈ A, f e = u ∨ f e = v) ∧ ∀ l, T l → l = u ∨ l = v) := by
+    SupportedBundleMarks A f T := by
   intro T
   have hMem (l : L) (hT : T l) : ∃ e ∈ A, f e = l := by
     unfold T at hT
@@ -366,27 +388,16 @@ private theorem equal_bundle_marks_supported
       exact hne ((mem_filter.mp he').2.trans (mem_filter.mp hd').2.symm)
     obtain ⟨e,he⟩ := card_pos.mp (by omega : 0 < (A.filter (fun e => f e = l)).card)
     exact ⟨e,(mem_filter.mp he).1,(mem_filter.mp he).2⟩
-  by_cases h : ∃ u v, T u ∧ T v ∧ u ≠ v
-  · obtain ⟨u,v,hu,hv,huv⟩ := h
-    have hA := card_label_pair_partition A f u v huv
-    have hB := card_label_pair_partition B f u v huv
-    have hz : (A.filter (fun e => f e ≠ u ∧ f e ≠ v)).card = 0 := by
-      unfold T at hu hv
-      omega
-    have hf (e : E) (he : e ∈ A) : f e = u ∨ f e = v := by
-      by_contra! hn
-      have hp : 0 < (A.filter (fun e => f e ≠ u ∧ f e ≠ v)).card :=
-        card_pos.mpr ⟨e,mem_filter.mpr ⟨he,hn⟩⟩
-      omega
-    refine Or.inr ⟨u,v,huv,hMem u hu,hMem v hv,hf,?_⟩
-    intro l hl
-    obtain ⟨e,he,hEq⟩ := hMem l hl
-    simpa only [hEq] using hf e he
-  · by_cases ht : ∃ l, T l
-    · obtain ⟨u,hu⟩ := ht
-      exact Or.inl ⟨u,hMem u hu,fun l hl => by by_contra hn; exact h ⟨l,u,hl,hu,hn⟩⟩
-    · obtain ⟨e,he,_,_,_⟩ := hVarA
-      exact Or.inl ⟨f e,⟨e,he,rfl⟩,fun l hl => (ht ⟨l,hl⟩).elim⟩
+  obtain ⟨e,he,_,_,_⟩ := hVarA
+  refine supportedBundleMarks_of_exhaustion A f T ⟨e,he⟩ hMem ?_
+  intro u v hu hv huv d hd
+  have hA := card_label_pair_partition A f u v huv
+  have hB := card_label_pair_partition B f u v huv
+  by_contra! hn
+  have hp : 0 < (A.filter (fun e => f e ≠ u ∧ f e ≠ v)).card :=
+    card_pos.mpr ⟨d,mem_filter.mpr ⟨hd,hn⟩⟩
+  unfold T at hu hv
+  omega
 
 private theorem exists_pair_covering_exhaustive_rows {P S : Type*}
     (B : Finset E) (l : E → P) (r : E → S) (a b : P) (c : S)
@@ -403,21 +414,16 @@ private theorem exists_pair_covering_exhaustive_rows {P S : Type*}
   exact exists_label_pair_covering_two_left_one_right B l r a b c ha hb
     ⟨e,he,hAll e he,hc⟩ hn
 
-private theorem exists_equal_arms_covering_digon {R : Type*}
-    (B X Y : Finset E) (left : E → L) (right : E → R)
-    (hX : B.card = X.card) (hY : B.card = Y.card)
+/-- Choose a compatible pair covering the required labels on
+both sides when two required labels exhaust the corresponding side. -/
+theorem exists_pair_covering_supported_bundle_marks {R : Type*}
+    (B : Finset E) (left : E → L) (right : E → R) (T : L → Prop) (U : R → Prop)
     (hL : ∃ e ∈ B, ∃ d ∈ B, left e ≠ left d)
     (hR : ∃ e ∈ B, ∃ d ∈ B, right e ≠ right d)
-    (hLX : ∃ e ∈ X, ∃ d ∈ X, left e ≠ left d)
-    (hRY : ∃ e ∈ Y, ∃ d ∈ Y, right e ≠ right d) :
+    (hLeft : SupportedBundleMarks B left T) (hRight : SupportedBundleMarks B right U) :
     ∃ e ∈ B, ∃ f ∈ B, left e ≠ left f ∧ right e ≠ right f ∧
-      (∀ l, (B.filter (fun d => left d = l)).card + (X.filter (fun d => left d = l)).card = B.card →
-        left e = l ∨ left f = l) ∧
-      (∀ r, (B.filter (fun d => right d = r)).card + (Y.filter (fun d => right d = r)).card = B.card →
-        right e = r ∨ right f = r) := by
-  have hLeft := equal_bundle_marks_supported B X left hX hL hLX
-  have hRight := equal_bundle_marks_supported B Y right hY hR hRY
-  dsimp only at hLeft hRight
+      (∀ l, T l → left e = l ∨ left f = l) ∧
+      (∀ r, U r → right e = r ∨ right f = r) := by
   rcases hLeft with ⟨u,hu,hCovL⟩ | ⟨u,v,huv,hu,hv,hAllL,hCovL⟩ <;>
     rcases hRight with ⟨s,hs,hCovR⟩ | ⟨s,t,hst,hs,ht,hAllR,hCovR⟩
   · obtain ⟨e,he,f,hf,hne,hnr,hl,hr⟩ := exists_label_pair_covering B left right u s hL hR hu hs
@@ -451,6 +457,22 @@ private theorem exists_equal_arms_covering_digon {R : Type*}
       · exact Or.inr (h'.2.trans h.symm)
       · exact Or.inr (h'.2.trans h.symm)
       · exact Or.inl (h'.1.trans h.symm)
+
+private theorem exists_equal_arms_covering_digon {R : Type*}
+    (B X Y : Finset E) (left : E → L) (right : E → R)
+    (hX : B.card = X.card) (hY : B.card = Y.card)
+    (hL : ∃ e ∈ B, ∃ d ∈ B, left e ≠ left d)
+    (hR : ∃ e ∈ B, ∃ d ∈ B, right e ≠ right d)
+    (hLX : ∃ e ∈ X, ∃ d ∈ X, left e ≠ left d)
+    (hRY : ∃ e ∈ Y, ∃ d ∈ Y, right e ≠ right d) :
+    ∃ e ∈ B, ∃ f ∈ B, left e ≠ left f ∧ right e ≠ right f ∧
+      (∀ l, (B.filter (fun d => left d = l)).card + (X.filter (fun d => left d = l)).card = B.card →
+        left e = l ∨ left f = l) ∧
+      (∀ r, (B.filter (fun d => right d = r)).card + (Y.filter (fun d => right d = r)).card = B.card →
+        right e = r ∨ right f = r) := by
+  exact exists_pair_covering_supported_bundle_marks B left right _ _ hL hR
+    (equal_bundle_marks_supported B X left hX hL hLX)
+    (equal_bundle_marks_supported B Y right hY hR hRY)
 
 /-- If no incidence class contains all the copies of any bundle
 at either endpoint, equal bundle sizes allow a removable digon. -/
