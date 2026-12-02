@@ -199,19 +199,22 @@ private theorem productMean_abs_difference (q : ∀ i, A i → ℝ)
       rw [← sum_mul,← Fintype.prod_sum q]
       simp only [hNorm,prod_const_one,one_mul]
 
-/-- The product-space bound obtained by iterating the one-coordinate
-estimate along the independent coordinates. The budget contains the
-weighted change of each coordinate from its baseline. -/
-private theorem fin_product_centered_exp_moment_le {n : ℕ} {A : Fin n → Type*}
-    [∀ i, Fintype (A i)] (q b : ∀ i, A i → ℝ) (a₀ : ∀ i, A i) (c : Fin n → ℝ)
+/-- The finite compensated moment form of Kahn's Lemma 5.3.
+Each coordinate's weighted change budget is allowed to depend on the
+strict prefix. The exponential compensator charges the actual prefix
+on each path. -/
+theorem fin_product_compensated_exp_moment_le {n : ℕ} {A : Fin n → Type*}
+    [∀ i, Fintype (A i)] (q : ∀ i, A i → ℝ)
+    (b : (∀ i, A i) → ∀ i, A i → ℝ) (a₀ : ∀ i, A i) (c : Fin n → ℝ)
     (X : (∀ i, A i) → ℝ) (η : ℝ)
     (hq : ∀ i a, 0 ≤ q i a) (hNorm : ∀ i, ∑ a, q i a = 1)
-    (hc : ∀ i, 0 ≤ c i) (hb : ∀ i a, 0 ≤ b i a ∧ b i a ≤ c i)
+    (hb : ∀ x i a, 0 ≤ b x i a ∧ b x i a ≤ c i)
     (hη : ∀ i, |η| * c i ≤ 1)
+    (hPrefix : ∀ i x y, (∀ j, j < i → x j = y j) → b x i = b y i)
     (hX : ∀ i (x y : ∀ j, A j), x i = a₀ i → (∀ j, j ≠ i → x j = y j) →
-      |X y-X x| ≤ b i (y i)) :
-    productMean q (fun x => Real.exp (η*(X x-productMean q X))) ≤
-      Real.exp (2*η^2*(∑ i, c i*(∑ a, q i a*b i a))) := by
+      |X y-X x| ≤ b x i (y i)) :
+    productMean q (fun x => Real.exp (η*(X x-productMean q X) -
+      2*η^2*(∑ i, c i*(∑ a, q i a*b x i a)))) ≤ 1 := by
   induction n with
   | zero =>
     have hUnique : Unique (∀ i : Fin 0, A i) := ⟨⟨fun i => i.elim0⟩, fun x => funext fun i => i.elim0⟩
@@ -220,61 +223,116 @@ private theorem fin_product_centered_exp_moment_le {n : ℕ} {A : Fin n → Type
     let qs : ∀ i : Fin n, A i.succ → ℝ := fun i => q i.succ
     let Xs (a : A 0) (x : ∀ i : Fin n, A i.succ) := X (Fin.cons a x)
     let m (a : A 0) := productMean qs (Xs a)
-    let B := ∑ i : Fin n, c i.succ*(∑ a, q i.succ a*b i.succ a)
+    let bs (a : A 0) (x : ∀ i : Fin n, A i.succ) (i : Fin n) := b (Fin.cons a x) i.succ
+    let B₀ := c 0 * ∑ a, q 0 a*b a₀ 0 a
+    let Bs (a : A 0) (x : ∀ i : Fin n, A i.succ) :=
+      ∑ i, c i.succ*(∑ t, qs i t*bs a x i t)
     have hSplit : productMean q X = ∑ a, q 0 a*m a := productMean_split q X
-    have hHead (a : A 0) : |m a-m (a₀ 0)| ≤ b 0 a := by
+    have hZero (x : ∀ i, A i) : b x 0 = b a₀ 0 := hPrefix 0 x a₀ (by simp)
+    have hHead (a : A 0) : |m a-m (a₀ 0)| ≤ b a₀ 0 a := by
       apply productMean_abs_difference qs (fun i => hq i.succ) (fun i => hNorm i.succ)
       intro x
-      simpa only [Xs,Fin.cons_zero] using
-        hX 0 (Fin.cons (a₀ 0) x) (Fin.cons a x) (Fin.cons_zero _ _)
-          (fun j hj => Fin.cases (fun h => (h rfl).elim) (fun i _ => by simp) j hj)
-    have hTail (a : A 0) : productMean qs (fun x => Real.exp (η*(Xs a x-m a))) ≤
-        Real.exp (2*η^2*B) := by
-      refine ih qs (fun i => b i.succ) (fun i => a₀ i.succ) (fun i => c i.succ)
-        (Xs a) (fun i => hq i.succ) (fun i => hNorm i.succ) (fun i => hc i.succ)
-        (fun i => hb i.succ) (fun i => hη i.succ) ?_
-      intro i x y hx hxy
-      have hSame (j : Fin (n+1)) (hj : j ≠ i.succ) : Fin.cons a x j = Fin.cons a y j := by
-        refine Fin.cases (fun _ => by simp) (fun j hj => ?_) j hj
-        simp only [Fin.cons_succ]
-        exact hxy j (fun he => hj (congrArg Fin.succ he))
-      simpa only [Xs,Fin.cons_succ] using hX i.succ (Fin.cons a x) (Fin.cons a y) (by simpa using hx) hSame
-    have hFactor (a : A 0) :
-        productMean qs (fun x => Real.exp (η*(Xs a x-productMean q X))) =
-          Real.exp (η*(m a-productMean q X)) *
-            productMean qs (fun x => Real.exp (η*(Xs a x-m a))) := by
+      have h := hX 0 (Fin.cons (a₀ 0) x) (Fin.cons a x) (Fin.cons_zero _ _)
+        (fun j hj => Fin.cases (fun h => (h rfl).elim) (fun i _ => by simp) j hj)
+      simpa only [Xs,Fin.cons_zero,hZero] using h
+    have hTail (a : A 0) :
+        productMean qs (fun x => Real.exp (η*(Xs a x-m a)-2*η^2*Bs a x)) ≤ 1 := by
+      refine ih qs (bs a) (fun i => a₀ i.succ) (fun i => c i.succ)
+        (Xs a) (fun i => hq i.succ) (fun i => hNorm i.succ)
+        (fun x i => hb (Fin.cons a x) i.succ) (fun i => hη i.succ) ?_ ?_
+      · intro i x y hxy
+        apply hPrefix
+        intro j hj
+        refine Fin.cases (motive := fun j => j < i.succ → Fin.cons a x j = Fin.cons a y j)
+          (fun _ => by simp) (fun j hj => ?_) j hj
+        simpa only [Fin.cons_succ] using hxy j (Fin.succ_lt_succ_iff.mp hj)
+      · intro i x y hx hxy
+        have hSame (j : Fin (n+1)) (hj : j ≠ i.succ) : Fin.cons a x j = Fin.cons a y j := by
+          refine Fin.cases (fun _ => by simp) (fun j hj => ?_) j hj
+          simp only [Fin.cons_succ]
+          exact hxy j (fun he => hj (congrArg Fin.succ he))
+        simpa only [Xs,bs,Fin.cons_succ] using
+          hX i.succ (Fin.cons a x) (Fin.cons a y) (by simpa using hx) hSame
+    have hBudget (a : A 0) (x : ∀ i : Fin n, A i.succ) :
+        (∑ i, c i*(∑ t, q i t*b (Fin.cons a x) i t)) = B₀+Bs a x := by
+      rw [Fin.sum_univ_succ,hZero]
+    let g := fun a : A 0 => Real.exp (η*(m a-productMean q X)-2*η^2*B₀)
+    let Y := fun (a : A 0) (x : ∀ i : Fin n, A i.succ) =>
+      Real.exp (η*(Xs a x-m a)-2*η^2*Bs a x)
+    have hFactor (a : A 0) (x : ∀ i : Fin n, A i.succ) :
+        Real.exp (η*(X (Fin.cons a x)-productMean q X) -
+          2*η^2*(∑ i, c i*(∑ t, q i t*b (Fin.cons a x) i t))) = g a * Y a x := by
+      rw [hBudget]
+      dsimp only [g,Y,Xs]
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    rw [productMean_split]
+    simp_rw [hFactor]
+    have hPull (a : A 0) : productMean qs (fun x => g a * Y a x) =
+        g a * productMean qs (Y a) := by
       unfold productMean
       rw [mul_sum]
       apply sum_congr rfl
       intro x _
-      change (∏ i, qs i (x i)) * Real.exp (η*(Xs a x-productMean q X)) =
-        Real.exp (η*(m a-productMean q X)) * ((∏ i, qs i (x i))*Real.exp (η*(Xs a x-m a)))
-      have hArg : η*(Xs a x-productMean q X) =
-          η*(m a-productMean q X)+η*(Xs a x-m a) := by ring
-      rw [hArg,Real.exp_add]
       ring
-    rw [productMean_split]
     calc
-      _ = ∑ a, q 0 a * (Real.exp (η*(m a-productMean q X)) *
-          productMean qs (fun x => Real.exp (η*(Xs a x-m a)))) := by
-        apply sum_congr rfl
-        intro a _
-        change q 0 a * productMean qs (fun x => Real.exp (η*(Xs a x-productMean q X))) = _
-        rw [hFactor]
-      _ ≤ ∑ a, q 0 a * (Real.exp (η*(m a-productMean q X))*Real.exp (2*η^2*B)) := by
-        apply sum_le_sum
-        intro a _
-        exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left (hTail a) (Real.exp_pos _).le) (hq 0 a)
-      _ ≤ _ := by
-        simp_rw [← mul_assoc]
-        rw [← sum_mul,hSplit,Fin.sum_univ_succ]
-        have hMoment := centered_exp_moment_le (q 0) m (b 0) (m (a₀ 0)) (c 0) η
-          (hq 0) (hNorm 0) (hb 0) hHead (hη 0)
-        refine (mul_le_mul_of_nonneg_right hMoment (Real.exp_pos _).le).trans_eq ?_
-        rw [← Real.exp_add]
-        congr 1
-        dsimp [B]
-        ring
+      _ ≤ ∑ a, q 0 a * g a := by
+        refine sum_le_sum fun a _ => ?_
+        change q 0 a * productMean qs (fun x => g a * Y a x) ≤ q 0 a * g a
+        rw [hPull a]
+        exact mul_le_mul_of_nonneg_left
+          (mul_le_of_le_one_right (Real.exp_pos _).le (hTail a)) (hq 0 a)
+      _ ≤ 1 := by
+        have hMoment := centered_exp_moment_le (q 0) m (b a₀ 0) (m (a₀ 0)) (c 0) η
+          (hq 0) (hNorm 0) (hb a₀ 0) hHead (hη 0)
+        rw [← hSplit] at hMoment
+        dsimp only [g]
+        simp_rw [Real.exp_sub,← mul_div_assoc,div_eq_mul_inv]
+        rw [← sum_mul,← div_eq_mul_inv]
+        exact (div_le_one (Real.exp_pos _)).mpr (by simpa only [B₀,mul_assoc] using hMoment)
+
+/-- If the sum of the predictable budgets is uniformly bounded along
+each path, (35) bounds the centered moment with that same budget.
+It need not bound the sum of the individual worst-case budgets. -/
+theorem fin_product_adaptive_exp_moment_le {n : ℕ} {A : Fin n → Type*}
+    [∀ i, Fintype (A i)] (q : ∀ i, A i → ℝ)
+    (b : (∀ i, A i) → ∀ i, A i → ℝ) (a₀ : ∀ i, A i) (c : Fin n → ℝ)
+    (X : (∀ i, A i) → ℝ) (η B : ℝ)
+    (hq : ∀ i a, 0 ≤ q i a) (hNorm : ∀ i, ∑ a, q i a = 1)
+    (hb : ∀ x i a, 0 ≤ b x i a ∧ b x i a ≤ c i)
+    (hη : ∀ i, |η| * c i ≤ 1)
+    (hPrefix : ∀ i x y, (∀ j, j < i → x j = y j) → b x i = b y i)
+    (hX : ∀ i (x y : ∀ j, A j), x i = a₀ i → (∀ j, j ≠ i → x j = y j) →
+      |X y-X x| ≤ b x i (y i))
+    (hBudget : ∀ x, (∑ i, c i*(∑ a, q i a*b x i a)) ≤ B) :
+    productMean q (fun x => Real.exp (η*(X x-productMean q X))) ≤ Real.exp (2*η^2*B) := by
+  have hComp := fin_product_compensated_exp_moment_le q b a₀ c X η hq hNorm hb hη hPrefix hX
+  calc
+    _ ≤ productMean q (fun x => Real.exp (η*(X x-productMean q X) -
+        2*η^2*(∑ i, c i*(∑ a, q i a*b x i a)))) * Real.exp (2*η^2*B) := by
+      unfold productMean
+      rw [sum_mul]
+      apply sum_le_sum
+      intro x _
+      rw [mul_assoc,← Real.exp_add]
+      apply mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr _) (prod_nonneg fun i _ => hq i (x i))
+      have hPay := mul_le_mul_of_nonneg_left (hBudget x) (show 0 ≤ 2*η^2 by positivity)
+      linarith only [hPay]
+    _ ≤ _ := by simpa only [one_mul] using mul_le_mul_of_nonneg_right hComp (Real.exp_pos _).le
+
+private theorem fin_product_centered_exp_moment_le {n : ℕ} {A : Fin n → Type*}
+    [∀ i, Fintype (A i)] (q b : ∀ i, A i → ℝ) (a₀ : ∀ i, A i) (c : Fin n → ℝ)
+    (X : (∀ i, A i) → ℝ) (η : ℝ)
+    (hq : ∀ i a, 0 ≤ q i a) (hNorm : ∀ i, ∑ a, q i a = 1)
+    (_hc : ∀ i, 0 ≤ c i) (hb : ∀ i a, 0 ≤ b i a ∧ b i a ≤ c i)
+    (hη : ∀ i, |η| * c i ≤ 1)
+    (hX : ∀ i (x y : ∀ j, A j), x i = a₀ i → (∀ j, j ≠ i → x j = y j) →
+      |X y-X x| ≤ b i (y i)) :
+    productMean q (fun x => Real.exp (η*(X x-productMean q X))) ≤
+      Real.exp (2*η^2*(∑ i, c i*(∑ a, q i a*b i a))) :=
+  fin_product_adaptive_exp_moment_le q (fun _ => b) a₀ c X η _ hq hNorm
+    (fun _ => hb) hη (fun _ _ _ _ => rfl) hX (fun _ => le_rfl)
 
 end Product
 
