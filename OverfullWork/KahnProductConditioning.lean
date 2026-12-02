@@ -71,4 +71,28 @@ theorem product_condition_on_restrictions
     ring
   · simp [hx]
 
+/-- Mapping the coordinates separately preserves the product law. -/
+theorem productMean_map {B : ι → Type*} [∀ i, Fintype (B i)] [∀ i, DecidableEq (B i)]
+    (q : ∀ i, A i → ℝ) (f : ∀ i, A i → B i) (X : (∀ i, B i) → ℝ) :
+    productMean q (fun x => X (fun i => f i (x i))) =
+      productMean (fun i b => ∑ a, if f i a = b then q i a else 0) X := by
+  classical
+  unfold productMean
+  have h (x : ∀ i, A i) :
+      (∏ i, q i (x i))*X (fun i => f i (x i)) =
+        ∑ y : ∀ i, B i, if ∀ i, f i (x i) = y i then (∏ i, q i (x i))*X y else 0 := by
+    rw [sum_eq_single (fun i => f i (x i))]
+    · simp
+    · intro y _ hy
+      rw [ite_eq_right (fun he => hy (funext he).symm)]
+    · simp
+  simp_rw [h]
+  rw [sum_comm]
+  apply sum_congr rfl
+  intro y _
+  rw [← product_restriction_mass q (fun i a => f i a = y i),sum_mul]
+  apply sum_congr rfl
+  intro x _
+  split <;> simp_all
+
 end OverfullWork.Kahn

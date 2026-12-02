@@ -112,10 +112,10 @@ theorem round_survival_probability (G : SimpleGraph V)
 /-- Kahn's residual-degree expectation bound. The total marginal mass
 controls the probability of retaining an edge, so summing over incident
 edges controls the expected residual degree. -/
-theorem expected_residualDegree_le (G : SimpleGraph V)
+theorem expected_residualDegree_le_of_incident (G : SimpleGraph V)
     (U : Finset G.edgeSet) (L : G.edgeSet → Finset C)
     (activity : C → G.edgeSet → ℝ) (hActivity : ∀ c e, 0 ≤ activity c e)
-    (μ : ℝ) (hMass : ∀ e ∈ U, μ ≤ marginalMass G U L activity e) (v : V) :
+    (μ : ℝ) (v : V) (hMass : ∀ e ∈ U, v ∈ e.val → μ ≤ marginalMass G U L activity e) :
     (∑ x : RoundOutcome G U L, roundOutcomeMass G U L activity x *
       residualDegree G (edgesAfterRound U (fun c => (x c).val)) v) ≤
       Real.exp (-μ) * residualDegree G U v := by
@@ -167,8 +167,17 @@ theorem expected_residualDegree_le (G : SimpleGraph V)
     _ ≤ ∑ _e ∈ I, Real.exp (-μ) := sum_le_sum fun e he => by
       refine (product_survival_le_exp _ (hOne e)).trans ?_
       rw [hSum]
-      exact Real.exp_le_exp.mpr (neg_le_neg (hMass e (mem_filter.mp he).1))
+      exact Real.exp_le_exp.mpr (neg_le_neg (hMass e (mem_filter.mp he).1 (mem_filter.mp he).2))
     _ = _ := by simp [residualDegree,I,mul_comm]
+
+theorem expected_residualDegree_le (G : SimpleGraph V)
+    (U : Finset G.edgeSet) (L : G.edgeSet → Finset C)
+    (activity : C → G.edgeSet → ℝ) (hActivity : ∀ c e, 0 ≤ activity c e)
+    (μ : ℝ) (hMass : ∀ e ∈ U, μ ≤ marginalMass G U L activity e) (v : V) :
+    (∑ x : RoundOutcome G U L, roundOutcomeMass G U L activity x *
+      residualDegree G (edgesAfterRound U (fun c => (x c).val)) v) ≤
+      Real.exp (-μ) * residualDegree G U v :=
+  expected_residualDegree_le_of_incident G U L activity hActivity μ v (fun e he _ => hMass e he)
 
 private theorem residual_degree_le_add_one
     (G : SimpleGraph V) (U : Finset G.edgeSet) (L : G.edgeSet → Finset C)
@@ -362,11 +371,11 @@ theorem residual_degree_tail (G : SimpleGraph V)
 /-- The residual-degree excess event with an explicit center. The
 lower marginal bound gives the center, and the upper marginal bound
 sets the exponential scale. -/
-theorem residual_degree_excess_probability (G : SimpleGraph V)
+theorem residual_degree_excess_probability_of_incident (G : SimpleGraph V)
     (U : Finset G.edgeSet) (L : G.edgeSet → Finset C)
     (activity : C → G.edgeSet → ℝ) (hActivity : ∀ c e, 0 ≤ activity c e) (v : V)
     (μ M D l : ℝ) (hD : 0 < D) (hl : 0 ≤ l) (hRange : l ≤ 4*D)
-    (hMass : ∀ e ∈ U, μ ≤ marginalMass G U L activity e ∧ marginalMass G U L activity e ≤ M)
+    (hMass : ∀ e ∈ U, v ∈ e.val → μ ≤ marginalMass G U L activity e ∧ marginalMass G U L activity e ≤ M)
     (hBudget : M*residualDegree G U v ≤ D) :
     (∑ x : RoundOutcome G U L, if Real.exp (-μ)*residualDegree G U v+l ≤
       residualDegree G (edgesAfterRound U (fun c => (x c).val)) v
@@ -374,11 +383,11 @@ theorem residual_degree_excess_probability (G : SimpleGraph V)
   let X (x : RoundOutcome G U L) := residualDegree G (edgesAfterRound U (fun c => (x c).val)) v
   let mean := ∑ x, roundOutcomeMass G U L activity x * X x
   have hMean : mean ≤ Real.exp (-μ)*residualDegree G U v :=
-    expected_residualDegree_le G U L activity hActivity μ (fun e he => (hMass e he).1) v
+    expected_residualDegree_le_of_incident G U L activity hActivity μ v (fun e he hv => (hMass e he hv).1)
   have hPay : (∑ e ∈ U.filter (fun e => v ∈ e.val), marginalMass G U L activity e) ≤ D := by
     calc
       _ ≤ ∑ _e ∈ U.filter (fun e => v ∈ e.val), M :=
-        sum_le_sum fun e he => (hMass e (mem_filter.mp he).1).2
+        sum_le_sum fun e he => (hMass e (mem_filter.mp he).1 (mem_filter.mp he).2).2
       _ = M*residualDegree G U v := by simp [residualDegree,mul_comm]
       _ ≤ D := hBudget
   refine (sum_le_sum (fun x _ => ?_)).trans
@@ -392,5 +401,17 @@ theorem residual_degree_excess_probability (G : SimpleGraph V)
     · exact prod_nonneg fun c _ => div_nonneg (prod_nonneg fun e _ => hActivity c e)
         (partition_pos _ _ _ (hActivity c)).le
     · exact le_rfl
+
+theorem residual_degree_excess_probability (G : SimpleGraph V)
+    (U : Finset G.edgeSet) (L : G.edgeSet → Finset C)
+    (activity : C → G.edgeSet → ℝ) (hActivity : ∀ c e, 0 ≤ activity c e) (v : V)
+    (μ M D l : ℝ) (hD : 0 < D) (hl : 0 ≤ l) (hRange : l ≤ 4*D)
+    (hMass : ∀ e ∈ U, μ ≤ marginalMass G U L activity e ∧ marginalMass G U L activity e ≤ M)
+    (hBudget : M*residualDegree G U v ≤ D) :
+    (∑ x : RoundOutcome G U L, if Real.exp (-μ)*residualDegree G U v+l ≤
+      residualDegree G (edgesAfterRound U (fun c => (x c).val)) v
+      then roundOutcomeMass G U L activity x else 0) ≤ 2*Real.exp (-l^2/(8*D)) :=
+  residual_degree_excess_probability_of_incident G U L activity hActivity v μ M D l hD hl hRange
+    (fun e he _ => hMass e he) hBudget
 
 end OverfullWork.Kahn
