@@ -348,6 +348,74 @@ theorem cycleFour_two_against_two_classes_strict
     simp [hUniform] at hTotal
     omega
 
+/-- For uniform bundles, the only inequalities needed for cut
+admissibility are the bounds on the full classes at their own vertices.
+Every nonempty cut crosses at least two bundles. -/
+theorem cycleFour_uniform_admissible_iff_own
+    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
+    (hSupport : IsCycleFourSupport ends F)
+    (m : ℕ) (hUniform : ∀ j, (cycleFourBundle ends F j).card = m) :
+    CutAdmissible ends label F ↔
+      ∀ q l, ((cycleFourBundle ends F (q-1)).filter (fun e => label q e = l)).card +
+        ((cycleFourBundle ends F q).filter (fun e => label q e = l)).card ≤ m := by
+  have hPrev : ∀ q : Fin 4, q-1 ≠ q := by decide
+  have hOpp : ∀ q : Fin 4, q-1 ≠ q+1 := by decide
+  have hNext : ∀ q : Fin 4, q ≠ q+1 := by decide
+  have hLoop (e : E) (he : e ∈ F) : (ends e).1 ≠ (ends e).2 := by
+    obtain ⟨j,h | h⟩ := hSupport e he
+    · simpa only [h] using hNext j
+    · simpa only [h] using (hNext j).symm
+  have hSingleton (q : Fin 4) : (crossingCopies ends F {q}).card = m+m := by
+    rw [crossingCopies_cycleFour_singleton ends F hSupport,
+      card_union_of_disjoint (cycleFourBundle_disjoint ends F hSupport _ _ (hPrev q)),hUniform,hUniform]
+  constructor
+  · intro h q l
+    have hl := h {q} q l
+    rw [classCutCopies_cycleFour_own_singleton_card ends label F hSupport,hSingleton] at hl
+    omega
+  · intro h
+    apply (cutAdmissible_iff_small_shores ends label F (by simp)).mpr
+    intro X hX q l
+    have hSub : classCutCopies ends label F X q l ⊆ classCutCopies ends label F {q} q l := by
+      intro e he
+      unfold classCutCopies quotientIncidences at he ⊢
+      obtain ⟨hi,hl⟩ := mem_filter.mp he
+      obtain ⟨hc,hv⟩ := mem_filter.mp hi
+      refine mem_filter.mpr ⟨mem_filter.mpr ⟨?_,hv⟩,hl⟩
+      rw [crossingCopies_singleton_eq_incident ends F q hLoop]
+      exact mem_filter.mpr ⟨(mem_filter.mp hc).1,hv⟩
+    have hOwn := h q l
+    have hCard := card_le_card hSub
+    rw [classCutCopies_cycleFour_own_singleton_card ends label F hSupport] at hCard
+    have hLe := hCard.trans hOwn
+    rcases X.eq_empty_or_nonempty with hE | hN
+    · have he : crossingCopies ends F X = ∅ := by simp [hE,crossingCopies,CopyCrosses]
+      unfold classCutCopies
+      rw [he]
+      simp [quotientIncidences]
+    · by_cases hOne : X.card = 1
+      · obtain ⟨v,rfl⟩ := card_eq_one.mp hOne
+        rw [hSingleton]
+        omega
+      · have hPairs : ∀ u w : Fin 4, u ≠ w → w = u+1 ∨ u = w+1 ∨ w = u+2 := by decide
+        have hTwo : X.card = 2 := by have hh := card_pos.mpr hN; omega
+        obtain ⟨u,w,huw,rfl⟩ := card_eq_two.mp hTwo
+        have hAdj (v : Fin 4) : (crossingCopies ends F {v,v+1}).card = m+m := by
+          rw [crossingCopies_cycleFour_adjacent_pair ends F hSupport,
+            card_union_of_disjoint (cycleFourBundle_disjoint ends F hSupport _ _ (hOpp v)),hUniform,hUniform]
+        rcases hPairs u w huw with hh | hh | hh
+        · rw [hh] at hLe ⊢
+          rw [hAdj]
+          omega
+        · rw [pair_comm,hh] at hLe ⊢
+          rw [hAdj]
+          omega
+        · rw [hh] at hLe ⊢
+          have hs := crossingCopies_cycleFour_card ends F hSupport {u,u+2}
+          rw [cycleFour_indices_opposite_pair] at hs
+          simp [hUniform] at hs
+          omega
+
 private theorem cycleFour_bundle_cutAdmissible (ends : E → Fin 4 × Fin 4)
     (label : Fin 4 → E → L) (F : Finset E) (i : Fin 4)
     (hBalanced : ∀ q l, q = i ∨ q = i+1 →

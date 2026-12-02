@@ -207,7 +207,7 @@ private theorem equal_bundle_opposite_tight_label
   have he' : e ∈ (parallelBundle ends F a b).filter (fun e => label b e = l) := hAll.symm ▸ he
   exact (mem_filter.mp he').2
 
-private theorem mono_equal_bundle_compatible_and_hits
+theorem mono_equal_bundle_compatible_and_hits
     (A B : Finset E) (f : E → L) (hSize : A.card = B.card)
     (hCap : ∀ l, (A.filter (fun e => f e = l)).card + (B.filter (fun e => f e = l)).card ≤ A.card)
     (d : L) (hMono : ∀ e ∈ A, f e = d) (x y : E) (hx : x ∈ A) (hy : y ∈ B) :
