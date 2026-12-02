@@ -38,6 +38,10 @@ def RecutChordAndReplacementReserves
     CA ≤ H \ First.arcUnion ∧ Disjoint Lbase U ∧
     (∀ v, let k := if v ∈ Z then 0 else r₁+r₂
       inDegree CA v = k ∧ outDegree CA v = k) ∧
+    (∃ η : ℝ, 0 < η ∧ η ≤ param.ε₀ ∧
+      ∀ i, IsLowerSuperregularPair H η (d₀/2)
+        (coarse.clusters (0,i)) (coarse.clusters (0,finRotate _ i))) ∧
+    nC = (2*slots)*(4*m) ∧
     (∃ eqWidth : f*(2*ℓF) = 7*(2*ℓC), ∀ j i,
       fine.clusters (j,i) ⊆ coarse.clusters (0,finCongr eqWidth i)) ∧
     (∀ i, rows i ⊆ coarse.clusters (0,parent i)) ∧
@@ -206,7 +210,7 @@ theorem exists_recut_chord_and_replacement_reserves
     rw [hi,ho,hCI,hCO,hFI,hFO]
     by_cases hx : x ∈ Z <;> simp [hx]
   have hFineSub := hSetup.fine_le_coarse emb R fine.clusters coarse.clusters reserve εFinal d₀
-  refine ⟨H,hUnion,hSep,First,len,L+1,rows,parent,colour,Base,quarters,M,hCASub,hCompDis,hDeg,
+  refine ⟨H,hUnion,hSep,First,len,L+1,rows,parent,colour,Base,quarters,M,hCASub,hCompDis,hDeg,⟨δ,hδ,hδCap,hBasePairs⟩,hSizeEq,
     hFineSub,hParent,?_,?_,?_,hQSize,
     hQDis,hM,hBaseReg,?_,hCoarse _ _ bounds.coarse_delete hLoss,
     fun J hJ => hFine J r bounds.fine_delete hJ⟩

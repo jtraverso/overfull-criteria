@@ -111,15 +111,20 @@ theorem PaletteSpecialFactorReplacement.exists_ordinary_intervals
     {original : PaletteSpecialFactorWitness I} (P : PaletteSpecialFactorReplacement original H) :
     let hℓ : 0 < 2*ℓ := by have := I.hℓ; omega
     let C c := (I.clusters c).subtype (· ∈ core)
-    let U (c : Fin h × Fin f) := (univ : Finset (Fin (2*ℓ))).biUnion
+    let U (c : Fin h × Fin f) := @Finset.biUnion (Fin (2*ℓ)) ↥core (Classical.decEq _) univ
       (fun i => C (c.1,intervalPosition c.2 i))
     let S (c : Fin h × Fin f) := C (c.1,intervalPosition c.2 ⟨0,hℓ⟩)
     let next (c : Fin h × Fin f) := (c.1,finRotate f c.2)
+    let A (c : Fin h × Fin f) :=
+      @Union.union _ (@Finset.instUnion ↥core (Classical.decEq _)) (U c) (S (next c))
     ∃ O : ∀ (_i : Fin s) c, OriginalInterval (induced H core) ∅
-        (U c ∪ S (next c)) (S c) (S (next c)),
+        (A c) (S c) (S (next c)),
       (∀ i c, (O i c).digraph = induced (P.paths c i).unionPaths core) ∧
-      (∀ i, (⨆ c, (O i c).digraph) = induced (specialFactorDigraph (fun c => P.paths c i)) core) := by
-  intro hℓ C U S next
+      (∀ i, (⨆ c, (O i c).digraph) = induced (specialFactorDigraph (fun c => P.paths c i)) core) ∧
+      Pairwise (fun i j => Disjoint (⨆ c, (O i c).digraph) (⨆ c, (O j c).digraph)) ∧
+      (⨆ i, ⨆ c, (O i c).digraph) = induced P.arcUnion core := by
+  intro hℓ C U S next A
+  letI : DecidableEq ↥core := Classical.decEq _
   let L (c : Fin h × Fin f) (i : ℕ) := (I.interval c i).subtype (· ∈ core)
   have hAt (c : Fin h × Fin f) (j : Fin (2*ℓ)) :
       L c j.val = C (c.1,intervalPosition c.2 j) := by
@@ -136,8 +141,7 @@ theorem PaletteSpecialFactorReplacement.exists_ordinary_intervals
     ext x
     rw [mem_clusterIntervalVertices,mem_union]
     change (∃ j, 0 ≤ j ∧ j ≤ 2*ℓ ∧ x ∈ L c j) ↔
-      x ∈ (univ : Finset (Fin (2*ℓ))).biUnion
-        (fun i => C (c.1,intervalPosition c.2 i)) ∨ x ∈ S (next c)
+      x ∈ U c ∨ x ∈ S (next c)
     constructor
     · rintro ⟨j,_,hj,hx⟩
       rcases lt_or_eq_of_le hj with hj' | rfl
@@ -163,18 +167,29 @@ theorem PaletteSpecialFactorReplacement.exists_ordinary_intervals
       induced (P.paths c i).unionPaths core
     rw [OriginalInterval.castSets_digraph,hO₀]
     exact (P.paths c i).induceOnCore_unionPaths core (hCore c)
-  refine ⟨O,hO,fun i => ?_⟩
-  ext x y
-  rw [Digraph.iSup_adj]
-  constructor
-  · rintro ⟨c,hc⟩
-    rw [hO] at hc
-    change (P.paths c i).unionPaths.Adj x.val y.val at hc
-    obtain ⟨j,k,_,hk,hx,hy⟩ := Digraph.iSup_adj.mp hc
-    exact ⟨(c,⟨k,hk⟩),j,hx.symm,hy.symm⟩
-  · rintro ⟨⟨c,k⟩,j,hx,hy⟩
-    refine ⟨c,?_⟩
-    rw [hO]
-    exact Digraph.iSup_adj.mpr ⟨j,k.val,Nat.zero_le _,k.isLt,hx.symm,hy.symm⟩
+  have hFactor (i : Fin s) : (⨆ c, (O i c).digraph) =
+      induced (specialFactorDigraph (fun c => P.paths c i)) core := by
+    ext x y
+    rw [Digraph.iSup_adj]
+    constructor
+    · rintro ⟨c,hc⟩
+      rw [hO] at hc
+      change (P.paths c i).unionPaths.Adj x.val y.val at hc
+      obtain ⟨j,k,_,hk,hx,hy⟩ := Digraph.iSup_adj.mp hc
+      exact ⟨(c,⟨k,hk⟩),j,hx.symm,hy.symm⟩
+    · rintro ⟨⟨c,k⟩,j,hx,hy⟩
+      refine ⟨c,?_⟩
+      rw [hO]
+      exact Digraph.iSup_adj.mpr ⟨j,k.val,Nat.zero_le _,k.isLt,hx.symm,hy.symm⟩
+  refine ⟨O,hO,hFactor,?_,?_⟩
+  · intro i j hij
+    rw [hFactor,hFactor]
+    exact disjoint_iff_inf_le.mpr (fun _ _ h => disjoint_iff_inf_le.mp (P.disjoint hij) h)
+  · simp_rw [hFactor]
+    ext x y
+    change (⨆ i, induced (specialFactorDigraph (fun c => P.paths c i)) core).Adj x y ↔
+      (⨆ i, specialFactorDigraph (fun c => P.paths c i)).Adj x.val y.val
+    simp only [Digraph.iSup_adj]
+    rfl
 
 end OverfullWork.ChenShan

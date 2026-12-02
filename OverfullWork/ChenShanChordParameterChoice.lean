@@ -69,6 +69,23 @@ structure ChordReserveRoundMargins
   coarse_rounds : (rDiamond:ℝ) ≤ γ*mB
   coarse_delete : ((r₁+r₂+r₃:ℕ):ℝ) ≤ γ*mB
 
+/-- The density of the base-cycle reserve is fixed before the winding
+and the number of styles are chosen. -/
+noncomputable def chordReserveBaseDensity (d ρMax γ : ℝ) (w : ℕ) : ℝ :=
+  let ηW := d/16
+  let aW := ηW/8
+  min ρMax (min (d/4) (min (aW*ηW/(8*w)) (γ/8)))
+
+theorem chordReserveBaseDensity_pos (d ρMax γ : ℝ) (w : ℕ)
+    (hd : 0 < d) (hρMax : 0 < ρMax) (hγ : 0 < γ) (hw : 0 < w) :
+    0 < chordReserveBaseDensity d ρMax γ w := by
+  unfold chordReserveBaseDensity
+  exact lt_min hρMax (lt_min (by positivity) (lt_min (by positivity) (by positivity)))
+
+theorem chordReserveBaseDensity_le (d ρMax γ : ℝ) (w : ℕ) :
+    chordReserveBaseDensity d ρMax γ w ≤ d/4 :=
+  (min_le_right _ _).trans (min_le_left _ _)
+
 set_option maxHeartbeats 1200000 in
 /-- Choose the base density near the prescribed coefficient of \(r_1\),
 and the walk density at the available density floor. After the number
@@ -78,7 +95,9 @@ theorem exists_chord_reserve_round_margins
     (d ρMax ηBMax γ : ℝ) (w refinement : ℕ)
     (hd : 0 < d) (hdOne : d ≤ 1) (hρMax : 0 < ρMax) (hηBMax : 0 < ηBMax)
     (hγ : 0 < γ) (hw : 0 < w) (hRef : 0 < refinement) :
-    ∃ P : ChordReserveParameters d, P.ρ ≤ ρMax ∧ P.ηB ≤ ηBMax ∧
+    ∃ P : ChordReserveParameters d,
+      P.ρ = chordReserveBaseDensity d ρMax γ w ∧ P.ρ ≤ ρMax ∧
+      P.ηB ≤ ηBMax ∧ P.ηB ≤ P.ρ/1024 ∧
       ∃ M : ℕ, ∀ T f visits g : ℕ, 0 < T → 0 < f →
         ∃ ξMax : ℝ, 0 < ξMax ∧
           ∀ t q mB m nF : ℕ, t ≤ T → 0 < q → M ≤ mB →
@@ -92,7 +111,7 @@ theorem exists_chord_reserve_round_margins
   let ηW := d/16
   let εW := ηW/32
   let aW := ηW/8
-  let ρ := min ρMax (min (d/4) (min (aW*ηW/(8*w)) (γ/(8*refinement))))
+  let ρ := min ρMax (min (d/4) (min (aW*ηW/(8*w)) (γ/8)))
   have hηW : 0 < ηW := by dsimp [ηW]; positivity
   have haW : 0 < aW := by dsimp [aW]; positivity
   have hεW : 0 < εW := by dsimp [εW]; positivity
@@ -100,9 +119,9 @@ theorem exists_chord_reserve_round_margins
   have hρd : ρ ≤ d/4 := (min_le_right _ _).trans (min_le_left _ _)
   have hρW : ρ ≤ aW*ηW/(8*w) := (min_le_right _ _).trans
     ((min_le_right _ _).trans (min_le_left _ _))
-  have hργ : ρ ≤ γ/(8*refinement) := (min_le_right _ _).trans
+  have hργ : ρ ≤ γ/8 := (min_le_right _ _).trans
     ((min_le_right _ _).trans (min_le_right _ _))
-  let ηB := min ηBMax (ρ^2/128)
+  let ηB := min ηBMax (ρ/1024)
   let δB := ηB/8
   let εB := min (ρ/16) (δB*ηB/8)
   let εD := εB/8
@@ -115,9 +134,8 @@ theorem exists_chord_reserve_round_margins
   have haD : 0 < aD := by dsimp [aD]; positivity
   have hηBOne : ηB ≤ 1 := by
     have hp : ρ ≤ 1 := by linarith only [hρd,hdOne]
-    have hh := mul_le_mul_of_nonneg_left hp hρ.le
-    have hh' : ηB ≤ ρ^2/128 := min_le_right _ _
-    nlinarith only [hh,hh',hp]
+    have hh' : ηB ≤ ρ/1024 := min_le_right _ _
+    linarith only [hh',hp]
   have hεBr : εB ≤ ρ/16 := min_le_left _ _
   have hεBδ : εB ≤ δB*ηB/8 := min_le_right _ _
   have hεBη : εB ≤ ηB/64 := by
@@ -140,14 +158,15 @@ theorem exists_chord_reserve_round_margins
         linarith only [h,hεD],
       by dsimp [εW,aW]; linarith only [hηW]⟩
   let M := ⌈max (3/εB) (max (1/ρ) (8*(w:ℝ)/d))⌉₊
-  refine ⟨P,min_le_left _ _,min_le_left _ _,M,?_⟩
+  refine ⟨P,rfl,min_le_left _ _,min_le_left _ _,min_le_right _ _,M,?_⟩
   intro T f visits g hT hf
   let S := 1+96*visits*g^2*T
-  let ξMax := min (aD*εD/(2*(f:ℝ)*T)) (d*ηW/(8*(w:ℝ)*S))
+  let ξMax := min (min (aD*εD/(2*(f:ℝ)*T)) (d*ηW/(8*(w:ℝ)*S)))
+    (γ/(2*(refinement:ℝ)*f*T))
   have hS : (0:ℝ) < S := by exact_mod_cast (show 0 < S by dsimp [S]; omega)
   have hfR : (0:ℝ) < f := by exact_mod_cast hf
   have hTR : (0:ℝ) < T := by exact_mod_cast hT
-  refine ⟨ξMax,lt_min (by positivity) (by positivity),?_⟩
+  refine ⟨ξMax,lt_min (lt_min (by positivity) (by positivity)) (by positivity),?_⟩
   intro t q mB m nF ht hq hM hm hFine ξ hξ R
   have hMReal : (M:ℝ) ≤ (mB:ℝ) := by exact_mod_cast hM
   have hMax : max (3/εB) (max (1/ρ) (8*(w:ℝ)/d)) ≤ (mB:ℝ) :=
@@ -184,17 +203,10 @@ theorem exists_chord_reserve_round_margins
     rw [hmR]
     nlinarith only [mul_le_mul_of_nonneg_right he hmPos.le,
       show 0 ≤ aW * ηW * (m:ℝ) by positivity]
-  have hFineCap : 4*ρ*mB ≤ γ*nF := by
-    have he := (le_div_iff₀ (by positivity : 0 < 8*(refinement:ℝ))).mp hργ
-    rw [hFineR]
-    nlinarith only [mul_le_mul_of_nonneg_right he (Nat.cast_nonneg (α := ℝ) nF),
-      show 0 ≤ γ*(nF:ℝ) by positivity]
   have hCoarseCap : 4*ρ*mB ≤ γ*mB := by
-    apply hFineCap.trans
-    have hh : (1:ℝ) ≤ refinement := by exact_mod_cast hRef
-    rw [hFineR]
-    gcongr
-    simpa only [one_mul] using mul_le_mul_of_nonneg_right hh (Nat.cast_nonneg (α := ℝ) nF)
+    have he := (le_div_iff₀ (by norm_num : (0:ℝ) < 8)).mp hργ
+    nlinarith only [mul_le_mul_of_nonneg_right he (Nat.cast_nonneg (α := ℝ) mB),
+      show 0 ≤ γ*(mB:ℝ) by positivity]
   have hDiamond : (R.rDiamond:ℝ) ≤ (R.r₁:ℝ)+R.r₂+R.r := by
     have he := R.coarse_eq
     exact_mod_cast (show R.rDiamond ≤ R.r₁+R.r₂+R.r by omega)
@@ -206,9 +218,27 @@ theorem exists_chord_reserve_round_margins
     have hlo := mul_nonpos_of_nonpos_of_nonneg he.le hmB
     linarith only [hR,hlo,hUpper]
   have hξA := (le_div_iff₀ (by positivity : 0 < 2*(f:ℝ)*T)).mp
-    (hξ.trans (min_le_left _ _))
+    (hξ.trans ((min_le_left _ _).trans (min_le_left _ _)))
   have hξW := (le_div_iff₀ (by positivity : 0 < 8*(w:ℝ)*S)).mp
+    (hξ.trans ((min_le_left _ _).trans (min_le_right _ _)))
+  have hξFine := (le_div_iff₀ (by positivity : 0 < 2*(refinement:ℝ)*f*T)).mp
     (hξ.trans (min_le_right _ _))
+  have hFineCost : (2*ξ*(mB:ℝ))*f*T ≤ γ*nF := by
+    rw [hFineR]
+    nlinarith only [mul_le_mul_of_nonneg_right hξFine (Nat.cast_nonneg (α := ℝ) nF)]
+  have hFineRounds : (R.r₃:ℝ) ≤ γ*nF := by
+    have he : (q:ℝ)*R.r₃ = (R.r:ℝ)*f*t := by exact_mod_cast R.fine_eq
+    have hMult : (R.r:ℝ)*f*t ≤ (2*ξ*(mB:ℝ))*f*T := by gcongr
+    linarith only [he,hMult,hqFine,hFineCost]
+  have hFineDelete : (R.r:ℝ) ≤ γ*nF := by
+    have hF : (1:ℝ) ≤ f := by exact_mod_cast hf
+    have hT' : (1:ℝ) ≤ T := by exact_mod_cast hT
+    have hUp : (2*ξ*(mB:ℝ)) ≤ (2*ξ*(mB:ℝ))*f*T := by
+      have hnon : 0 ≤ 2*ξ*(mB:ℝ) := by positivity
+      calc
+        _ ≤ (2*ξ*(mB:ℝ))*f := le_mul_of_one_le_right hnon hF
+        _ ≤ _ := le_mul_of_one_le_right (by positivity) hT'
+    exact hUpper.trans (hUp.trans hFineCost)
   have hr₃ : (R.r₃:ℝ) ≤ aD*((mB:ℝ)*εD) := by
     have he : (q:ℝ)*R.r₃ = (R.r:ℝ)*f*t := by exact_mod_cast R.fine_eq
     have hMult : (R.r:ℝ)*f*t ≤ (2*ξ*(mB:ℝ))*f*T := by
@@ -263,12 +293,8 @@ theorem exists_chord_reserve_round_margins
     have hLow := mul_le_mul_of_nonneg_right hdOne (mul_nonneg hηW.le hmPos.le)
     dsimp only [ηW] at hcWUp hr₂ hLow ⊢
     nlinarith only [hmD,hcWUp,hr₂,hLow]
-  · exact (by linarith only [hPairLimit,Nat.cast_nonneg (α := ℝ) R.r₁,
-      Nat.cast_nonneg (α := ℝ) R.r₂,Nat.cast_nonneg (α := ℝ) R.r] :
-      (R.r₃:ℝ) ≤ 4*ρ*mB).trans hFineCap
-  · exact (by linarith only [hPairLimit,Nat.cast_nonneg (α := ℝ) R.r₁,
-      Nat.cast_nonneg (α := ℝ) R.r₂,Nat.cast_nonneg (α := ℝ) R.r₃] :
-      (R.r:ℝ) ≤ 4*ρ*mB).trans hFineCap
+  · exact hFineRounds
+  · exact hFineDelete
   · exact (by linarith only [hPairLimit,hDiamond,Nat.cast_nonneg (α := ℝ) R.r₃] :
       (R.rDiamond:ℝ) ≤ 4*ρ*mB).trans hCoarseCap
   · push_cast

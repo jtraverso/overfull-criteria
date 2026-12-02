@@ -37,7 +37,8 @@ the same palette paths. -/
 theorem exists_sampled_recut_chord_reserve_from_host
     (ν τ α densityCut : ℝ) (kMin f cellMin bClean bOther z g : ℕ)
     (T : Type) [Fintype T] [Nonempty T]
-    (β θ₀ C degreeRate ηMax d₀ ηBMax : ℝ) (hηB : 0 < ηBMax)
+    (β θ₀ C degreeRate ηMax d₀ ηBMax ρMax : ℝ) (hηB : 0 < ηBMax)
+    (hρMax : 0 < ρMax) (hρSmall : ρMax ≤ d₀^2/2048)
     (hν : 0 < ν) (hα : 0 < α) (hαOne : α ≤ 1) (hντ : ν ≤ τ) (hτα : 64*τ ≤ α)
     (hd : 0 < densityCut) (hdν : densityCut ≤ ν/16) (hdα : densityCut ≤ α/32)
     (hf : 0 < f) (hbClean : 0 < bClean) (hbOther : 0 < bOther)
@@ -49,7 +50,10 @@ theorem exists_sampled_recut_chord_reserve_from_host
     (hFloor : d₀ ≤ (min (densityCut/4) ((α/4)/4)/4)/40) :
     let L := ⌈72/(ν/4)^4⌉₊
     let q := Fintype.card (Unit × Fin f × T)
-    ∃ param : ChordReserveParameters (d₀/2), param.ηB ≤ ηBMax ∧
+    ∃ param : ChordReserveParameters (d₀/2),
+      param.ρ = chordReserveBaseDensity (d₀/2) ρMax
+        (paletteReplacementFraction (d₀/2)) (4*(2*(L+1))) ∧
+      param.ηB ≤ ηBMax ∧ param.ηB ≤ param.ρ/1024 ∧
       ∃ εFinal : ℝ, 0 < εFinal ∧
       ∃ Hmin : ℕ, 0 < Hmin ∧
         let lower := max (max kMin (2*Hmin)) (max ⌈16/α⌉₊ ⌈16/ν⌉₊)
@@ -102,8 +106,8 @@ theorem exists_sampled_recut_chord_reserve_from_host
     have hi : 0 < max refinement visits := hRef.trans_le (le_max_left _ _)
     dsimp only [splitRate]
     positivity
-  obtain ⟨param,hρBound,hηBound,hNumerical⟩ := exists_chord_margins_on_fixed_density_recut.{u,u}
-    d₀ (d₀^2/2048) ηBMax f L g refinement hd₀ hd₀One (by positivity) hηB hf hRef hSeven
+  obtain ⟨param,hρEq,hρBound,hηBound,hηSmall,hNumerical⟩ := exists_chord_margins_on_fixed_density_recut.{u,u}
+    d₀ ρMax ηBMax f L g refinement hd₀ hd₀One hρMax hηB hf hRef hSeven
   obtain ⟨δ,hδ,cellFloor,hChord⟩ :=
     exists_recut_chord_and_replacement_reserves.{u,v,u} d₀ hd₀ hd₀One param
   have hChordAt (K : ℕ) (hK : 0 < K) := hChord (chordSize K) (hChordSize K hK)
@@ -138,9 +142,9 @@ theorem exists_sampled_recut_chord_reserve_from_host
       ν τ α densityCut kMin f cellMin bClean bOther z g T
       β θ₀ C degreeRate ηMax d₀ εFinal εFine param.ρ param.rho_pos
       hν hα hαOne hντ hτα hd hdν hdα hf hbClean hbOther hβ hβOne hθ hθβ hC hDegreeRate hηMax
-      hFinal (by linarith only [hFinalD,hd₀One]) hSeven hd₀ hd₀One hρBound hFinalD
+      hFinal (by linarith only [hFinalD,hd₀One]) hSeven hd₀ hd₀One (hρBound.trans hρSmall) hFinalD
       hFinalScale hFineD hReducedDensity hFloor (ξCap := ξCap) (extraCell := extra)
-  refine ⟨param,hηBound,εFinal,hFinal,Hmin,hHmin,θMax,ε,ξ,cap,hε,hξ,hCap,N,K,Nk,?_⟩
+  refine ⟨param,hρEq,hηBound,hηSmall,εFinal,hFinal,Hmin,hHmin,θMax,ε,ξ,cap,hε,hξ,hCap,N,K,Nk,?_⟩
   intro W V _ _ _ emb H _ M side m₀ k a special D A
     hm₀ hk ha hSides hCross hExp hMin hUpper hHostSize hEven hRegular hCore hColour hRows hz
   obtain ⟨I,hI,minCell,hCell,R,hkCore,rounds,⟨paths⟩⟩ :=

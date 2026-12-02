@@ -120,6 +120,22 @@ structure BiWalkOccurrenceLayout {I : Type*} {len : ℕ} (s : Equiv.Perm I)
   route_end : ∀ j, (j :: tail j).getLast? = some (s (s j))
   route_size : ∀ j, 4*(tail j).length*(tail j).length ≤ 2*d
 
+/-- Change the numerical width of the cluster index, preserving the
+successor and the membership of both shores. -/
+def BiWalkOccurrenceLayout.castWidth {a b len d : ℕ} (h : a = b)
+    {parent : Fin len → Fin a} {colour : Fin len → Bool}
+    (W : BiWalkOccurrenceLayout (finRotate a) parent colour d) :
+    BiWalkOccurrenceLayout (finRotate b) (fun i => finCongr h (parent i)) colour d := by
+  subst b
+  exact W
+
+@[simp] theorem BiWalkOccurrenceLayout.castWidth_shore {a b len d : ℕ} (h : a = b)
+    {parent : Fin len → Fin a} {colour : Fin len → Bool}
+    (W : BiWalkOccurrenceLayout (finRotate a) parent colour d) (i : Fin a) :
+    (W.castWidth h).shore (finCongr h i) = W.shore i := by
+  subst b
+  rfl
+
 /-- Use a single index for matching slots while keeping the
 coarse cluster as the second coordinate. -/
 noncomputable def BiWalkOccurrenceLayout.clusterOrder {I : Type*} {len d : ℕ}

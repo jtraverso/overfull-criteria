@@ -114,7 +114,9 @@ theorem exists_chord_margins_on_fixed_density_recut
     (hd : 0 < d₀) (hdOne : d₀ ≤ 1) (hρ : 0 < ρMax) (hη : 0 < ηBMax)
     (hf : 0 < f) (hRef : 0 < refinement) (hSeven : 7 ∣ f) :
     let γ := paletteReplacementFraction (d₀/2)
-    ∃ P : ChordReserveParameters (d₀/2), P.ρ ≤ ρMax ∧ P.ηB ≤ ηBMax ∧
+    ∃ P : ChordReserveParameters (d₀/2),
+      P.ρ = chordReserveBaseDensity (d₀/2) ρMax γ (4*(2*(L+1))) ∧ P.ρ ≤ ρMax ∧
+      P.ηB ≤ ηBMax ∧ P.ηB ≤ P.ρ/1024 ∧
       ∀ (K : ℕ), 0 < K → ∃ ξMax : ℝ, 0 < ξMax ∧
         ∀ baseMin walkMin fineMin : ℕ, ∃ cutoff : ℕ,
         ∀ {V : Type u} {I : Type v} [Fintype V] [Fintype I] {D : Digraph V} {side : V → Bool}
@@ -135,11 +137,11 @@ theorem exists_chord_margins_on_fixed_density_recut
             Nonempty (ChordReserveRoundMargins P mB m nF
               rounds.r₁ rounds.r₂ rounds.r₃ rounds.r rounds.rDiamond γ) := by
   let γ := paletteReplacementFraction (d₀/2)
-  obtain ⟨P,hP,hηP,M,hChoose⟩ := exists_chord_reserve_round_margins
+  obtain ⟨P,hρEq,hP,hηP,hηSmall,M,hChoose⟩ := exists_chord_reserve_round_margins
     (d₀/2) ρMax ηBMax γ (4*(2*(L+1))) refinement (by positivity)
     (by linarith only [hdOne]) hρ hη (paletteReplacementFraction_pos (by positivity))
     (by positivity) hRef
-  refine ⟨P,hP,hηP,?_⟩
+  refine ⟨P,hρEq,hP,hηP,hηSmall,?_⟩
   intro K hK
   obtain ⟨ξMax,hξMax,hMargins⟩ := hChoose (3*f*K) f (2*(L+1)) g (by positivity) hf
   refine ⟨ξMax,hξMax,?_⟩
