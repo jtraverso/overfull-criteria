@@ -120,7 +120,7 @@ theorem walkInfluence_nonneg (G : SimpleGraph V) (S : Finset G.edgeSet)
     rw [walkInfluence]
     exact sum_nonneg fun e _ => mul_nonneg (hAct e) (add_nonneg (hd e) (ih _))
 
-private theorem reciprocal_difference_le {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) :
+theorem reciprocal_difference_le {a b : ℝ} (ha : 0 ≤ a) (hb : 0 ≤ b) :
     |1/(1+a)-1/(1+b)| ≤ |a-b| := by
   have hA : 0 < 1+a := by positivity
   have hB : 0 < 1+b := by positivity
@@ -226,7 +226,7 @@ theorem vacancy_perturbation (G : SimpleGraph V) (S : Finset G.edgeSet)
   rw [abs_sub_comm (truncatedVacancy G activity r W v) (vacancy G activity W v)] at h₂
   linarith only [hU,hW,hMiddle,h₁,h₂]
 
-private theorem abs_product_difference_le {x y z w : ℝ}
+theorem abs_product_difference_le {x y z w : ℝ}
     (hx : 0 ≤ x) (hX : x ≤ 1) (hw : 0 ≤ w) (hW : w ≤ 1) :
     |x*y-z*w| ≤ |x-z|+|y-w| := by
   rw [show x*y-z*w = (x-z)*w+x*(y-w) by ring]
