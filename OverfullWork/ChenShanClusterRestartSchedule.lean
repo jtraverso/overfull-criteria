@@ -157,14 +157,15 @@ structure ClusterUniformPhaseBudget (β μ ε σ : ℝ) (t₀ N₀ n k₀ a t m 
 
 /-- A single ambient order pays the reserve, cut, and omission
 inequalities after as many as three refinements. -/
-theorem exists_cluster_uniform_phase_margins (κ β μ ε σ : ℝ)
+theorem exists_cluster_uniform_phase_margins_at_fixed_error (κ β μ ε σ : ℝ)
     (hκ : 0 < κ) (hβ : 0 < β) (hμ : 0 < μ) (hε : 0 < ε) (hσ : 0 < σ)
     (t₀ N₀ : ℕ) :
-    ∃ (δ : ℝ) (N : ℕ), 0 < δ ∧
+    let δ := min (κ / 20480) (ε * β / 8)
+    ∃ N : ℕ,
       ∀ n k₀ a t m : ℕ, N ≤ n → κ * n ≤ k₀ →
         (a : ℝ) ≤ δ * n + 3 → (t : ℝ) ≤ δ * n + 3 → β * n ≤ m →
         ClusterUniformPhaseBudget β μ ε σ t₀ N₀ n k₀ a t m := by
-  let δ := min (κ / 20480) (ε * β / 8)
+  intro δ
   let q₀ : ℕ := 4096 * (t₀ + 6)
   let C : ℕ := 256 * (44 * 2^(t₀ + 4)) + 10240 * t₀ +
     30720 + 10240 * (t₀ + q₀ + 33) + 1
@@ -175,7 +176,7 @@ theorem exists_cluster_uniform_phase_margins (κ β μ ε σ : ℝ)
   obtain ⟨N,hN⟩ := exists_nat_gt L
   have hδκ : δ ≤ κ / 20480 := min_le_left _ _
   have hδε : δ ≤ ε * β / 8 := min_le_right _ _
-  refine ⟨δ,N,lt_min (by positivity) (by positivity),?_⟩
+  refine ⟨N,?_⟩
   intro n k₀ a t m hn hk ha ht hm
   let q := 4096 * (t₀ + 6)
   let b := 2 * (t + t₀ + q + 30)
@@ -239,6 +240,17 @@ theorem exists_cluster_uniform_phase_margins (κ β μ ε σ : ℝ)
   · rw [hq]
     linarith only [ht,hδnε,hεm,hd,hDm,mul_assoc ε β (n : ℝ)]
   · linarith only [ha,hδnε,hεm,hd,hDm,mul_assoc ε β (n : ℝ),Nat.cast_nonneg (α := ℝ) q₀]
+
+theorem exists_cluster_uniform_phase_margins (κ β μ ε σ : ℝ)
+    (hκ : 0 < κ) (hβ : 0 < β) (hμ : 0 < μ) (hε : 0 < ε) (hσ : 0 < σ)
+    (t₀ N₀ : ℕ) :
+    ∃ (δ : ℝ) (N : ℕ), 0 < δ ∧
+      ∀ n k₀ a t m : ℕ, N ≤ n → κ * n ≤ k₀ →
+        (a : ℝ) ≤ δ * n + 3 → (t : ℝ) ≤ δ * n + 3 → β * n ≤ m →
+        ClusterUniformPhaseBudget β μ ε σ t₀ N₀ n k₀ a t m := by
+  obtain ⟨N,hN⟩ := exists_cluster_uniform_phase_margins_at_fixed_error
+    κ β μ ε σ hκ hβ hμ hε hσ t₀ N₀
+  exact ⟨min (κ / 20480) (ε * β / 8),N,lt_min (by positivity) (by positivity),hN⟩
 
 /-- Choose the reserves and all phase thresholds together. The
 requested size, exception count, and exterior budget may vary with

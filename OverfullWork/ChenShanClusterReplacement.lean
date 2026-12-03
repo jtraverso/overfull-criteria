@@ -286,7 +286,8 @@ theorem exists_replacement_matching_with_core_completion
       (∀ e ∈ H.edgeSet, (∀ i, (endpoints e).1 ∉ U i) ∨ (∀ i, (endpoints e).2 ∉ U i) →
         e ∈ N.edgeSet) ∧
       (matchingExteriorEdges N univ U).card ≤ q₀ + t + (Fintype.card I - 1) ∧
-      Good ((ofSimpleGraph G).subtractCopies (ofSimpleGraph N)) := by
+      Good ((ofSimpleGraph G).subtractCopies (ofSimpleGraph N)) ∧
+      (∀ x y, (∀ i, ¬ (x ∈ U i ∧ y ∈ U i)) → N.Adj x y → H.Adj x y) := by
   let g := ofSimpleGraph G
   obtain ⟨F,hFsize,hF,hExt,hEven,hOutside,hFH,hFixed⟩ :=
     compress_auxiliary_cluster_matching G H group U index hDis hGroup hH hPerfect q₀ t hBoundary hExc
@@ -297,7 +298,7 @@ theorem exists_replacement_matching_with_core_completion
   have hIn (e : Sym2 V) (he : ∃ f ∈ F, f.1 = e) : e ∈ N.edgeSet := by
     obtain ⟨f,hf,rfl⟩ := he
     exact (hN _).mpr ⟨f,hFL hf,rfl⟩
-  refine ⟨N,?_,hPerfectN,?_,?_,?_,by rw [hGraph]; exact hGood⟩
+  refine ⟨N,?_,hPerfectN,?_,?_,?_,by rw [hGraph]; exact hGood,?_⟩
   · intro x y hxy
     obtain ⟨f,_,hf⟩ := (hN s(x,y)).mp ((mem_edgeSet (G := N)).mpr hxy)
     exact (mem_edgeSet (G := G)).mp (hf ▸ copy_edge_of_simple G f)
@@ -333,6 +334,17 @@ theorem exists_replacement_matching_with_core_completion
     refine ⟨i,mem_univ _,fun v hv => ?_⟩
     rw [← endpoints_eq f.1,Sym2.mem_iff] at hv
     exact hv.elim (fun hv => hv.symm ▸ hx) (fun hv => hv.symm ▸ hy)
+
+  · intro x y hout hxy
+    obtain ⟨f,hf,hfe⟩ := (hN s(x,y)).mp ((mem_edgeSet (G := N)).mpr hxy)
+    have hfF : f ∈ F := by
+      by_contra h
+      obtain ⟨i,hx,hy⟩ := hInternal f hf h
+      have hfCore (v : V) (hv : v ∈ f.1) : v ∈ U i := by
+        rw [← endpoints_eq f.1,Sym2.mem_iff] at hv
+        exact hv.elim (fun hv => hv.symm ▸ hx) (fun hv => hv.symm ▸ hy)
+      exact hout i ⟨hfCore x (by simp [hfe]),hfCore y (by simp [hfe])⟩
+    exact (mem_edgeSet (G := H)).mp (hfe ▸ hFH f hfF)
 
 /-- Build the original one-round core completion from robust
 cores directly. The adaptive version can supply the same interface
@@ -406,7 +418,7 @@ theorem exists_replacement_matching_of_auxiliary (α γ ν τ σ : ℝ)
     hγ hν hντ hτ hσ
   refine ⟨ε,n₀,hε,?_⟩
   intro V I J _ _ _ G H group U index q₀ t Δ hDis hGroup hH hPerfect hBoundary hExc hRobust
-  obtain ⟨N,hNG,hN,hKeep,hExt,hSize,_⟩ := exists_replacement_matching_with_core_completion
+  obtain ⟨N,hNG,hN,hKeep,hExt,hSize,_,_⟩ := exists_replacement_matching_with_core_completion
     G H group U index q₀ t (fun _ => True) hDis hGroup hH hPerfect hBoundary hExc
     (hComplete G U (q₀ + t + (Fintype.card I - 1)) Δ hDis hRobust)
   exact ⟨N,hNG,hN,hKeep,hExt,hSize⟩
@@ -453,7 +465,7 @@ theorem exists_cluster_replacement_with_core_completion
     ext x y
     change H.Adj x y ∧ clusterBoundaryPair group x y ↔ M.Adj x y ∧ clusterBoundaryPair group x y
     exact ⟨fun ⟨he,hb⟩ => ⟨(hKeep x y hb).mp he,hb⟩,fun ⟨he,hb⟩ => ⟨(hKeep x y hb).mpr he,hb⟩⟩
-  obtain ⟨N,hNG,hPerfectN,hKeepN,hExt,hSize,hGood⟩ := exists_replacement_matching_with_core_completion
+  obtain ⟨N,hNG,hPerfectN,hKeepN,hExt,hSize,hGood,_⟩ := exists_replacement_matching_with_core_completion
     G H group U index q₀ t Good hDis hGroup hH hPerfect (hSampleEq.symm ▸ hFrozen) hExc hComplete
   refine ⟨N,hNG,hPerfectN,fun x y hb => (hKeepN x y hb).trans (hKeep x y hb),?_,hSize,hGood⟩
   refine (card_le_card (show R.edgeFinset \ N.edgeFinset ⊆ R.edgeFinset \ H.edgeFinset from ?_)).trans hLost
