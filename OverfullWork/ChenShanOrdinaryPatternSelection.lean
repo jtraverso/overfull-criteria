@@ -91,6 +91,7 @@ theorem exists_selected_ordinary_boundary_patterns (G : SimpleGraph V) (U : I �
     ∃ count : OrdinaryBoundaryPattern I ↥((univ.biUnion U)ᶜ : Finset V) → ℕ,
       (∀ p, (count p : ℝ) ≤ (1 - η) * unreservedPatternWeight weight p₀ r₀ p) ∧
       (∀ p, 0 < count p → p.internalPairs = ∅) ∧
+      (∀ p, 0 < count p → p.joiningPairs.card ≤ 3) ∧
       (∀ j, patternDemand ordinaryPatternUses (fun p => count p) j ≤ (1 - η) * cap j) ∧
       (∀ j, ordinaryPatternUses j p₀ = true →
         (r₀ : ℝ) + patternDemand ordinaryPatternUses (fun p => count p) j ≤ cap j) ∧
@@ -148,7 +149,16 @@ theorem exists_selected_ordinary_boundary_patterns (G : SimpleGraph V) (U : I �
     have hc := (hCount p).trans (mul_le_mul_of_nonneg_left hU (sub_nonneg.mpr hη₁))
     have hpos : (1 : ℝ) ≤ count p := by exact_mod_cast hp
     linarith only [hc,hpos,hη]
-  refine ⟨count,hCount,hNoPair,hDemand,hReserve',fun j p hp hUse => hThinBundle j (mem_univ _) p hp hUse,
+  have hJoins (p : OrdinaryBoundaryPattern I ↥Z) (hp : 0 < count p) : p.joiningPairs.card ≤ 3 := by
+    have hPos : 0 < weight p := lt_of_lt_of_le (by exact_mod_cast hp) (hBelowW p)
+    have hFound : ∃ j, (C j).pattern = p := by
+      by_contra! hn
+      have he : weight p = 0 := by simp [weight,ordinaryBoundaryPatternWeight,hn]
+      exact hPos.ne' he
+    obtain ⟨j,rfl⟩ := hFound
+    have h := (C j).pattern_join_pairs_card.trans_le (C j).joining_card_le
+    omega
+  refine ⟨count,hCount,hNoPair,hJoins,hDemand,hReserve',fun j p hp hUse => hThinBundle j (mem_univ _) p hp hUse,
     fun S hS => hEven S (mem_filter.mpr ⟨mem_univ _,hS⟩),?_,?_,hDegree,?_⟩
   · intro S hOdd
     rw [← hSum]

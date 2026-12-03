@@ -11,40 +11,40 @@ namespace OverfullWork.ChenShan
 open Finset
 open scoped Classical
 
-/-- Realize one bundle after the preceding bundles have occupied
-endpoints in each color. Every color receives a distinct original copy,
-and its core endpoint avoids all previously occupied vertices. -/
-theorem exists_boundary_bundle_realization_of_card {C E V : Type*}
-    (colors : Finset C) (copies : Finset E) (endpoint : E → V) (occupied : C → Finset V)
+/-- Assign a distinct copy to each color while avoiding occupied vertices.
+The footprint lists the vertices whose occupancy the assignment must respect. -/
+theorem exists_boundary_footprint_realization_of_card {C E V : Type*}
+    (colors : Finset C) (copies : Finset E) (footprint : E → Finset V) (occupied : C → Finset V)
     (t a : ℕ)
     (hOccupied : ∀ c ∈ colors, (occupied c).card ≤ t)
-    (hEndpoint : ∀ v, (copies.filter (fun e => endpoint e = v)).card ≤ a)
+    (hEndpoint : ∀ v, (copies.filter (fun e => v ∈ footprint e)).card ≤ a)
     (hRoom : colors.card + t * a ≤ copies.card) :
-    ∃ assign : ↥colors ↪ ↥copies, ∀ c, endpoint (assign c).val ∉ occupied c.val := by
-  let allowed (c : ↥colors) (e : ↥copies) := endpoint e.val ∉ occupied c.val
+    ∃ assign : ↥colors ↪ ↥copies, ∀ c, Disjoint (footprint (assign c).val) (occupied c.val) := by
+  let allowed (c : ↥colors) (e : ↥copies) := Disjoint (footprint e.val) (occupied c.val)
   have hLocal (c : ↥colors) : colors.card ≤ ((univ : Finset ↥copies).filter (allowed c)).card := by
-    let bad := copies.filter (fun e => endpoint e ∈ occupied c.val)
-    have hBad : bad ⊆ (occupied c.val).biUnion (fun v => copies.filter (fun e => endpoint e = v)) := by
+    let bad := copies.filter (fun e => ¬ Disjoint (footprint e) (occupied c.val))
+    have hBad : bad ⊆ (occupied c.val).biUnion (fun v => copies.filter (fun e => v ∈ footprint e)) := by
       intro e he
       obtain ⟨heC,hOcc⟩ := mem_filter.mp he
-      exact mem_biUnion.mpr ⟨endpoint e,hOcc,mem_filter.mpr ⟨heC,rfl⟩⟩
+      obtain ⟨v,hv,hvOcc⟩ := not_disjoint_iff.mp hOcc
+      exact mem_biUnion.mpr ⟨v,hvOcc,mem_filter.mpr ⟨heC,hv⟩⟩
     have hCount : bad.card ≤ t * a := by
       calc
-        _ ≤ ∑ v ∈ occupied c.val, (copies.filter (fun e => endpoint e = v)).card :=
+        _ ≤ ∑ v ∈ occupied c.val, (copies.filter (fun e => v ∈ footprint e)).card :=
           (card_le_card hBad).trans card_biUnion_le
         _ ≤ ∑ _v ∈ occupied c.val, a := sum_le_sum (fun v _ => hEndpoint v)
         _ ≤ _ := by simpa using Nat.mul_le_mul_right a (hOccupied c.val c.property)
-    have hPart : (copies.filter (fun e => endpoint e ∉ occupied c.val)).card + bad.card =
+    have hPart : (copies.filter (fun e => Disjoint (footprint e) (occupied c.val))).card + bad.card =
         copies.card := by
-      rw [show copies.filter (fun e => endpoint e ∉ occupied c.val) = copies \ bad by
+      rw [show copies.filter (fun e => Disjoint (footprint e) (occupied c.val)) = copies \ bad by
         ext e
         simp only [bad,mem_filter,mem_sdiff]
         tauto]
       exact card_sdiff_add_card_eq_card (filter_subset _ _)
     have hTransfer :
         ((univ : Finset ↥copies).filter (allowed c)).card =
-          (copies.filter (fun e => endpoint e ∉ occupied c.val)).card := by
-      convert DenseHall.subtype_filter_card copies (fun e => endpoint e ∉ occupied c.val) using 2 <;>
+          (copies.filter (fun e => Disjoint (footprint e) (occupied c.val))).card := by
+      convert DenseHall.subtype_filter_card copies (fun e => Disjoint (footprint e) (occupied c.val)) using 2 <;>
         congr!
     rw [hTransfer]
     omega
@@ -60,6 +60,21 @@ theorem exists_boundary_bundle_realization_of_card {C E V : Type*}
       exact hS.trans ((hLocal c).trans (card_le_card hSub))
   obtain ⟨f,hInj,hAllowed⟩ := (Fintype.all_card_le_filter_rel_iff_exists_injective allowed).mp hHall
   exact ⟨⟨f,hInj⟩,hAllowed⟩
+
+/-- Realize one bundle after the preceding bundles have occupied
+endpoints in each color. Every color receives a distinct original copy,
+and its core endpoint avoids all previously occupied vertices. -/
+theorem exists_boundary_bundle_realization_of_card {C E V : Type*}
+    (colors : Finset C) (copies : Finset E) (endpoint : E → V) (occupied : C → Finset V)
+    (t a : ℕ)
+    (hOccupied : ∀ c ∈ colors, (occupied c).card ≤ t)
+    (hEndpoint : ∀ v, (copies.filter (fun e => endpoint e = v)).card ≤ a)
+    (hRoom : colors.card + t * a ≤ copies.card) :
+    ∃ assign : ↥colors ↪ ↥copies, ∀ c, endpoint (assign c).val ∉ occupied c.val := by
+  obtain ⟨assign,hAssign⟩ := exists_boundary_footprint_realization_of_card colors copies
+    (fun e => {endpoint e}) occupied t a hOccupied
+    (fun v => by simpa [eq_comm] using hEndpoint v) hRoom
+  exact ⟨assign,fun c => by simpa using hAssign c⟩
 
 /-- A fractional budget implies the integer copy budget used for
 realizing the first deletion's bundles. -/
