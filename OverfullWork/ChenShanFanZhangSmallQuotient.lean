@@ -48,6 +48,30 @@ private theorem special_mem_chain_tags (R : OrderedDischarge ends label v e C sp
       change special ∈ R.tags q ++ [arrow.val]
       exact List.mem_append_right _ (List.mem_singleton.mpr hStep.1.symm)
 
+private noncomputable def chainNodes (v : Q) : Finset (AntiChainNode Q) :=
+  ((univ.erase v).image AntiChainNode.interior) ∪ {AntiChainNode.source,AntiChainNode.sink}
+
+private theorem card_chainNodes_le (v : Q) :
+    (chainNodes v).card ≤ Fintype.card Q - 1 + 2 := by
+  unfold chainNodes
+  refine (card_union_le _ _).trans_eq ?_
+  rw [card_image_of_injective _ (@AntiChainNode.interior.inj Q),
+    card_erase_of_mem (mem_univ v),card_univ,card_pair (by intro h; cases h)]
+
+private theorem chain_vertices_subset (R : OrderedDischarge ends label v e C special) (p : R.Chain) :
+    letI := R.chainQuiver
+    p.vertices.toFinset ⊆ chainNodes v := by
+  letI := R.chainQuiver
+  have hNone := interior_root_notMem_in_chain_prefix R p
+  intro t ht
+  have ht' := List.mem_toFinset.mp ht
+  cases t with
+  | source => exact mem_union_right _ (mem_insert_self _ _)
+  | sink => exact mem_union_right _ (mem_insert_of_mem (mem_singleton_self _))
+  | interior x =>
+    have hne : x ≠ v := fun h => hNone (h ▸ ht')
+    exact mem_union_left _ (mem_image.mpr ⟨x,mem_erase.mpr ⟨hne,mem_univ _⟩,rfl⟩)
+
 /-- A shortest chain has at most as many steps as the quotient has
 vertices. Its interior excludes the root and has no repeated vertex. -/
 theorem OrderedDischarge.shortest_chain_length_le_vertices
@@ -56,28 +80,66 @@ theorem OrderedDischarge.shortest_chain_length_le_vertices
     (∀ q : R.Chain, p.length ≤ q.length) → p.length ≤ Fintype.card Q := by
   letI := R.chainQuiver
   intro hShortest
-  let S := (((univ : Finset Q).erase v).image AntiChainNode.interior) ∪
-    ({AntiChainNode.source,AntiChainNode.sink} : Finset (AntiChainNode Q))
-  have hNone := interior_root_notMem_in_chain_prefix R p
-  have hSub : p.vertices.toFinset ⊆ S := by
-    intro t ht
-    have ht' := List.mem_toFinset.mp ht
-    cases t with
-    | source => exact mem_union_right _ (mem_insert_self _ _)
-    | sink => exact mem_union_right _ (mem_insert_of_mem (mem_singleton_self _))
-    | interior x =>
-      have hne : x ≠ v := fun h => hNone (h ▸ ht')
-      exact mem_union_left _ (mem_image.mpr ⟨x,mem_erase.mpr ⟨hne,mem_univ _⟩,rfl⟩)
-  have hN := R.shortest_chain_vertices_nodup p hShortest
-  have hp := card_le_card hSub
-  rw [List.toFinset_card_of_nodup hN,Quiver.Path.vertices_length] at hp
-  have hBound := card_union_le (((univ : Finset Q).erase v).image AntiChainNode.interior)
-    ({AntiChainNode.source,AntiChainNode.sink} : Finset (AntiChainNode Q))
-  rw [card_image_of_injective _ (@AntiChainNode.interior.inj Q),
-    card_erase_of_mem (mem_univ v),card_univ,card_pair (by intro h; cases h)] at hBound
+  have hp := (card_le_card (chain_vertices_subset R p)).trans (card_chainNodes_le v)
+  rw [List.toFinset_card_of_nodup (R.shortest_chain_vertices_nodup p hShortest),Quiver.Path.vertices_length] at hp
   have hn : 0 < Fintype.card Q := Fintype.card_pos_iff.mpr ⟨v⟩
-  change S.card ≤ Fintype.card Q - 1 + 2 at hBound
   omega
+
+/-- A shortest chain attaining the order bound visits every nonroot vertex. -/
+theorem OrderedDischarge.interior_mem_of_chain_length_eq_order
+    (R : OrderedDischarge ends label v e C special) (p : R.Chain) :
+    letI := R.chainQuiver
+    (∀ q : R.Chain, p.length ≤ q.length) → p.length = Fintype.card Q →
+      ∀ x ≠ v, AntiChainNode.interior x ∈ p.vertices := by
+  letI := R.chainQuiver
+  intro hShortest hLength x hx
+  have hLe := card_chainNodes_le v
+  have hPos : 0 < Fintype.card Q := Fintype.card_pos_iff.mpr ⟨v⟩
+  have hCard := List.toFinset_card_of_nodup (R.shortest_chain_vertices_nodup p hShortest)
+  rw [Quiver.Path.vertices_length,hLength] at hCard
+  have hEq : p.vertices.toFinset = chainNodes v := by
+    apply eq_of_subset_of_card_le (chain_vertices_subset R p)
+    rw [hCard]
+    omega
+  apply List.mem_toFinset.mp
+  rw [hEq]
+  exact mem_union_left _ (mem_image.mpr ⟨x,mem_erase.mpr ⟨hx,mem_univ _⟩,rfl⟩)
+
+/-- A good block on a shortest chain of maximum possible length has only
+the two ends of its step as active vertices. -/
+theorem OrderedDischarge.good_block_card_le_two_of_chain_length_eq_order
+    (R : OrderedDischarge ends label v e C special) (p : R.Chain) :
+    letI := R.chainQuiver
+    (∀ q : R.Chain, p.length ≤ q.length) → p.length = Fintype.card Q →
+      ∀ i, R.ordinaryGood i → i ∈ R.tags p → (circuitVertices ends (C i)).card ≤ 2 := by
+  letI := R.chainQuiver
+  intro hShortest hLength i hi hTag
+  obtain ⟨j,hj,hLookup⟩ := List.mem_iff_getElem.mp hTag
+  have hj' := hj.trans_eq (R.tags_length p)
+  have hStep := R.taggedStep_at p j hj'
+  rw [hLookup] at hStep
+  let node (x : Q) := if x = v then AntiChainNode.source else AntiChainNode.interior x
+  have hInj : Function.Injective node := by
+    intro a b he
+    by_cases ha : a = v <;> by_cases hb : b = v <;> simp [node,ha,hb] at he
+    · exact ha.trans hb.symm
+    · exact he
+  let S : Finset (AntiChainNode Q) := {p.vertices[j]'(by simp; omega),p.vertices[j+1]'(by simp; omega)}
+  have hSub : (circuitVertices ends (C i)).image node ⊆ S := by
+    intro n hn
+    obtain ⟨x,hx,rfl⟩ := mem_image.mp hn
+    by_cases he : x = v
+    · subst x
+      have hz := R.shortest_good_step_through_root_is_first p hShortest j hj' i hi hStep hx
+      simp [node,S,hz,Quiver.Path.getElem_vertices_zero]
+    · obtain ⟨t,ht,hAt⟩ := List.mem_iff_getElem.mp
+        (R.interior_mem_of_chain_length_eq_order p hShortest hLength x he)
+      have ht' : t ≤ p.length := by rw [Quiver.Path.vertices_length] at ht; omega
+      have htEnd := R.shortest_good_step_contains_only_ends p hShortest j hj' t ht' i x hi hStep hAt ⟨he,hx⟩
+      rcases htEnd with rfl | rfl <;> simp [node,he,S,hAt]
+  have hb := card_le_card hSub
+  rw [card_image_of_injective _ hInj] at hb
+  exact hb.trans card_le_two
 
 /-- If all nondistinguished blocks are nonempty and compatible
 before the discharge, a shortest chain uses every partition index.

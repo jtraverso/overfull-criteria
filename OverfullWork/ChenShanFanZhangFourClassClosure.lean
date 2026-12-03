@@ -68,9 +68,9 @@ private theorem cut_mask (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → 
       exact ⟨⟨⟨he,(hCross e he).mpr hC⟩,hv⟩,hl⟩
   simpa only [hA,hB,card_mask] using hAdm S 0 ell
 
-private theorem profile_inequalities (p : Profile) (n : ℕ)
-    (hSize : n ≤ 13)
-    (hRoot : p 0 + (p 1 + (p 2 + (p 3 + (p 4 + (p 5))))) = 8) (hMark : p 0 + (p 2 + (p 4)) = 4)
+private theorem profile_inequalities (p : Profile) (n r : ℕ)
+    (hSize : n ≤ 2*r+5)
+    (hRoot : p 0 + (p 1 + (p 2 + (p 3 + (p 4 + (p 5))))) = 2*r) (hMark : p 0 + (p 2 + (p 4)) = r)
     (hTotal : p 0 + (p 1 + (p 2 + (p 3 + (p 4 + (p 5 + (p 6 + (p 7 + (p 8)))))))) = n)
     (hd1 : p 0 + (p 1 + (p 6 + (p 7))) ≤ 6) (he1 : (p 0 + (p 1 + (p 6 + (p 7)))) % 2 = 0)
     (hd2 : p 2 + (p 3 + (p 6 + (p 8))) ≤ 6) (he2 : (p 2 + (p 3 + (p 6 + (p 8)))) % 2 = 0)
@@ -81,14 +81,14 @@ private theorem profile_inequalities (p : Profile) (n : ℕ)
     (hc4 : 2 * (p 0 + (p 2)) ≤ p 0 + (p 1 + (p 2 + (p 3 + (p 7 + (p 8))))))
     (hc5 : 2 * (p 0 + (p 4)) ≤ p 0 + (p 1 + (p 4 + (p 5 + (p 6 + (p 8))))))
     (hc6 : 2 * (p 2 + (p 4)) ≤ p 2 + (p 3 + (p 4 + (p 5 + (p 6 + (p 7))))))
-    : p 0 + p 2 + p 4 = 4 ∧ p 1 + p 3 + p 5 = 4 ∧ p 6 + p 7 + p 8 ≤ 5 ∧
+    : p 0 + p 2 + p 4 = r ∧ p 1 + p 3 + p 5 = r ∧ p 6 + p 7 + p 8 ≤ 5 ∧
       admissible p = true := by
   simp only [admissible,evenAtMostSix,Bool.and_eq_true,beq_iff_eq,decide_eq_true_eq]
   repeat' apply And.intro
   all_goals omega
 
 set_option maxHeartbeats 2500000 in
-/-- The size-four case for four named vertices. All cut and degree
+/-- The single marked-vertex case for four named vertices. All cut and degree
 counts are taken on the original edge copies. -/
 theorem decompose_at_zero (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L)
     (ell : L) (F : Finset E)
@@ -98,9 +98,10 @@ theorem decompose_at_zero (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E →
     (hDeg : ∀ v ≠ 0, (quotientIncidences ends F v).card ≤ 6)
     (hOther : ∀ v ≠ 0, ∀ e f, e ∈ quotientIncidences ends F v →
       f ∈ quotientIncidences ends F v → label v e = label v f → e = f)
-    (hZero : (quotientIncidences ends F 0).card = 8)
-    (hEll : ((quotientIncidences ends F 0).filter fun e => label 0 e = ell).card = 4)
-    (hSize : F.card ≤ 13) :
+    (r : ℕ) (hr : r = 3 ∨ r = 4)
+    (hZero : (quotientIncidences ends F 0).card = 2*r)
+    (hEll : ((quotientIncidences ends F 0).filter fun e => label 0 e = ell).card = r)
+    (hSize : F.card ≤ 2*r+5) :
     HasCompatibleCircuitDecomposition ends label F := by
   let m (e : E) : Bool := decide (Incident ends e 0 ∧ label 0 e = ell)
   have hExists (e : E) (he : e ∈ F) :
@@ -154,16 +155,16 @@ theorem decompose_at_zero (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E →
   rw [hNine] at hAll
   simp (disch := decide) only [sum_insert, sum_singleton] at hD0 hD1 hD2 hD3 hC1 hC2 hC3 hC4 hC5 hC6 hM hAll
   obtain ⟨hM4,hU4,hR5,hAdmissible⟩ :=
-    profile_inequalities p F.card hSize (hD0.symm.trans hZero) hM.symm hAll.symm
+    profile_inequalities p F.card r hSize (hD0.symm.trans hZero) hM.symm hAll.symm
       (hD1 ▸ hDeg 1 (by decide)) (hD1 ▸ Nat.even_iff.mp (hEven 1))
       (hD2 ▸ hDeg 2 (by decide)) (hD2 ▸ Nat.even_iff.mp (hEven 2))
       (hD3 ▸ hDeg 3 (by decide)) (hD3 ▸ Nat.even_iff.mp (hEven 3))
       hC1 hC2 hC3 hC4 hC5 hC6
-  exact decompose_four_class_profile ends label ell slot F hEnd hLoop
+  exact decompose_singleton_center_profile ends label ell slot F hEnd hLoop
     (fun e he => by
       obtain ⟨heF,hv⟩ := mem_filter.mp he
       simpa [hv] using hMark e heF)
-    hOther hM4 hU4 hR5 hAdmissible
+    hOther r hr hM4 hU4 hR5 hAdmissible
 
 section Relabel
 
@@ -219,6 +220,42 @@ private theorem decomposition_of_rename (ends : E → Q × Q) (label : Q → E �
     exact hCompat (φ v) e f ((renamed_incidence ends φ (C i) v).symm ▸ he)
       ((renamed_incidence ends φ (C i) v).symm ▸ hf) (by simpa using heq)
 
+/-- Relabel the vertices of a four-vertex quotient so that its sole
+nonsingleton incidence vertex is zero. -/
+theorem decompose_with_single_center [Fintype Q]
+    (ends : E → Q × Q) (label : Q → E → L) (v : Q) (l : L) (F : Finset E)
+    (hOrder : Fintype.card Q = 4) (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
+    (hAdm : CutAdmissible ends label F)
+    (hEven : ∀ w, Even (quotientIncidences ends F w).card)
+    (hOtherDeg : ∀ w ≠ v, (quotientIncidences ends F w).card ≤ 6)
+    (hOther : ∀ w ≠ v, ∀ e f, e ∈ quotientIncidences ends F w →
+      f ∈ quotientIncidences ends F w → label w e = label w f → e = f)
+    (r : ℕ) (hr : r = 3 ∨ r = 4)
+    (hRootDeg : (quotientIncidences ends F v).card = 2*r)
+    (hEll : ((quotientIncidences ends F v).filter fun e => label v e = l).card = r)
+    (hSize : F.card ≤ 2*r+5) :
+    HasCompatibleCircuitDecomposition ends label F := by
+  let ψ := Fintype.equivFinOfCardEq hOrder
+  let φ := ψ.trans (Equiv.swap (ψ v) 0)
+  have hV : φ v = 0 := by simp [φ]
+  apply decomposition_of_rename ends label φ F
+  refine decompose_at_zero _ _ l F (fun e he h => hLoop e he (φ.injective h))
+    (renamed_admissible ends label φ F hAdm) ?_ ?_ ?_ r hr ?_ ?_ hSize
+  · intro w
+    obtain ⟨x,rfl⟩ := φ.surjective w
+    rw [renamed_incidence]
+    exact hEven x
+  · intro w hw
+    obtain ⟨x,rfl⟩ := φ.surjective w
+    rw [renamed_incidence]
+    exact hOtherDeg x (fun h => hw ((congrArg φ h).trans hV))
+  · intro w hw
+    obtain ⟨x,rfl⟩ := φ.surjective w
+    simpa only [renamed_incidence,Equiv.symm_apply_apply] using hOther x (fun h => hw ((congrArg φ h).trans hV))
+  · rw [← hV,renamed_incidence,hRootDeg]
+  · rw [← hV,renamed_incidence,Equiv.symm_apply_apply]
+    exact hEll
+
 /-- The mixed marked/unmarked certificate rules out a size-four
 nontrivial incidence class in a minimal counterexample on at most four vertices. -/
 theorem no_minimal_four_class [Fintype Q] (ends : E → Q × Q) (F : Finset E)
@@ -229,20 +266,10 @@ theorem no_minimal_four_class [Fintype Q] (ends : E → Q × Q) (F : Finset E)
     False := by
   have hAtLeast := hMin.nontrivial_class_le_vertices hLoop v l (by omega)
   have hCard : Fintype.card Q = 4 := by omega
-  let ψ := Fintype.equivFinOfCardEq hCard
-  let φ := ψ.trans (Equiv.swap (ψ v) 0)
-  have hV : φ v = 0 := by simp [φ]
   have hMinDeg (w : Q) : (quotientIncidences ends F w).card ≤ 8 := by
     simpa [hEll] using hMin.degree_le_twice_nontrivial_class hLoop v l (by omega) w
   have hRootDeg : (quotientIncidences ends F v).card = 8 := by
-    have hCut := hMin.2.1 {v} v l
-    unfold classCutCopies at hCut
-    rw [crossingCopies_singleton_eq_incident ends F v hLoop] at hCut
-    have hEq : quotientIncidences ends (quotientIncidences ends F v) v =
-        quotientIncidences ends F v := filter_eq_self.mpr (fun _ he => (mem_filter.mp he).2)
-    rw [hEq,hEll] at hCut
-    have := hMinDeg v
-    omega
+    simpa only [hEll] using hMin.degree_eq_twice_nontrivial_class hLoop v l (by omega)
   obtain ⟨hSize,hLocal⟩ := hMin.four_class_copy_count_le_thirteen hLoop hOrder v l hEll
   have hOtherDeg (w : Q) (hw : w ≠ v) : (quotientIncidences ends F w).card ≤ 6 := by
     obtain ⟨x,hx,y,hy,hne⟩ := one_lt_card.mp (show 1 < _ from by omega :
@@ -264,24 +291,8 @@ theorem no_minimal_four_class [Fintype Q] (ends : E → Q × Q) (F : Finset E)
     have hTwo : 2 ≤ ((quotientIncidences ends F w).filter (fun x => label w x = label w e)).card :=
       one_lt_card.mpr ⟨e,mem_filter.mpr ⟨he,rfl⟩,f,mem_filter.mpr ⟨hf,hEq.symm⟩,hNe⟩
     exact hw (hLocal w (label w e) hTwo)
-  apply hMin.2.2.1
-  apply decomposition_of_rename ends label φ F
-  refine decompose_at_zero _ _ l F (fun e he h => hLoop e he (φ.injective h))
-    (renamed_admissible ends label φ F hMin.2.1) ?_ ?_ ?_ ?_ ?_ hSize
-  · intro w
-    obtain ⟨x,rfl⟩ := φ.surjective w
-    rw [renamed_incidence]
-    exact hMin.1 x
-  · intro w hw
-    obtain ⟨x,rfl⟩ := φ.surjective w
-    rw [renamed_incidence]
-    exact hOtherDeg x (fun h => hw ((congrArg φ h).trans hV))
-  · intro w hw
-    obtain ⟨x,rfl⟩ := φ.surjective w
-    simpa only [renamed_incidence,Equiv.symm_apply_apply] using hOther x (fun h => hw ((congrArg φ h).trans hV))
-  · rw [← hV,renamed_incidence,hRootDeg]
-  · rw [← hV,renamed_incidence,Equiv.symm_apply_apply]
-    exact hEll
+  exact hMin.2.2.1 (decompose_with_single_center ends label v l F hCard hLoop hMin.2.1
+    hMin.1 hOtherDeg hOther 4 (Or.inr rfl) hRootDeg hEll hSize)
 
 /-- After excluding the size-four case, only degree four and a bounded
 size-three obstruction remain for the four-vertex quotient. -/

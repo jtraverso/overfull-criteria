@@ -297,7 +297,7 @@ theorem IsMinimalIncidenceCounterexample.discharge_distinguished_circuit
   obtain ⟨p,_,hp⟩ := hCover x (mem_filter.mp hx).1
   exact hj ((hp j (mem_filter.mp hxj).1).trans (hp i hXi).symm)
 
-private theorem card_eq_sum_circuit_parts
+theorem card_eq_sum_circuit_parts
     {I : Type*} [Fintype I] (T : Finset E) (C : I → Finset E)
     (hCover : ∀ e ∈ T, ∃! i, e ∈ C i) :
     T.card = ∑ j, (T ∩ C j).card := by

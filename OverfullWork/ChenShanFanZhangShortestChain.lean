@@ -585,6 +585,18 @@ private theorem incidence_class_le_half_of_admissible
     filter_eq_self.mpr (fun _ hx => (mem_filter.mp hx).2)
   simpa only [hSelf] using hCut
 
+/-- A nontrivial class saturates its vertex: the degree bound and
+the singleton cut inequality give equality. -/
+theorem IsMinimalIncidenceCounterexample.degree_eq_twice_nontrivial_class
+    {Q E : Type*} [Fintype Q] {ends : E → Q × Q} {F : Finset E} {label : Q → E → E}
+    (h : IsMinimalIncidenceCounterexample ends F label)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2) (v : Q) (r : E)
+    (hr : 2 ≤ ((quotientIncidences ends F v).filter (fun e => label v e = r)).card) :
+    (quotientIncidences ends F v).card =
+      2 * ((quotientIncidences ends F v).filter (fun e => label v e = r)).card :=
+  Nat.le_antisymm (h.degree_le_twice_nontrivial_class hLoop v r hr v)
+    (incidence_class_le_half_of_admissible h.2.1 hLoop v r)
+
 /-- Every nontrivial incidence class of a minimal counterexample has
 the same size. This is the second part of Fan–Zhang Lemma 6.3. -/
 theorem IsMinimalIncidenceCounterexample.nontrivial_class_sizes_equal
@@ -600,6 +612,53 @@ theorem IsMinimalIncidenceCounterexample.nontrivial_class_sizes_equal
   have h₃ := incidence_class_le_half_of_admissible h.2.1 hLoop v r
   have h₄ := incidence_class_le_half_of_admissible h.2.1 hLoop w s
   omega
+
+/-- A vertex of a minimal counterexample has at most one nontrivial incidence
+class. The ordinary circuit missing the discharged class uses two
+distinct labels outside that class. -/
+theorem IsMinimalIncidenceCounterexample.nontrivial_class_unique_at_vertex
+    {Q E : Type*} [Fintype Q] {ends : E → Q × Q} {F : Finset E} {label : Q → E → E}
+    (h : IsMinimalIncidenceCounterexample ends F label)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2) (v : Q) (r s : E)
+    (hr : 2 ≤ ((quotientIncidences ends F v).filter (fun e => label v e = r)).card)
+    (hs : 2 ≤ ((quotientIncidences ends F v).filter (fun e => label v e = s)).card) :
+    r = s := by
+  by_contra hrs
+  let A := quotientIncidences ends F v
+  let T := A.filter (fun e => label v e = r)
+  let U := A.filter (fun e => label v e = s)
+  have hDis : Disjoint T U := by
+    rw [Finset.disjoint_left]
+    intro e he hf
+    exact hrs ((mem_filter.mp he).2.symm.trans (mem_filter.mp hf).2)
+  have hSub : T ∪ U ⊆ A := union_subset (filter_subset _ _) (filter_subset _ _)
+  have hSize : (T ∪ U).card = 2 * T.card := by
+    rw [card_union_of_disjoint hDis]
+    have he := h.nontrivial_class_sizes_equal hLoop v v r s hr hs
+    change T.card = U.card at he
+    omega
+  have hFull : T ∪ U = A := by
+    apply eq_of_subset_of_card_le hSub
+    rw [hSize]
+    exact h.degree_le_twice_nontrivial_class hLoop v r hr v
+  obtain ⟨x,hx,y,hy,hne⟩ := one_lt_card.mp (show 1 < T.card from hr)
+  obtain ⟨hxI,hxr⟩ := mem_filter.mp hx
+  obtain ⟨hyI,hyr⟩ := mem_filter.mp hy
+  obtain ⟨k,C,i,hC,_,_,_,hOrd,_,j,hji,hjVertex,hjEmpty⟩ :=
+    h.discharge_circuit_counts hLoop v x y hxI hyI hne (hxr.trans hyr.symm)
+  rw [hxr] at hjEmpty
+  change T ∩ C j = ∅ at hjEmpty
+  have hLabel (e : E) (he : e ∈ quotientIncidences ends (C j) v) : label v e = s := by
+    obtain ⟨heC,heV⟩ := mem_filter.mp he
+    have heA : e ∈ A := mem_filter.mpr ⟨(hC j).1 heC,heV⟩
+    have heEither : e ∈ T ∪ U := hFull.symm ▸ heA
+    rcases mem_union.mp heEither with heT | heU
+    · exact ((notMem_empty e) (hjEmpty ▸ mem_inter.mpr ⟨heT,heC⟩)).elim
+    · exact (mem_filter.mp heU).2
+  obtain ⟨a,ha,b,hb,hab⟩ := one_lt_card.mp (show 1 < (quotientIncidences ends (C j) v).card by
+    rw [(hC j).2.1.2.1 v hjVertex]
+    decide)
+  exact hab (hOrd j hji v a b ha hb ((hLabel a ha).trans (hLabel b hb).symm))
 
 /-- A class of size two already gives the degree-four conclusion of
 Theorem 6.5. The remaining switches concern class size at least three. -/

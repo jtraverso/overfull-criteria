@@ -168,7 +168,7 @@ private theorem mark_at_zero (i : Fin 9) (hi : marked i = true) :
 
 /-- Away from zero all labels are distinct. At zero the marked copies
 are exactly those with the distinguished label. -/
-theorem four_class_compatible {L : Type*}
+theorem singleton_center_compatible {L : Type*}
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (ell : L)
     (slot : E → Fin 9) (F : Finset E)
     (hEnds : ∀ e ∈ F, ends e = endpoints (slot e) ∨ ends e = (endpoints (slot e)).swap)
@@ -238,7 +238,7 @@ theorem four_class_compatible {L : Type*}
   · exact hOther v hv e f (hIF v he) (hIF v hf) hEq
 
 /-- The profile certificate yields compatible circuits on the input copies. -/
-theorem decompose_four_class_profile {L : Type*}
+theorem decompose_singleton_center_profile {L : Type*}
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (ell : L)
     (slot : E → Fin 9) (F : Finset E)
     (hEnds : ∀ e ∈ F, ends e = endpoints (slot e) ∨ ends e = (endpoints (slot e)).swap)
@@ -246,14 +246,15 @@ theorem decompose_four_class_profile {L : Type*}
     (hMarked : ∀ e ∈ quotientIncidences ends F 0, marked (slot e) = true ↔ label 0 e = ell)
     (hOther : ∀ v ≠ 0, ∀ e f, e ∈ quotientIncidences ends F v →
       f ∈ quotientIncidences ends F v → label v e = label v f → e = f)
-    (hMarkedCount : multiplicity F slot 0 + multiplicity F slot 2 + multiplicity F slot 4 = 4)
-    (hUnmarkedCount : multiplicity F slot 1 + multiplicity F slot 3 + multiplicity F slot 5 = 4)
+    (r : ℕ) (hr : r = 3 ∨ r = 4)
+    (hMarkedCount : multiplicity F slot 0 + multiplicity F slot 2 + multiplicity F slot 4 = r)
+    (hUnmarkedCount : multiplicity F slot 1 + multiplicity F slot 3 + multiplicity F slot 5 = r)
     (hRest : multiplicity F slot 6 + multiplicity F slot 7 + multiplicity F slot 8 ≤ 5)
     (hAdmissible : admissible (multiplicity F slot) = true) :
     HasCompatibleCircuitDecomposition ends label F := by
   obtain ⟨parts,hLegal,hSum⟩ :=
-    exists_legal_partition _ hMarkedCount hUnmarkedCount hRest hAdmissible
+    exists_legal_partition _ r hr hMarkedCount hUnmarkedCount hRest hAdmissible
   exact lift_partition ends label slot F hEnds hLoop
-    (four_class_compatible ends label ell slot F hEnds hLoop hMarked hOther) parts hLegal hSum
+    (singleton_center_compatible ends label ell slot F hEnds hLoop hMarked hOther) parts hLegal hSum
 
 end OverfullWork.ChenShan.FourClassProfiles

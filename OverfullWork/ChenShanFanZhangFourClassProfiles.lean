@@ -92,13 +92,13 @@ def decomposes : ℕ → Profile → Bool
       | some i => circuits.any fun (_, shape) =>
           decide (0 < usage shape i) && fits p shape && decomposes fuel (remove p shape)
 
-def casesFor (a c : ℕ) : List Profile := do
-  let b ← List.range 5
-  let d ← List.range (5 - b)
+def casesFor (r a c : ℕ) : List Profile := do
+  let b ← List.range (r+1)
+  let d ← List.range (r+1-b)
   let g ← List.range 6
   let h ← List.range (6 - g)
   let i ← List.range (6 - g - h)
-  let p := profile a b c d (4-a-c) (4-b-d) g h i
+  let p := profile a b c d (r-a-c) (r-b-d) g h i
   if admissible p then pure p else []
 
 
@@ -135,64 +135,76 @@ theorem decomposes_sound (fuel : ℕ) (p : Profile) (hp : decomposes fuel p = tr
         simp only [List.map_cons, List.sum_cons, hSum, remove]
         omega
 
-private theorem mem_casesFor (a b c d g h i : ℕ)
-    (hb : b + d ≤ 4) (hg : g + h + i ≤ 5)
-    (hp : admissible (profile a b c d (4-a-c) (4-b-d) g h i) = true) :
-    profile a b c d (4-a-c) (4-b-d) g h i ∈ casesFor a c := by
+private theorem mem_casesFor (r a b c d g h i : ℕ)
+    (hb : b + d ≤ r) (hg : g + h + i ≤ 5)
+    (hp : admissible (profile a b c d (r-a-c) (r-b-d) g h i) = true) :
+    profile a b c d (r-a-c) (r-b-d) g h i ∈ casesFor r a c := by
   unfold casesFor
   simp only [List.bind_eq_flatMap, List.mem_flatMap, List.mem_range]
   refine ⟨b, by omega, d, by omega, g, by omega, h, by omega, i, by omega, ?_⟩
   simp [hp]
 
-def slice (a c : ℕ) : Bool := (casesFor a c).all (decomposes 6)
+def slice (r a c : ℕ) : Bool := (casesFor r a c).all (decomposes 6)
 
-/- The fifteen slices are indexed by counts of marked edges to
+/- The slices are indexed by the class size and the marked counts to
 vertices one and two. Each closed computation is checked by the kernel. -/
 section
 set_option maxRecDepth 8192
 set_option maxHeartbeats 4000000
 
-private theorem slice_0_0 : slice 0 0 = true := by decide
-private theorem slice_0_1 : slice 0 1 = true := by decide
-private theorem slice_0_2 : slice 0 2 = true := by decide
-private theorem slice_0_3 : slice 0 3 = true := by decide
-private theorem slice_0_4 : slice 0 4 = true := by decide
-private theorem slice_1_0 : slice 1 0 = true := by decide
-private theorem slice_1_1 : slice 1 1 = true := by decide
-private theorem slice_1_2 : slice 1 2 = true := by decide
-private theorem slice_1_3 : slice 1 3 = true := by decide
-private theorem slice_2_0 : slice 2 0 = true := by decide
-private theorem slice_2_1 : slice 2 1 = true := by decide
-private theorem slice_2_2 : slice 2 2 = true := by decide
-private theorem slice_3_0 : slice 3 0 = true := by decide
-private theorem slice_3_1 : slice 3 1 = true := by decide
-private theorem slice_4_0 : slice 4 0 = true := by decide
+private theorem slice_3_0_0 : slice 3 0 0 = true := by decide
+private theorem slice_3_0_1 : slice 3 0 1 = true := by decide
+private theorem slice_3_0_2 : slice 3 0 2 = true := by decide
+private theorem slice_3_0_3 : slice 3 0 3 = true := by decide
+private theorem slice_3_1_0 : slice 3 1 0 = true := by decide
+private theorem slice_3_1_1 : slice 3 1 1 = true := by decide
+private theorem slice_3_1_2 : slice 3 1 2 = true := by decide
+private theorem slice_3_2_0 : slice 3 2 0 = true := by decide
+private theorem slice_3_2_1 : slice 3 2 1 = true := by decide
+private theorem slice_3_3_0 : slice 3 3 0 = true := by decide
+private theorem slice_4_0_0 : slice 4 0 0 = true := by decide
+private theorem slice_4_0_1 : slice 4 0 1 = true := by decide
+private theorem slice_4_0_2 : slice 4 0 2 = true := by decide
+private theorem slice_4_0_3 : slice 4 0 3 = true := by decide
+private theorem slice_4_0_4 : slice 4 0 4 = true := by decide
+private theorem slice_4_1_0 : slice 4 1 0 = true := by decide
+private theorem slice_4_1_1 : slice 4 1 1 = true := by decide
+private theorem slice_4_1_2 : slice 4 1 2 = true := by decide
+private theorem slice_4_1_3 : slice 4 1 3 = true := by decide
+private theorem slice_4_2_0 : slice 4 2 0 = true := by decide
+private theorem slice_4_2_1 : slice 4 2 1 = true := by decide
+private theorem slice_4_2_2 : slice 4 2 2 = true := by decide
+private theorem slice_4_3_0 : slice 4 3 0 = true := by decide
+private theorem slice_4_3_1 : slice 4 3 1 = true := by decide
+private theorem slice_4_4_0 : slice 4 4 0 = true := by decide
 end
 
-private theorem slice_complete (a c : ℕ) (h : a+c ≤ 4) : slice a c = true := by
+private theorem slice_complete (r : ℕ) (hr : r = 3 ∨ r = 4) (a c : ℕ)
+    (h : a+c ≤ r) : slice r a c = true := by
   have ha : a ≤ 4 := by omega
   have hc : c ≤ 4 := by omega
-  interval_cases a <;> interval_cases c
+  rcases hr with rfl | rfl <;> interval_cases a <;> interval_cases c
   all_goals first | (exfalso; omega) |
-    simp only [slice_0_0, slice_0_1, slice_0_2, slice_0_3, slice_0_4,
-      slice_1_0, slice_1_1, slice_1_2, slice_1_3, slice_2_0, slice_2_1,
-      slice_2_2, slice_3_0, slice_3_1, slice_4_0]
+    simp only [slice_3_0_0, slice_3_0_1, slice_3_0_2, slice_3_0_3, slice_3_1_0,
+      slice_3_1_1, slice_3_1_2, slice_3_2_0, slice_3_2_1, slice_3_3_0,
+      slice_4_0_0, slice_4_0_1, slice_4_0_2, slice_4_0_3, slice_4_0_4,
+      slice_4_1_0, slice_4_1_1, slice_4_1_2, slice_4_1_3, slice_4_2_0,
+      slice_4_2_1, slice_4_2_2, slice_4_3_0, slice_4_3_1, slice_4_4_0]
 
-/-- Every admissible profile in the size-four class case has a certified
-cycle decomposition. The three totals express the four marked edges,
-the four other edges at zero, and the bound on the remaining copies. -/
-theorem exists_legal_partition (p : Profile)
-    (hMarked : p 0 + p 2 + p 4 = 4) (hUnmarked : p 1 + p 3 + p 5 = 4)
+/-- A single class of size three or four has a certified cycle
+decomposition under the degree, cut and multiplicity bounds. -/
+theorem exists_legal_partition (p : Profile) (r : ℕ) (hr : r = 3 ∨ r = 4)
+    (hMarked : p 0 + p 2 + p 4 = r) (hUnmarked : p 1 + p 3 + p 5 = r)
     (hRest : p 6 + p 7 + p 8 ≤ 5) (hAdmissible : admissible p = true) :
     ∃ L : List (Fin 4 × Shape), (∀ c ∈ L, legal c = true) ∧
       ∀ i, (L.map (fun c => usage c.2 i)).sum = p i := by
-  have hEq : p = profile (p 0) (p 1) (p 2) (p 3) (4-p 0-p 2) (4-p 1-p 3) (p 6) (p 7) (p 8) := by
+  have hEq : p = profile (p 0) (p 1) (p 2) (p 3) (r-p 0-p 2) (r-p 1-p 3) (p 6) (p 7) (p 8) := by
     funext i
     fin_cases i <;> simp [profile, Matrix.cons_val] <;> omega
-  have hp : p ∈ casesFor (p 0) (p 2) := by
-    have hm := mem_casesFor (p 0) (p 1) (p 2) (p 3) (p 6) (p 7) (p 8)
+  have hp : p ∈ casesFor r (p 0) (p 2) := by
+    have hm := mem_casesFor r (p 0) (p 1) (p 2) (p 3) (p 6) (p 7) (p 8)
       (by omega) hRest (congrArg admissible hEq ▸ hAdmissible)
-    exact (congrArg (fun q => q ∈ casesFor (p 0) (p 2)) hEq).mpr hm
-  exact decomposes_sound 6 p (List.all_eq_true.mp (slice_complete _ _ (by omega)) p hp)
+    exact (congrArg (fun q => q ∈ casesFor r (p 0) (p 2)) hEq).mpr hm
+  exact decomposes_sound 6 p (List.all_eq_true.mp (slice_complete r hr _ _ (by omega)) p hp)
 
 end OverfullWork.ChenShan.FourClassProfiles
