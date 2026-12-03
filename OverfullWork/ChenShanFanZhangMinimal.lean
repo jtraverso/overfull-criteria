@@ -465,14 +465,15 @@ theorem IsMinimalIncidenceCounterexample.no_small_separator
   exact h.2.2.1 (hUnion ▸ combine_disjoint_compatible_decompositions ends label A B hDis
     m n C D hC hD hCoverC hCoverD)
 
-/-- A compatible circuit partition certifies every cut inequality. -/
-theorem HasCompatibleCircuitDecomposition.cutAdmissible
-    {ends : E → Q × Q} {F : Finset E} {label : Q → E → L}
-    (h : HasCompatibleCircuitDecomposition ends label F)
-    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2) :
-    CutAdmissible ends label F := by
-  obtain ⟨k,C,hC,hCover⟩ := h
-  intro X v l
+/-- The crossing and class counts are additive across a partition
+of the original copies. -/
+theorem circuit_partition_cut_counts
+    (ends : E → Q × Q) (F : Finset E) (label : Q → E → L)
+    {k : ℕ} (C : Fin k → Finset E) (hC : ∀ i, C i ⊆ F)
+    (hCover : ∀ e ∈ F, ∃! i, e ∈ C i) (X : Finset Q) (v : Q) (l : L) :
+    (crossingCopies ends F X).card = ∑ i, (crossingCopies ends (C i) X).card ∧
+      (classCutCopies ends label F X v l).card =
+        ∑ i, (classCutCopies ends label (C i) X v l).card := by
   let T := crossingCopies ends F X
   let A := classCutCopies ends label F X v l
   have hT : T ⊆ F := filter_subset _ _
@@ -481,7 +482,7 @@ theorem HasCompatibleCircuitDecomposition.cutAdmissible
     ext e
     exact ⟨fun he => mem_filter.mpr ⟨(mem_inter.mp he).2,(mem_filter.mp (mem_inter.mp he).1).2⟩,
       fun he => by obtain ⟨hc,he⟩ := mem_filter.mp he
-                   exact mem_inter.mpr ⟨mem_filter.mpr ⟨(hC i).1 hc,he⟩,hc⟩⟩
+                   exact mem_inter.mpr ⟨mem_filter.mpr ⟨hC i hc,he⟩,hc⟩⟩
   have hAC (i : Fin k) : A ∩ C i = classCutCopies ends label (C i) X v l := by
     ext e
     constructor
@@ -497,12 +498,24 @@ theorem HasCompatibleCircuitDecomposition.cutAdmissible
       have heTC : e ∈ T ∩ C i := (hTC i).symm ▸ heT
       exact mem_inter.mpr ⟨mem_filter.mpr ⟨mem_filter.mpr ⟨(mem_inter.mp heTC).1,heV⟩,heL⟩,
         (mem_inter.mp heTC).2⟩
-  change 2 * A.card ≤ T.card
-  rw [card_eq_sum_circuit_parts A C (fun e he => hCover e (hT (hA he))),
-    card_eq_sum_circuit_parts T C (fun e he => hCover e (hT he)),mul_sum]
+  constructor
+  · rw [card_eq_sum_circuit_parts T C (fun e he => hCover e (hT he))]
+    exact sum_congr rfl (fun i _ => congrArg card (hTC i))
+  · rw [card_eq_sum_circuit_parts A C (fun e he => hCover e (hT (hA he)))]
+    exact sum_congr rfl (fun i _ => congrArg card (hAC i))
+
+/-- A compatible circuit partition certifies every cut inequality. -/
+theorem HasCompatibleCircuitDecomposition.cutAdmissible
+    {ends : E → Q × Q} {F : Finset E} {label : Q → E → L}
+    (h : HasCompatibleCircuitDecomposition ends label F)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2) :
+    CutAdmissible ends label F := by
+  obtain ⟨k,C,hC,hCover⟩ := h
+  intro X v l
+  obtain ⟨hTotal,hClass⟩ := circuit_partition_cut_counts ends F label C (fun i => (hC i).1) hCover X v l
+  rw [hTotal,hClass,mul_sum]
   apply sum_le_sum
   intro i _
-  rw [hAC,hTC]
   have hEven (q : Q) : Even (quotientIncidences ends (C i) q).card := by
     by_cases hn : (quotientIncidences ends (C i) q).Nonempty
     · rw [(hC i).2.1.2.1 q hn]
