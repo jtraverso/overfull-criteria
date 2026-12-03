@@ -176,9 +176,6 @@ theorem exists_normalized_layout {E : Type*} {ends : E → Fin 4 × Fin 4}
 
 def maskCard (m : ℕ) : ℕ := m.bitIndices.length
 
-def edgeMask (P : Endpoints) (f : Fin 4 × Fin 4 → Bool) : ℕ :=
-  P.zipIdx.foldl (fun m (p,i) => if f p then m ||| (1 <<< i) else m) 0
-
 def maskOfIndices : List ℕ → ℕ
   | [] => 0
   | i :: W => (2^i) ||| maskOfIndices W
@@ -206,6 +203,9 @@ theorem maskCard_and (a b : ℕ) :
   unfold maskCard
   rw [← List.toFinset_card_of_nodup Nat.bitIndices_nodup,hEq]
 
+def edgeMask (P : Endpoints) (f : Fin 4 × Fin 4 → Bool) : ℕ :=
+  maskOfIndices ((P.zipIdx.filter (fun x => f x.1)).map Prod.snd)
+
 def geometricCuts (P : Endpoints) : List (ℕ × ℕ) :=
   (List.range 7).map fun i =>
     let shore := 2*(i+1)
@@ -222,7 +222,7 @@ def circuitMasks (P : Endpoints) (cuts : List (ℕ × ℕ)) (inc : Fin 4 → ℕ
   let m := maskOfIndices copies
   let degrees := vertices.map (fun v => maskCard (m &&& inc v))
   if degrees.all (fun d => d == 0 || d == 2) then
-    let active := (degrees.zipIdx).foldl (fun s (d,i) => if d == 2 then s ||| (1 <<< i) else s) 0
+    let active := maskOfIndices ((vertices.filter (fun v => maskCard (m &&& inc v) == 2)).map Fin.val)
     if cuts.all (fun (S,C) => (active &&& S) == 0 || (active &&& S) == active || (m &&& C) != 0) then
       pure ⟨m,active,len⟩
     else []
@@ -287,9 +287,7 @@ def rootMarksFit (m : ℕ) (s : DischargeMask) : Bool :=
     maskCard (s.bad &&& m) == 1 && (s.last &&& m) == 0
 
 def legalAway (C : ℕ) (marks : Fin 4 → ℕ) (root : Fin 4) : Bool :=
-  vertices.all (fun v =>
-    let m := C &&& marks v
-    v == root || (m &&& (m-1)) == 0)
+  vertices.all (fun v => v == root || maskCard (C &&& marks v) ≤ 1)
 
 def hasDischargeMask (shapes : List DischargeMask) (marks : Fin 4 → ℕ) (root : Fin 4) : Bool :=
   shapes.any (fun s =>

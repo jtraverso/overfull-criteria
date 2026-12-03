@@ -40,7 +40,7 @@ private theorem circuit_card_eq_active (ends : E → Q × Q) (C : Finset E)
 /-- The partition seen after discharging a class of size three when
 a second vertex has degree six. Two blocks are digons, and the
 distinguished circuit and starting digon meet only at the root. -/
-structure ThreeClassCircuitShape (ends : E → Q × Q) (label : Q → E → E)
+structure ThreeClassCircuitShape {L : Type*} (ends : E → Q × Q) (label : Q → E → L)
     (F marked : Finset E) (v : Q) where
   count : ℕ
   count_eq : count = 4
