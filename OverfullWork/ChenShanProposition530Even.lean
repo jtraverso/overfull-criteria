@@ -75,15 +75,14 @@ private theorem lemma530_shore_cover (P : QuotientParts V Q) :
   exact mem_biUnion.mpr ⟨P.part v,mem_univ _,(lemma530_shore_mem P _ _).mpr rfl⟩
 
 omit [Fintype Q] in
-/-- The even boundary palette gives the size, parity and load of the
+/-- A boundary palette with the correct parity on each part gives the
 actual omission requests to Lemma 3.22. -/
-theorem lemma530_covered_requests (P : QuotientParts V Q) (G : MultiGraph V) {r : ℕ}
+theorem lemma530_covered_requests_of_parity (P : QuotientParts V Q) (G : MultiGraph V) {r : ℕ}
     (F : Fin r → Finset (Copies G)) (a b : ℕ)
-    (hEven : ∀ q, Even (P.shore {q}).card)
     (hSub : ∀ c, F c ⊆ P.real G)
     (hMatch : ∀ c v, (quotientIncidences (ends G) (F c) v).card ≤ 1)
-    (hParity : ∀ c q, Even (quotientIncidences
-      (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (F c) q).card)
+    (hParity : ∀ c q, (quotientIncidences
+      (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (F c) q).card % 2 = (P.shore {q}).card % 2)
     (hLoad : ∀ v, (univ.filter (fun c => v ∈ boundaryColorVertices G (F c))).card ≤ a)
     (hSize : ∀ c, (boundaryColorVertices G (F c)).card ≤ b) :
     ∀ q, let S := P.shore {q}
@@ -109,13 +108,135 @@ theorem lemma530_covered_requests (P : QuotientParts V Q) (G : MultiGraph V) {r 
         (F c) (P.real G) = F c :=
       (@Finset.inter_eq_left _ (fun a b => Sigma.instDecidableEqSigma a b) _ _).mpr (hSub c)
     rw [hI]
-    rw [Nat.even_iff.mp (hParity c q),Nat.even_iff.mp (hEven q)]
+    exact hParity c q
   · intro v
     refine (card_le_card ?_).trans (hLoad v.val)
     intro c hc
     obtain ⟨e,he,hi⟩ := (mem_filter.mp (mem_filter.mp hc).2).2
     exact mem_filter.mpr ⟨mem_univ _,(mem_boundaryColorVertices G (F c) v.val).mpr
       ⟨e,mem_filter.mpr ⟨he,hi⟩⟩⟩
+
+omit [Fintype Q] in
+/-- The even boundary palette gives the size, parity and load of the
+actual omission requests to Lemma 3.22. -/
+theorem lemma530_covered_requests (P : QuotientParts V Q) (G : MultiGraph V) {r : ℕ}
+    (F : Fin r → Finset (Copies G)) (a b : ℕ)
+    (hEven : ∀ q, Even (P.shore {q}).card)
+    (hSub : ∀ c, F c ⊆ P.real G)
+    (hMatch : ∀ c v, (quotientIncidences (ends G) (F c) v).card ≤ 1)
+    (hParity : ∀ c q, Even (quotientIncidences
+      (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (F c) q).card)
+    (hLoad : ∀ v, (univ.filter (fun c => v ∈ boundaryColorVertices G (F c))).card ≤ a)
+    (hSize : ∀ c, (boundaryColorVertices G (F c)).card ≤ b) :
+    ∀ q, let S := P.shore {q}
+      let covered (c : Fin r) := concreteBoundaryCoreCovered G S (F c)
+      (∀ c, (covered c).card ≤ b) ∧
+      (∀ c, Even (Fintype.card ↥((covered c : Set ↥S)ᶜ))) ∧
+      ∀ v : ↥S, (univ.filter (fun c => v ∈ covered c)).card ≤ a :=
+  lemma530_covered_requests_of_parity P G F a b hSub hMatch
+    (fun c q => (Nat.even_iff.mp (hParity c q)).trans (Nat.even_iff.mp (hEven q)).symm)
+    hLoad hSize
+
+set_option maxHeartbeats 650000 in
+/-- Complete a boundary palette inside the parts. The residual has
+exactly the unselected joining edges, remains regular, and retains
+robust expansion on each part. -/
+theorem exists_lemma530_completed_boundary_palette (α γ ν τ σ₀ : ℝ)
+    (hα : 0 < α) (hαOne : α ≤ 1) (hγ : 0 < γ) (hν : 0 < ν)
+    (hντ : ν ≤ τ) (hτ : τ ≤ α/8) (hσ₀ : 0 < σ₀) :
+    ∃ (ε ν' : ℝ) (N : ℕ), 0 < ε ∧ 0 < ν' ∧
+      ∀ {V : Type u} {Q : Type l} [Fintype V] [Fintype Q]
+        (P : QuotientParts V Q) (G : MultiGraph V) (h a r b : ℕ) (F : Fin r → Finset (Copies G)),
+      let S (q : Q) := P.shore {q}
+      let K (q : Q) := G.supportGraph.induce (S q : Set V)
+      G.IsRegularOfDegree h → (∀ c, F c ⊆ P.real G) →
+      (∀ c v, (quotientIncidences (ends G) (F c) v).card ≤ 1) →
+      (Pairwise fun c d => Disjoint (F c) (F d)) →
+      (∀ c q, (quotientIncidences (fun e => (P.part (ends G e).1,P.part (ends G e).2))
+        (F c) q).card % 2 = (S q).card % 2) →
+      (∀ v, (univ.filter (fun c => v ∈ boundaryColorVertices G (F c))).card ≤ a) →
+      (∀ c, (boundaryColorVertices G (F c)).card ≤ b) →
+      (∀ q, N ≤ (S q).card) → (∀ q, α * (S q).card ≤ (h : ℝ)) →
+      (∀ q, (r : ℝ) ≤ h - γ * (S q).card) →
+      (∀ q v, |((K q).degree v : ℝ) - h| ≤ ε * (S q).card) →
+      (∀ q, ExpandsInside (K q) ν τ univ) →
+      (∀ q, (b : ℝ) ≤ ε * (S q).card) →
+      (∀ q, (a : ℝ) ≤ ε * (S q).card) →
+      ∃ H : Fin r → Finset (Copies G),
+        let left := univ \ univ.biUnion H
+        let R := boundaryGraphOfCopies G left
+        (∀ c v, (quotientIncidences (ends G) (H c) v).card = 1) ∧
+        (Pairwise fun c d => Disjoint (H c) (H d)) ∧
+        R.IsRegularOfDegree (h-r) ∧
+        (∀ x, x ∈ left ∧ x ∈ P.real G ↔ x ∈ P.real G \ univ.biUnion F) ∧
+        (∀ q, ExpandsInside (R.supportGraph.induce (S q : Set V)) ν' σ₀ univ) := by
+  obtain ⟨ε,ν',N,hε,hν',hPack⟩ := exists_boundary_core_packing_of_covered.{u,0} α γ ν τ σ₀
+    hα hαOne hγ hν hντ hτ hσ₀
+  refine ⟨ε,ν',N,hε,hν',?_⟩
+  intro V Q _ _ P G h a r b F S K hReg hF hMatch hFDis hParity hLoad hFoot
+    hSize hDensity hReserve hDegree hExpand hBound hBudget
+  have hRequests := lemma530_covered_requests_of_parity P G F a b hF hMatch hParity hLoad hFoot
+  have hRequestSize (q : Q) (c : Fin r) :
+      ((concreteBoundaryCoreCovered G (S q) (F c)).card : ℝ) ≤ ε * (S q).card := by
+    apply le_trans _ (hBound q)
+    exact_mod_cast (hRequests q).1 c
+  have hRequestLoad (q : Q) (v : ↥(S q)) :
+      ((univ.filter (fun c => v ∈ concreteBoundaryCoreCovered G (S q) (F c))).card : ℝ) ≤
+        ε * (S q).card := by
+    apply le_trans _ (hBudget q)
+    exact_mod_cast (hRequests q).2.2 v
+  have hLocal (q : Q) :=
+    hPack G (S q) (h : ℝ) F (hSize q) (hDensity q)
+      (by rw [Fintype.card_fin]; exact hReserve q) (hDegree q) (hExpand q)
+      (hRequestSize q) (hRequests q).2.1 (hRequestLoad q)
+  choose J T hT hCore hWithin hInc hJDis hKept using hLocal
+  have hOut (c : Fin r) (x : Copies G) (hx : x ∈ F c) (q : Q) :
+      ¬ ((ends G x).1 ∈ S q ∧ (ends G x).2 ∈ S q) :=
+    fun hh => (P.mem_real_iff G x).mp (hF c hx)
+      (((lemma530_shore_mem P q _).mp hh.1).trans ((lemma530_shore_mem P q _).mp hh.2).symm)
+  have hExc (c : Fin r) (v : V) (hv : v ∉ univ.biUnion S) :
+      (quotientIncidences (ends G) (F c) v).Nonempty :=
+    (hv (lemma530_shore_cover P ▸ mem_univ v)).elim
+  let H (c : Fin r) := F c ∪ univ.biUnion (fun q => J q c)
+  obtain ⟨hPerfect,hDis,_⟩ := ordinary_boundary_glue G S (lemma530_shore_disjoint P)
+    F J hOut hMatch hExc hFDis hWithin hInc hJDis
+  let left : Finset (Copies G) := univ \ univ.biUnion H
+  let R := boundaryGraphOfCopies G left
+  have hRemain (x : Copies G) : x ∈ left ∧ x ∈ P.real G ↔ x ∈ P.real G \ univ.biUnion F := by
+    constructor
+    · rintro ⟨hxL,hx⟩
+      refine mem_sdiff.mpr ⟨hx,?_⟩
+      intro hxF
+      obtain ⟨c,_,hc⟩ := mem_biUnion.mp hxF
+      exact (mem_sdiff.mp hxL).2 (mem_biUnion.mpr ⟨c,mem_univ _,mem_union_left _ hc⟩)
+    · intro hx
+      obtain ⟨hxR,hxF⟩ := mem_sdiff.mp hx
+      refine ⟨mem_sdiff.mpr ⟨mem_univ _,?_⟩,hxR⟩
+      intro hxH
+      obtain ⟨c,_,hc⟩ := mem_biUnion.mp hxH
+      rcases mem_union.mp hc with hc | hc
+      · exact hxF (mem_biUnion.mpr ⟨c,mem_univ _,hc⟩)
+      · obtain ⟨q,_,hq⟩ := mem_biUnion.mp hc
+        obtain ⟨hu,hv⟩ := hWithin q c x hq
+        exact (P.mem_real_iff G x).mp hxR
+          (((lemma530_shore_mem P q _).mp hu).trans ((lemma530_shore_mem P q _).mp hv).symm)
+  refine ⟨H,hPerfect,hDis,?_,hRemain,?_⟩
+  · simpa only [Fintype.card_fin] using boundary_residual_regular G h hReg H hPerfect hDis
+  · intro q
+    have hRetained (c : Fin r) : Disjoint (H c) (ordinaryCoreCopies G (S q) (T q) (hT q)) := by
+      apply Finset.disjoint_left.mpr
+      intro x hx hxt
+      obtain ⟨hu,hv⟩ := ordinary_core_copy_endpoints G (S q) (T q) (hT q) x hxt
+      rcases mem_union.mp hx with hx | hx
+      · exact hOut c x hx q ⟨hu,hv⟩
+      · obtain ⟨p,_,hp⟩ := mem_biUnion.mp hx
+        by_cases he : p = q
+        · subst p
+          exact Finset.disjoint_left.mp (hKept q c) hp hxt
+        · exact Finset.disjoint_left.mp (lemma530_shore_disjoint P he) (hWithin p c x hp).1 hu
+    exact boundary_core_expands_of_le _ _
+      (boundary_residual_support_contains_unused_core G (S q) (T q) (hT q) H hRetained) (hCore q)
+
 
 set_option maxHeartbeats 650000 in
 /-- Complete the even boundary palette inside the parts. The remaining
@@ -146,67 +267,26 @@ theorem exists_lemma530_even_completed_palette (α γ ν τ σ₀ : ℝ)
         R.IsRegularOfDegree (h-r) ∧
         (∀ x ∈ left, P.part (ends G x).1 = P.part (ends G x).2) ∧
         (∀ q, ExpandsInside (R.supportGraph.induce (S q : Set V)) ν' σ₀ univ) := by
-  obtain ⟨ε,ν',N,hε,hν',hPack⟩ := exists_boundary_core_packing_of_covered.{u,0} α γ ν τ σ₀
+  obtain ⟨ε,ν',N,hε,hν',hPack⟩ := exists_lemma530_completed_boundary_palette.{u,l} α γ ν τ σ₀
     hα hαOne hγ hν hντ hτ hσ₀
   refine ⟨ε,ν',N,hε,hν',?_⟩
   intro V Q _ _ P G h a r S K hReg hOdd hEven hNoVirtual hOrder hRoom hExterior
     hSize hDensity hReserve hDegree hExpand hBound hBudget
   obtain ⟨F,hF,hMatch,hFDis,hParity,hLoad,hFoot,hUnion⟩ :=
     exists_lemma530_even_boundary_palette P G h a r hReg hOdd hEven hNoVirtual hOrder hRoom hExterior
-  have hRequests := lemma530_covered_requests P G F a (16 * (Fintype.card V * a / r + 1))
-    hEven hF hMatch hParity hLoad hFoot
-  have hRequestSize (q : Q) (c : Fin r) :
-      ((concreteBoundaryCoreCovered G (S q) (F c)).card : ℝ) ≤ ε * (S q).card := by
-    apply le_trans _ (hBound q)
-    exact_mod_cast (hRequests q).1 c
-  have hRequestLoad (q : Q) (v : ↥(S q)) :
-      ((univ.filter (fun c => v ∈ concreteBoundaryCoreCovered G (S q) (F c))).card : ℝ) ≤
-        ε * (S q).card := by
-    apply le_trans _ (hBudget q)
-    exact_mod_cast (hRequests q).2.2 v
-  have hLocal (q : Q) :=
-    hPack G (S q) (h : ℝ) F (hSize q) (hDensity q)
-      (by rw [Fintype.card_fin]; exact hReserve q) (hDegree q) (hExpand q)
-      (hRequestSize q) (hRequests q).2.1 (hRequestLoad q)
-  choose J T hT hCore hWithin hInc hJDis hKept using hLocal
-  have hOut (c : Fin r) (x : Copies G) (hx : x ∈ F c) (q : Q) :
-      ¬ ((ends G x).1 ∈ S q ∧ (ends G x).2 ∈ S q) :=
-    fun hh => (P.mem_real_iff G x).mp (hF c hx)
-      (((lemma530_shore_mem P q _).mp hh.1).trans ((lemma530_shore_mem P q _).mp hh.2).symm)
-  have hExc (c : Fin r) (v : V) (hv : v ∉ univ.biUnion S) :
-      (quotientIncidences (ends G) (F c) v).Nonempty :=
-    (hv (lemma530_shore_cover P ▸ mem_univ v)).elim
-  let H (c : Fin r) := F c ∪ univ.biUnion (fun q => J q c)
-  obtain ⟨hPerfect,hDis,_⟩ := ordinary_boundary_glue G S (lemma530_shore_disjoint P)
-    F J hOut hMatch hExc hFDis hWithin hInc hJDis
-  let left : Finset (Copies G) := univ \ univ.biUnion H
-  let R := boundaryGraphOfCopies G left
-  have hRemain : ∀ x ∈ left, P.part (ends G x).1 = P.part (ends G x).2 := by
-    intro x hx
-    by_contra hne
-    have hReal := (P.mem_real_iff G x).mpr hne
-    rw [← hUnion] at hReal
-    have hAny : ∃ c, x ∈ F c := by
-      simpa only [mem_biUnion,mem_univ,true_and] using hReal
-    obtain ⟨c,hc⟩ := hAny
-    exact (mem_sdiff.mp hx).2 (mem_biUnion.mpr ⟨c,mem_univ _,mem_union_left _ hc⟩)
-  refine ⟨H,hPerfect,hDis,?_,hRemain,?_⟩
-  · simpa only [Fintype.card_fin] using boundary_residual_regular G h hReg H hPerfect hDis
-  · intro q
-    have hRetained (c : Fin r) : Disjoint (H c) (ordinaryCoreCopies G (S q) (T q) (hT q)) := by
-      apply Finset.disjoint_left.mpr
-      intro x hx hxt
-      obtain ⟨hu,hv⟩ := ordinary_core_copy_endpoints G (S q) (T q) (hT q) x hxt
-      rcases mem_union.mp hx with hx | hx
-      · exact hOut c x hx q ⟨hu,hv⟩
-      · obtain ⟨p,_,hp⟩ := mem_biUnion.mp hx
-        by_cases he : p = q
-        · subst p
-          exact Finset.disjoint_left.mp (hKept q c) hp hxt
-        · exact Finset.disjoint_left.mp (lemma530_shore_disjoint P he) (hWithin p c x hp).1 hu
-    exact boundary_core_expands_of_le _ _
-      (boundary_residual_support_contains_unused_core G (S q) (T q) (hT q) H hRetained) (hCore q)
-
+  obtain ⟨H,hPerfect,hDis,hRegR,hRemain,hExp⟩ := hPack P G h a r _ F hReg hF hMatch hFDis
+    (fun c q => (Nat.even_iff.mp (hParity c q)).trans (Nat.even_iff.mp (hEven q)).symm)
+    hLoad hFoot hSize hDensity hReserve hDegree hExpand hBound hBudget
+  refine ⟨H,hPerfect,hDis,hRegR,?_,hExp⟩
+  intro x hx
+  by_contra hne
+  have hxR := (P.mem_real_iff G x).mpr hne
+  have hh := (hRemain x).mp ⟨hx,hxR⟩
+  have hAny : ∃ c, x ∈ F c := by
+    rw [← hUnion] at hxR
+    simpa only [mem_biUnion,mem_univ,true_and] using hxR
+  obtain ⟨c,hc⟩ := hAny
+  exact (mem_sdiff.mp hh).2 (mem_biUnion.mpr ⟨c,mem_univ _,hc⟩)
 
 set_option maxHeartbeats 600000 in
 /-- The same palette factors a regular graph once it factors the
