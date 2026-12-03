@@ -405,6 +405,59 @@ theorem exists_matching_preserves_cut_tests_and_limits_boundary
   exact ⟨fun ho => le_of_not_gt (fun hf => hCut ⟨S,hS,Or.inl ⟨ho,hf⟩⟩),
     fun he v => le_of_not_gt (fun hf => hCut ⟨S,hS,Or.inr ⟨he,v,hf⟩⟩)⟩
 
+/-- The sampling part of Lemma 5.25. The mass of meeting a star is
+exactly its edge mass, since each perfect matching uses at most
+one of its edges. -/
+theorem exists_matching_hits_star_preserves_cut_tests
+    (G : MultiGraph V) (d : ℕ) (hd : 0 < d) (hReg : G.IsRegularOfDegree d)
+    (hOddG : ∀ S : Finset V, Odd S.card → d ≤ G.cutSize S)
+    (T : Finset (Finset V)) (P : Sym2 V → Prop) (v : V) (hStar : ∀ e, P e → v ∈ e)
+    (hBudget : 11 * (T.card : ℝ) < ∑ e ∈ univ.filter P, (G.mult e : ℝ)) :
+    ∃ M : SimpleGraph V, (∀ v, ∃! u, M.Adj v u) ∧
+      (∀ e, (ofSimpleGraph M).mult e ≤ G.mult e) ∧
+      (M.edgeFinset.filter P).Nonempty ∧
+      ∀ S ∈ T, (Odd S.card → d - 1 ≤ (G.subtractCopies (ofSimpleGraph M)).cutSize S) ∧
+        (Even S.card → ∀ w, d - 1 ≤ (G.subtractCopies (ofSimpleGraph M)).cutSize (toggleCutVertex S w)) := by
+  obtain ⟨L,w,hw,hPerfect,hTotal,hMarg⟩ := regular_multigraph_scaled_perfect_matching_law G d hd hReg hOddG
+  let M : ↥L → SimpleGraph V := Subtype.val
+  let fail (S : Finset V) (i : ↥L) := (G.subtractCopies (ofSimpleGraph (M i))).cutSize S < d - 1
+  let E (i : ↥L) := ∃ S ∈ T, (Odd S.card ∧ fail S i) ∨
+    (Even S.card ∧ ∃ v, fail (toggleCutVertex S v) i)
+  let B (i : ↥L) := ((M i).edgeFinset.filter P).Nonempty
+  have hw' (i : ↥L) : 0 ≤ w i := (hw i).le
+  obtain ⟨_,_,hFamily⟩ := lemma521_scaled_matching_cut_failure G M w d hd hReg hOddG hw' hTotal
+    hPerfect hMarg
+  have hE : matchingEventMass w E ≤ 11 * (T.card : ℝ) := hFamily T
+  have hCard (i : ↥L) : ((M i).edgeFinset.filter P).card ≤ 1 := by
+    have hs : (M i).edgeFinset.filter P ⊆ (M i).incidenceFinset v := by
+      intro e he
+      obtain ⟨hM,hP⟩ := mem_filter.mp he
+      exact mem_incidenceFinset.mpr ⟨mem_edgeFinset.mp hM,hStar e hP⟩
+    have he := card_incidenceFinset_eq_degree (M i) v
+    rw [degree_one_of_unique_adjacency (M i) (hPerfect i) v] at he
+    exact (card_le_card hs).trans he.le
+  have hMass : matchingEventMass w B = ∑ e ∈ univ.filter P, (G.mult e : ℝ) := by
+    rw [← weighted_edge_count M w G hMarg P]
+    simp only [matchingEventMass,sum_filter]
+    apply sum_congr rfl
+    intro i _
+    by_cases hi : B i
+    · have hOne := Nat.le_antisymm (hCard i) (card_pos.mpr hi)
+      rw [ite_eq_left hi,hOne,Nat.cast_one,mul_one]
+    · have hz : (M i).edgeFinset.filter P = ∅ := by
+        by_contra h
+        exact hi (nonempty_iff_ne_empty.mpr h)
+      rw [ite_eq_right hi,hz,card_empty,Nat.cast_zero,mul_zero]
+  have hSafe : ∃ i, B i ∧ ¬ E i := by
+    by_contra! h
+    have hLe := matching_event_mono w hw' (E := B) (F := E) h
+    linarith only [hLe,hMass,hBudget,hE]
+  obtain ⟨i,hHit,hCut⟩ := hSafe
+  refine ⟨M i,hPerfect i,matching_support_mult_le G M w hw' hMarg i (hw i),hHit,?_⟩
+  intro S hS
+  exact ⟨fun ho => le_of_not_gt (fun hf => hCut ⟨S,hS,Or.inl ⟨ho,hf⟩⟩),
+    fun he v => le_of_not_gt (fun hf => hCut ⟨S,hS,Or.inr ⟨he,v,hf⟩⟩)⟩
+
 /-- The replacement step of Lemma 5.23. Two regular layers of
 the same degree with identical crossing copies on a cut have the
 same crossing count there and on every one-vertex change. -/
@@ -431,6 +484,47 @@ theorem matching_cut_counts_after_replacement
   have h₂ := toggle_cut_identity N hN S v
   rw [hCut,hAt] at h₁
   omega
+
+/-- Subsection 5.3. If a compressed completion introduces no new
+crossing edge at a whole cut, the crossing count cannot increase
+there or at a one-vertex change of that cut. -/
+theorem matching_cut_counts_le_after_compression
+    (M N : MultiGraph V) (hM : M.IsRegularOfDegree 1) (hN : N.IsRegularOfDegree 1)
+    (S : Finset V) (hKeep : ∀ x ∈ S, ∀ y ∉ S, N.mult s(x,y) ≤ M.mult s(x,y)) :
+    N.cutSize S ≤ M.cutSize S ∧
+      ∀ v, N.cutSize (toggleCutVertex S v) ≤ M.cutSize (toggleCutVertex S v) := by
+  have hCut : N.cutSize S ≤ M.cutSize S := by
+    unfold cutSize
+    exact sum_le_sum (fun x hx => sum_le_sum (fun y hy => hKeep x hx y (mem_compl.mp hy)))
+  refine ⟨hCut,fun v => ?_⟩
+  by_cases hEq : N.cutSize S = M.cutSize S
+  · have hEach (x : V) (hx : x ∈ S) (y : V) (hy : y ∉ S) :
+        M.mult s(x,y) = N.mult s(x,y) := by
+      by_contra hn
+      have hlt := lt_of_le_of_ne (hKeep x hx y hy) (Ne.symm hn)
+      have hRow : ∑ z ∈ Sᶜ, N.mult s(x,z) < ∑ z ∈ Sᶜ, M.mult s(x,z) :=
+        sum_lt_sum (fun z hz => hKeep x hx z (mem_compl.mp hz)) ⟨y,mem_compl.mpr hy,hlt⟩
+      have hlt' : N.cutSize S < M.cutSize S := by
+        unfold cutSize
+        exact sum_lt_sum (fun z hz => sum_le_sum (fun w hw => hKeep z hz w (mem_compl.mp hw)))
+          ⟨x,hx,hRow⟩
+      exact hlt'.ne hEq
+    exact ((matching_cut_counts_after_replacement M N 1 hM hN S hEach).2 v).ge
+  · have hParityM := M.regular_cut_identity hM S
+    have hParityN := N.regular_cut_identity hN S
+    rw [M.twiceInternal_eq,one_mul] at hParityM
+    rw [N.twiceInternal_eq,one_mul] at hParityN
+    have hGap : N.cutSize S + 2 ≤ M.cutSize S := by omega
+    have hAtMost : crossingIncidence M S v ≤ 1 := by
+      have ha (A : Finset V) : ∑ w ∈ A, M.mult s(v,w) ≤ 1 := by
+        apply le_trans (sum_le_sum_of_subset_of_nonneg (subset_univ A) (fun _ _ _ => Nat.zero_le _))
+        rw [← M.degree_eq_sum_mult]
+        exact (hM v).le
+      unfold crossingIncidence
+      split <;> apply ha
+    have heM := toggle_cut_identity M hM S v
+    have heN := toggle_cut_identity N hN S v
+    omega
 
 /-- Transfer the sampled cut tests to the replacement matching.
 A failing cut in the new residual lifts to a small original cut
