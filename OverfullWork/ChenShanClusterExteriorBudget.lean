@@ -61,6 +61,30 @@ theorem cluster_exterior_degree_telescope
     rw [sum_range_succ]
     omega
 
+/-- The part of the degree inside a core and its exterior degree
+sum to the ambient degree. -/
+theorem cluster_core_degree_add_exterior (G : SimpleGraph V) (U : Finset V) (v : ↥U) :
+    (G.induce (U : Set V)).degree v + (G.neighborFinset v.val \ U).card = G.degree v.val := by
+  let emb : ↥U ↪ V := Function.Embedding.subtype _
+  have hMap : ((G.induce (U : Set V)).neighborFinset v).map emb =
+      G.neighborFinset v.val ∩ U := by
+    ext x
+    constructor
+    · intro hx
+      obtain ⟨y,hy,rfl⟩ := mem_map.mp hx
+      exact mem_inter.mpr ⟨(mem_neighborFinset _ _ _).mpr
+        ((mem_neighborFinset (G.induce (U : Set V)) _ _).mp hy),y.property⟩
+    · intro hx
+      obtain ⟨hxG,hxU⟩ := mem_inter.mp hx
+      exact mem_map.mpr ⟨⟨x,hxU⟩,(mem_neighborFinset _ _ _).mpr
+        ((mem_neighborFinset G _ _).mp hxG),rfl⟩
+  have hCore : (G.induce (U : Set V)).degree v =
+      (G.neighborFinset v.val ∩ U).card := by
+    rw [← card_neighborFinset_eq_degree,← hMap,card_map]
+  have hPart := card_sdiff_add_card_inter (G.neighborFinset v.val) U
+  rw [card_neighborFinset_eq_degree,← hCore] at hPart
+  exact (Nat.add_comm _ _).trans hPart
+
 /-- Retained core minimum degree after a chain of deletions and
 trimmings. The error grows by at most the number of trimmed vertices. -/
 theorem cluster_core_degree_after_trimming
@@ -73,24 +97,8 @@ theorem cluster_core_degree_after_trimming
   have hTel := cluster_exterior_degree_telescope G N U v.val r hStep
   have hInit := hStart v.val (hRetained v.property)
   have hExt : ((G r).neighborFinset v.val \ U r).card ≤ a + s := by omega
-  let emb : ↥(U r) ↪ V := Function.Embedding.subtype _
-  have hMap : (((G r).induce (U r : Set V)).neighborFinset v).map emb =
-      (G r).neighborFinset v.val ∩ U r := by
-    ext x
-    constructor
-    · intro hx
-      obtain ⟨y,hy,rfl⟩ := mem_map.mp hx
-      exact mem_inter.mpr ⟨(mem_neighborFinset _ _ _).mpr
-        ((mem_neighborFinset ((G r).induce (U r : Set V)) _ _).mp hy),y.property⟩
-    · intro hx
-      obtain ⟨hxG,hxU⟩ := mem_inter.mp hx
-      exact mem_map.mpr ⟨⟨x,hxU⟩,(mem_neighborFinset _ _ _).mpr
-        ((mem_neighborFinset (G r) _ _).mp hxG),rfl⟩
-  have hCore : ((G r).induce (U r : Set V)).degree v =
-      ((G r).neighborFinset v.val ∩ U r).card := by
-    rw [← card_neighborFinset_eq_degree,← hMap,card_map]
-  have hPart := card_sdiff_add_card_inter ((G r).neighborFinset v.val) (U r)
-  rw [card_neighborFinset_eq_degree,hDegree,← hCore] at hPart
+  have hPart := cluster_core_degree_add_exterior (G r) (U r) v
+  rw [hDegree] at hPart
   omega
 
 /-- A round in which a vertex is omitted spends an exterior
