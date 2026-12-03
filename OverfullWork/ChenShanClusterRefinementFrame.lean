@@ -138,6 +138,37 @@ theorem exists_refinement {G : SimpleGraph V} {k₀ : ℕ}
 /-- Apply the core localization lemma to a phase interruption.
 The current degree and cut budget also bound the new recorded cut
 by twice the starting degree. -/
+theorem phase_cut_geometry {G : SimpleGraph V} {k₀ : ℕ}
+    (S : ClusterRefinementFrame G I k₀)
+    (h a b : ℕ) (hh : 0 < h) (hk₀ : h ≤ k₀) (ha : 10 * a ≤ h) (hb : 10 * b ≤ h)
+    (ν τ : ℝ) (hν : 0 ≤ ν) (hτ : τ ≤ 1 / 2)
+    (hMin : ∀ i v, h - a ≤ (G.induce (S.core i : Set V)).degree v)
+    (hExp : ∀ i, KLOS.ExpandsInside (G.induce (S.core i : Set V)) ν τ univ)
+    (hRange : ∀ i, τ * (S.core i).card ≤ (h : ℝ) / 10)
+    (hScale : ∀ i, (h : ℝ) + b < (ν * (S.core i).card)^2)
+    (hCut : ClusterRefiningCut G S.core S.index h b) :
+    ∃ X : Finset V,
+      (∑ i, min (ordinaryCoreShore (S.core i) X).card
+        (ordinaryCoreShore (S.core i) X)ᶜ.card) ≤ 1 ∧
+      (∃ i j, S.index i = S.index j ∧
+        ¬ (coreMajorityIn (S.core i) X ↔ coreMajorityIn (S.core j) X)) ∧
+      (ofSimpleGraph G).cutSize X ≤ 2 * k₀ := by
+  obtain ⟨X,_,hSmall,hSplit⟩ := hCut
+  have hNear := ordinary_core_cut_localization (ofSimpleGraph G) univ S.core
+    (fun i => G.induce (S.core i : Set V)) (fun i _ j _ he => S.disjoint_cores he)
+    (fun i _ x y hxy => by
+      change 0 < (if s(x.val,y.val) ∈ G.edgeSet then 1 else 0)
+      have he : s(x.val,y.val) ∈ G.edgeSet := (mem_edgeSet (G := G)).mpr hxy
+      simp [he])
+    h a b hh ha hb ν τ hν hτ (fun i _ v => by convert hMin i v using 2)
+    (fun i _ => by convert hExp i using 1)
+    (fun i _ => hRange i) (fun i _ => hScale i) X hSmall
+  have hb' : b ≤ h := (Nat.le_mul_of_pos_left _ (by decide : 0 < 10)).trans hb
+  exact ⟨X,hNear,hSplit,hSmall.trans (by omega)⟩
+
+/-- Apply the core localization lemma to a phase interruption.
+The current degree and cut budget also bound the new recorded cut
+by twice the starting degree. -/
 theorem exists_refinement_at_phase_cut {G : SimpleGraph V} {k₀ : ℕ}
     (S : ClusterRefinementFrame G I k₀) (hI : Fintype.card I ≤ 4)
     (h a b : ℕ) (hh : 0 < h) (hk₀ : h ≤ k₀) (ha : 10 * a ≤ h) (hb : 10 * b ≤ h)
@@ -153,19 +184,9 @@ theorem exists_refinement_at_phase_cut {G : SimpleGraph V} {k₀ : ℕ}
       (univ.image S.index).card < (univ.image T.index).card ∧
       (∀ i, T.core i ⊆ S.core i ∧ (T.core i).Nonempty ∧ (S.core i \ T.core i).card ≤ 1) ∧
       ((univ.biUnion T.core)ᶜ : Finset V).card ≤ ((univ.biUnion S.core)ᶜ : Finset V).card + 1 := by
-  obtain ⟨X,_,hSmall,hSplit⟩ := hCut
-  have hNear := ordinary_core_cut_localization (ofSimpleGraph G) univ S.core
-    (fun i => G.induce (S.core i : Set V)) (fun i _ j _ he => S.disjoint_cores he)
-    (fun i _ x y hxy => by
-      change 0 < (if s(x.val,y.val) ∈ G.edgeSet then 1 else 0)
-      have he : s(x.val,y.val) ∈ G.edgeSet := (mem_edgeSet (G := G)).mpr hxy
-      simp [he])
-    h a b hh ha hb ν τ hν hτ (fun i _ v => by convert hMin i v using 2)
-    (fun i _ => by convert hExp i using 1)
-    (fun i _ => hRange i) (fun i _ => hScale i) X hSmall
-  have hb' : b ≤ h := (Nat.le_mul_of_pos_left _ (by decide : 0 < 10)).trans hb
-  exact S.exists_refinement hI X hCore hNear hSplit
-    (hSmall.trans (by omega))
+  obtain ⟨X,hNear,hSplit,hSize⟩ := S.phase_cut_geometry h a b hh hk₀ ha hb ν τ
+    hν hτ hMin hExp hRange hScale hCut
+  exact S.exists_refinement hI X hCore hNear hSplit hSize
 
 /-- Reindex the frame by the finite set of occupied core labels.
 Every unmarked vertex belongs to a group with a core, so this

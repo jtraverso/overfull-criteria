@@ -243,7 +243,7 @@ theorem exists_cluster_uniform_phase_margins (κ β μ ε σ : ℝ)
 /-- Choose the reserves and all phase thresholds together. The
 requested size, exception count, and exterior budget may vary with
 the actual phase, within the margins transported by the outer induction. -/
-theorem exists_cluster_scheduled_phase_budget (κ β σ : ℝ)
+theorem exists_cluster_scheduled_phase_budget (κ β σ : ℝ) (t₀ : ℕ)
     (hκ : 0 < κ) (hκOne : κ ≤ 1) (hβ : 0 < β) (hσ : 0 < σ)
     (hWindow : 2 * σ ≤ (κ / 256) / 8)
     (initial : ClusterRestartRequest (κ / 256)) :
@@ -251,13 +251,13 @@ theorem exists_cluster_scheduled_phase_budget (κ β σ : ℝ)
       0 < δ ∧ ∀ j ≤ 3, ∀ n k₀ a t m : ℕ, N ≤ n → κ * n ≤ k₀ →
         (a : ℝ) ≤ δ * n + 3 → (t : ℝ) ≤ δ * n + 3 → β * n ≤ m →
         ClusterUniformPhaseBudget β (S.phase j).surplus (S.phase j).tolerance σ
-          40960020 (S.phase j).minOrder n k₀ a t m := by
+          t₀ (S.phase j).minOrder n k₀ a t m := by
   let S : ClusterRestartSchedule.{u,v} (κ / 256) (κ / 1024) σ initial :=
     ClusterRestartSchedule.ofRequest (by positivity) (by linarith only [hκOne])
       (by positivity) hσ hWindow initial
   obtain ⟨μ,ε,N₀,hμ,hε,hUniform⟩ := S.uniform_margins
   obtain ⟨δ,N,hδ,hBudget⟩ := exists_cluster_uniform_phase_margins
-    κ β μ ε σ hκ hβ hμ hε hσ 40960020 N₀
+    κ β μ ε σ hκ hβ hμ hε hσ t₀ N₀
   refine ⟨S,δ,N,hδ,?_⟩
   intro j hj n k₀ a t m hn hk ha ht hm
   obtain ⟨hμj,hεj,hNj⟩ := hUniform j hj

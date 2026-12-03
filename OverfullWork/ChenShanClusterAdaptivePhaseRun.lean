@@ -26,6 +26,10 @@ def ClusterAdaptivePhaseState (U : I → Finset V)
       (univ.filter (fun j => v ∈ (history i).omitted j)).card +
         (F.neighborFinset v.val \ U i).card ≤ a
 
+/-- One deletion in the spanning perfect-matching sequence. -/
+def ClusterPerfectMatchingDeletion (G F : SimpleGraph V) : Prop :=
+  ∃ M : SimpleGraph V, M ≤ G ∧ (∀ v, ∃! w, M.Adj v w) ∧ F = G \ M
+
 set_option maxHeartbeats 1800000 in
 set_option maxRecDepth 2000 in
 /-- Run a fixed-core phase of Proposition 5.24 with the adaptive
@@ -61,13 +65,15 @@ theorem exists_cluster_adaptive_phase_run {J : Type*}
     ∃ (p : ℕ) (F : SimpleGraph V), p ≤ d ∧ F ≤ G ∧ h₀ ≤ 4 * (h₀ - p) ∧
       (ofSimpleGraph F).IsRegularOfDegree (h₀ - p) ∧ (ofSimpleGraph F).NoOddOverfull (h₀ - p) ∧
       ClusterAdaptivePhaseState U H A ε ν τ q (s + p) a P F ∧
+      Relation.ReflTransGen ClusterPerfectMatchingDeletion G F ∧
       (∀ i < p, ((M i ⊓ F).edgeFinset).card ≤ c₁) ∧
       (p = d ∨ ClusterRefiningCut F U index (h₀ - p) b₀) := by
   intro n q₀ b₀ c₁ hI hJ hq hd hk₀ hkn hReserve hSampling hMarks hError hCut
     hβ hν hτ₀ hτ hRange hκ hOrder hCoreLower hBudget hRoom hMarked hInter hExceptional
     hE hDis hGroup hExc hClasses
-  let Ready (p : ℕ) (F : SimpleGraph V) := ClusterAdaptivePhaseState U H A ε ν τ q (s + p) a P F
-  have hInitial : Ready 0 G := by simpa only [Ready,Nat.add_zero] using hReady
+  let Ready (p : ℕ) (F : SimpleGraph V) := ClusterAdaptivePhaseState U H A ε ν τ q (s + p) a P F ∧
+    Relation.ReflTransGen ClusterPerfectMatchingDeletion G F
+  have hInitial : Ready 0 G := ⟨by simpa only [Nat.add_zero] using hReady,.refl⟩
   have hNext (p : ℕ) (hp : p < d) (F : SimpleGraph V) (hFG : F ≤ G)
       (hFR : (ofSimpleGraph F).IsRegularOfDegree (h₀ - p))
       (hFN : (ofSimpleGraph F).NoOddOverfull (h₀ - p))
@@ -81,7 +87,7 @@ theorem exists_cluster_adaptive_phase_run {J : Type*}
       hReserve.trans (Nat.mul_le_mul_left _ (Nat.sub_le_sub_left hp.le _))
     obtain ⟨hLarge,ha,hError',hMarks',hb⟩ :=
       cluster_phase_natural_margins k₀ h a t t₀ hReserve' hSampling hMarks hError hCut
-    obtain ⟨history,hValid,hResidual,hLoad⟩ := hFReady
+    obtain ⟨⟨history,hValid,hResidual,hLoad⟩,hDeleted⟩ := hFReady
     have hExterior (i : I) (v : V) (hv : v ∈ U i) : (F.neighborFinset v \ U i).card ≤ a :=
       (Nat.le_add_left _ _).trans (hLoad i ⟨v,hv⟩)
     have hFDegree (v : V) : F.degree v = h := (degree_ofSimpleGraph F v).symm.trans (hFR v)
@@ -131,7 +137,7 @@ theorem exists_cluster_adaptive_phase_run {J : Type*}
         Fintype.card_of_finset' (U i) (fun _ => Iff.rfl)
       rw [hCard] at hOrder'
       exact ⟨hOrder',hMin i,hGeom⟩
-    obtain ⟨N,hNG,_,hLoss,hAdvance,hRegNext,hNoNext⟩ :=
+    obtain ⟨N,hNG,hPerfect,hLoss,hAdvance,hRegNext,hNoNext⟩ :=
       lemma523_with_adaptive_prefixes F R label U index h k₀ a t t₀ ν τ ε hν hτ H A q (s+p)
         (by omega) P history hValid hResidual hI hJ hLarge ((Nat.sub_le _ _).trans hk₀)
         (hReserve'.trans (by omega)) ha hb hFR hFN hMarked hInter' hRF hR hRGroup hAcross
@@ -143,8 +149,7 @@ theorem exists_cluster_adaptive_phase_run {J : Type*}
     let L := F \ N
     have hEq : ofSimpleGraph L = (ofSimpleGraph F).subtractCopies (ofSimpleGraph N) :=
       ofSimpleGraph_sdiff_eq_subtract F N
-    have hNew : Ready (p + 1) L := by
-      change ClusterAdaptivePhaseState U H A ε ν τ q (s + (p + 1)) a P L
+    have hNew : ClusterAdaptivePhaseState U H A ε ν τ q (s + (p + 1)) a P L := by
       rw [← Nat.add_assoc]
       refine ⟨K,hK,?_,?_⟩
       · intro i
@@ -158,7 +163,8 @@ theorem exists_cluster_adaptive_phase_run {J : Type*}
     have hLoss' : ((M p ⊓ F).edgeFinset \ N.edgeFinset).card ≤ c₁ := by
       convert hLoss using 3
       all_goals congr!
-    refine ⟨L,(fun _ _ he => he.1),hNew,?_,?_,?_⟩
+    have hTrace : Ready (p + 1) L := ⟨hNew,hDeleted.tail ⟨N,hNG,hPerfect,rfl⟩⟩
+    refine ⟨L,(fun _ _ he => he.1),hTrace,?_,?_,?_⟩
     · have hEdges : (M p ⊓ L).edgeFinset = (M p ⊓ F).edgeFinset \ N.edgeFinset := by
         convert cluster_class_after_matching_deletion (M p) F N using 1
       have he := hLoss'
@@ -173,6 +179,6 @@ theorem exists_cluster_adaptive_phase_run {J : Type*}
   obtain ⟨p,F,hpd,hFG,hFR,hFN,hValid,hPrev,hEnd⟩ :=
     exists_cluster_phase_run G U index h₀ b₀ d c₁ M hReg hNo Ready hInitial hNext
   exact ⟨p,F,hpd,hFG,cluster_phase_degree_reserve h₀ p (h₀-p) (hpd.trans hd)
-    (Nat.sub_add_cancel (by omega)),hFR,hFN,hValid,hPrev,hEnd⟩
+    (Nat.sub_add_cancel (by omega)),hFR,hFN,hValid.1,hValid.2,hPrev,hEnd⟩
 
 end OverfullWork.ChenShan
