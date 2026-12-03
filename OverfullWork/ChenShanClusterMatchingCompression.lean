@@ -35,12 +35,14 @@ theorem compress_matching_with_fixed_boundary (G : MultiGraph V) (P : QuotientPa
     ∃ F : Finset (Copies G), K ⊆ F ∧ F ⊆ H ∧
       (F \ K).card ≤ Fintype.card Q - 1 ∧
       (∀ e ∈ F, e ∉ K → e ∈ P.real G) ∧
-      ∀ q, Even ((S q) \ boundaryColorVertices G F).card := by
+      (∀ q, Even ((S q) \ boundaryColorVertices G F).card) ∧
+      (quotientCopySupport (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (F \ K)).IsAcyclic ∧
+      Set.InjOn (fun e => s(P.part (ends G e).1,P.part (ends G e).2)) ↑(F \ K) := by
   let ep (e : Copies G) := (P.part (ends G e).1,P.part (ends G e).2)
   let L := (H \ K) ∩ P.real G
   have hLoop (e : Copies G) (he : e ∈ L) : (ep e).1 ≠ (ep e).2 :=
     (P.mem_real_iff G e).mp (mem_inter.mp he).2
-  obtain ⟨D,hDL,hSize,_,hParity⟩ := quotient_parity_spanning_forest ep L hLoop
+  obtain ⟨D,hDL,hSize,hForest,hParity,hInj⟩ := quotient_parity_spanning_forest ep L hLoop
   let F := K ∪ D
   have hKF : K ⊆ F := subset_union_left
   have hFH : F ⊆ H := union_subset hKH (fun _ he => (mem_sdiff.mp (mem_inter.mp (hDL he)).1).1)
@@ -51,8 +53,15 @@ theorem compress_matching_with_fixed_boundary (G : MultiGraph V) (P : QuotientPa
     intro e he
     obtain ⟨ht,hn⟩ := mem_sdiff.mp he
     exact (mem_union.mp ht).resolve_left hn
+  have hJoin : F \ K = D := by
+    apply le_antisymm hChange
+    intro e he
+    exact mem_sdiff.mpr ⟨mem_union_right _ he,fun h => Finset.disjoint_left.mp hDNotK h he⟩
   refine ⟨F,hKF,hFH,(card_le_card hChange).trans hSize,fun e he hn =>
-    hRealD (hChange (mem_sdiff.mpr ⟨he,hn⟩)),?_⟩
+    hRealD (hChange (mem_sdiff.mpr ⟨he,hn⟩)),?_,?_,?_⟩
+  rotate_left
+  · simpa only [hJoin,ep] using hForest
+  · simpa only [hJoin] using hInj
   have hHcover : boundaryColorVertices G H = univ := eq_univ_iff_forall.mpr (fun v =>
     (mem_boundaryColorVertices G H v).mpr (card_pos.mp (by rw [hPerfect]; decide)))
   have hFmatch (v : V) : (quotientIncidences (ends G) F v).card ≤ 1 :=

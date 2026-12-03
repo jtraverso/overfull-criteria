@@ -93,7 +93,7 @@ private theorem copy_matching_graph (G : MultiGraph V) (K : Finset (Copies G))
 
 /-- Collapse the exceptional vertices into a default quotient
 label. Edges incident to them are fixed before compression. -/
-private noncomputable def ordinaryQuotient {I : Type*} [Nonempty I]
+noncomputable def ordinaryQuotient {I : Type*} [Nonempty I]
     (U : I → Finset V) : QuotientParts V I :=
   let i₀ : I := Classical.choice inferInstance
   { part := fun v => if h : ∃ i, v ∈ U i then h.choose else i₀
@@ -101,7 +101,7 @@ private noncomputable def ordinaryQuotient {I : Type*} [Nonempty I]
     join := (i₀,i₀) }
 
 omit [Fintype V] in
-private theorem ordinaryQuotient_part {I : Type*} [Nonempty I] (U : I → Finset V)
+theorem ordinaryQuotient_part {I : Type*} [Nonempty I] (U : I → Finset V)
     (hDis : Pairwise fun i j => Disjoint (U i) (U j)) (i : I) {v : V} (hv : v ∈ U i) :
     (ordinaryQuotient U).part v = i := by
   have h : ∃ j, v ∈ U j := ⟨i,hv⟩
@@ -180,7 +180,7 @@ theorem compress_auxiliary_cluster_matching {I : Type v} [Fintype I] [Nonempty I
     have hp : P.part v = i := by simpa [QuotientParts.shore] using hv
     have hj' : P.part v = j := ordinaryQuotient_part U hDis j hj
     exact hn ((hj'.symm.trans hp) ▸ hj)
-  obtain ⟨D,hKD,hDC,hNew,hReal,hEven⟩ := compress_matching_with_fixed_boundary A P U C K
+  obtain ⟨D,hKD,hDC,hNew,hReal,hEven,_,_⟩ := compress_matching_with_fixed_boundary A P U C K
     hC (subset_univ _) hCore hAdded
   have hOutside (e : Copies A) (he : e ∈ D) :
       ¬ ∃ i, (ends A e).1 ∈ (U i : Set V) ∧ (ends A e).2 ∈ (U i : Set V) := by

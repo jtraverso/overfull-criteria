@@ -87,7 +87,8 @@ theorem quotient_parity_spanning_forest (ends : E → Q × Q) (C : Finset E)
     (hLoop : ∀ e ∈ C, (ends e).1 ≠ (ends e).2) :
     ∃ D ⊆ C, D.card ≤ Fintype.card Q - 1 ∧
       (quotientCopySupport ends D).IsAcyclic ∧
-      ∀ q, (quotientIncidences ends D q).card % 2 = (quotientIncidences ends C q).card % 2 := by
+      (∀ q, (quotientIncidences ends D q).card % 2 = (quotientIncidences ends C q).card % 2) ∧
+      Set.InjOn (fun e => s((ends e).1,(ends e).2)) ↑D := by
   by_cases hQ : Nonempty Q
   · let _ : Nonempty Q := hQ
     let G := quotientCopySupport ends C
@@ -127,35 +128,41 @@ theorem quotient_parity_spanning_forest (ends : E → Q × Q) (C : Finset E)
     have hSize : D.card ≤ Fintype.card Q - 1 := by
       rw [card_map,card_univ,Fintype.card_coe]
       exact (card_le_card (filter_subset _ _)).trans (acyclic_edgeFinset_card_le F hForest)
-    refine ⟨D,hSub,hSize,IsAcyclic.anti hD hForest,?_⟩
-    intro q
-    apply (ZMod.natCast_eq_natCast_iff' _ _ 2).mp
-    rw [quotient_incidence_cast_eq_sum,quotient_incidence_cast_eq_sum]
-    have hCounts : (∑ e ∈ D, edgeBit q s((ends e).1,(ends e).2)) =
-        ∑ f ∈ U, edgeBit q f := by
-      rw [sum_map,← sum_coe_sort U]
-      exact sum_congr rfl (fun f _ => congrArg (edgeBit q) (hLabel f).choose_spec.2)
-    have hFlow : (∑ f ∈ U, edgeBit q f) = ∑ f ∈ F.edgeFinset, flow f * edgeBit q f := by
-      rw [sum_filter]
+    refine ⟨D,hSub,hSize,IsAcyclic.anti hD hForest,?_,?_⟩
+    · intro q
+      apply (ZMod.natCast_eq_natCast_iff' _ _ 2).mp
+      rw [quotient_incidence_cast_eq_sum,quotient_incidence_cast_eq_sum]
+      have hCounts : (∑ e ∈ D, edgeBit q s((ends e).1,(ends e).2)) =
+          ∑ f ∈ U, edgeBit q f := by
+        rw [sum_map,← sum_coe_sort U]
+        exact sum_congr rfl (fun f _ => congrArg (edgeBit q) (hLabel f).choose_spec.2)
+      have hFlow : (∑ f ∈ U, edgeBit q f) = ∑ f ∈ F.edgeFinset, flow f * edgeBit q f := by
+        rw [sum_filter]
+        apply sum_congr rfl
+        intro f _
+        have h : flow f = 0 ∨ flow f = 1 := by
+          generalize flow f = z
+          fin_cases z
+          · exact Or.inl rfl
+          · exact Or.inr rfl
+        rcases h with hz | ho
+        · simp [hz]
+        · simp [ho]
+      rw [hCounts,hFlow]
+      simp_rw [flow,sum_mul]
+      rw [sum_comm,← sum_coe_sort C]
       apply sum_congr rfl
-      intro f _
-      have h : flow f = 0 ∨ flow f = 1 := by
-        generalize flow f = z
-        fin_cases z
-        · exact Or.inl rfl
-        · exact Or.inr rfl
-      rcases h with hz | ho
-      · simp [hz]
-      · simp [ho]
-    rw [hCounts,hFlow]
-    simp_rw [flow,sum_mul]
-    rw [sum_comm,← sum_coe_sort C]
-    apply sum_congr rfl
-    intro e _
-    rw [walk_parity_boundary,edgeBit_mk _ _ _ (hLoop e.val e.property)]
+      intro e _
+      rw [walk_parity_boundary,edgeBit_mk _ _ _ (hLoop e.val e.property)]
+    · intro a ha b hb hab
+      obtain ⟨x,_,rfl⟩ := mem_map.mp ha
+      obtain ⟨y,_,rfl⟩ := mem_map.mp hb
+      have hxy : x = y := Subtype.ext
+        ((hLabel x).choose_spec.2.symm.trans (hab.trans (hLabel y).choose_spec.2))
+      exact congrArg rep hxy
   · have hC : C = ∅ := eq_empty_iff_forall_notMem.mpr (fun e _ => hQ ⟨(ends e).1⟩)
     subst C
-    refine ⟨∅,empty_subset _,by simp,?_,by simp⟩
+    refine ⟨∅,empty_subset _,by simp,?_,by simp,by simp⟩
     have hBot : quotientCopySupport ends (∅ : Finset E) = ⊥ := by
       ext x y
       simp [quotientCopySupport]
