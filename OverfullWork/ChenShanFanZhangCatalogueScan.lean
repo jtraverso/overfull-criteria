@@ -138,8 +138,8 @@ private theorem boundedLayout_of_degrees (P : Endpoints) (hSize : 8 ≤ P.length
 
 /-- A discharge with the remaining degree bounds can be indexed by one
 of the normalized scan layouts. -/
-theorem exists_normalized_layout {E : Type*} {ends : E → Fin 4 × Fin 4}
-    {label : Fin 4 → E → E} {F M : Finset E}
+theorem exists_normalized_layout {E L : Type*} {ends : E → Fin 4 × Fin 4}
+    {label : Fin 4 → E → L} {F M : Finset E}
     (shape : ThreeClassCircuitShape ends label F M 0)
     (hMarked : M ⊆ quotientIncidences ends F 0)
     (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)

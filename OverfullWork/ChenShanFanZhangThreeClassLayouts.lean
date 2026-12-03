@@ -42,8 +42,8 @@ private theorem digon_word_length {E : Type*}
 
 /-- Every discharge partition has one of the listed layouts. The
 ordered list contains all original copies exactly once. -/
-theorem ThreeClassCircuitShape.exists_listed_layout {E : Type*}
-    {ends : E → Fin 4 × Fin 4} {label : Fin 4 → E → E} {F M : Finset E} {v : Fin 4}
+theorem ThreeClassCircuitShape.exists_listed_layout {E L : Type*}
+    {ends : E → Fin 4 × Fin 4} {label : Fin 4 → E → L} {F M : Finset E} {v : Fin 4}
     (shape : ThreeClassCircuitShape ends label F M v)
     (hMarked : M ⊆ quotientIncidences ends F v)
     (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2) :
@@ -147,8 +147,8 @@ theorem ThreeClassCircuitShape.exists_listed_layout {E : Type*}
     rcases htAll with h | h | h | h <;> rw [h] at ht <;> tauto
 
 /-- Index the original copies in the order of a listed endpoint layout. -/
-theorem ThreeClassCircuitShape.exists_layout_coordinates {E : Type*}
-    {ends : E → Fin 4 × Fin 4} {label : Fin 4 → E → E} {F M : Finset E} {v : Fin 4}
+theorem ThreeClassCircuitShape.exists_layout_coordinates {E L : Type*}
+    {ends : E → Fin 4 × Fin 4} {label : Fin 4 → E → L} {F M : Finset E} {v : Fin 4}
     (shape : ThreeClassCircuitShape ends label F M v)
     (hMarked : M ⊆ quotientIncidences ends F v)
     (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2) :

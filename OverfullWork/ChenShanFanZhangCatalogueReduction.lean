@@ -1,0 +1,146 @@
+module
+
+public import OverfullWork.ChenShanFanZhangShapeCoordinates
+
+@[expose] public section
+
+namespace OverfullWork.ChenShan.ThreeClassCertificate
+
+open Finset ShannonColouring
+open scoped Classical
+
+variable {Q E L : Type*} [Fintype Q]
+
+/-- A marked four-vertex quotient has a normalized endpoint layout even
+when its vertices and original edge copies have arbitrary types. -/
+theorem exists_normalized_original_layout
+    (ends : E → Q × Q) (label : Q → E → L) (F M : Finset E)
+    (π : Fin 4 ≃ Q)
+    (shape : ThreeClassCircuitShape ends label F M (π 0))
+    (hMarked : M ⊆ quotientIncidences ends F (π 0))
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
+    (hSize : 8 ≤ F.card ∧ F.card ≤ 11)
+    (hRoot : (quotientIncidences ends F (π 0)).card = 6)
+    (hDeg : ∀ v, (quotientIncidences ends F v).card ≤ 6)
+    (hEven : ∀ v, Even (quotientIncidences ends F v).card)
+    (hOther : ∃ w ≠ π 0, (quotientIncidences ends F w).card = 6) :
+    ∃ P ∈ layoutsForScan, ∃ φ : Fin P.length ≃ ↥F,
+      ∀ e, let pair := P.get e
+        ends (φ e).val = (π pair.1,π pair.2) ∨ ends (φ e).val = (π pair.2,π pair.1) := by
+  let σ : Fin F.card ≃ ↥F := Fintype.equivOfCardEq (by simp)
+  let p (i : Fin F.card) := renamedEnds ends π.symm (σ i).val
+  let P₀ : Endpoints := List.ofFn p
+  have hLen : P₀.length = F.card := List.length_ofFn
+  let φ₀ := (finCongr hLen).trans σ
+  have hEnds₀ (e : Fin P₀.length) : ends (φ₀ e).val =
+      (π (P₀.get e).1, π (P₀.get e).2) := by
+    have hGet : P₀.get e = p ((finCongr hLen) e) := List.get_ofFn p e
+    rw [hGet]
+    simp [φ₀, p, renamedEnds]
+  have hE (e : Fin P₀.length) := Or.inl (b := ends (φ₀ e).val =
+    (π (P₀.get e).2, π (P₀.get e).1)) (hEnds₀ e)
+  have hU : indexedCopies φ₀ F = univ := by
+    ext e
+    simp [mem_indexedCopies, (φ₀ e).property]
+  have hI (v : Fin 4) : quotientIncidences P₀.get univ v =
+      indexedCopies φ₀ (quotientIncidences ends F (π v)) := by
+    rw [← hU]
+    exact indexed_incidence ends F P₀ π φ₀ hE F v
+  have hCard (v : Fin 4) : (quotientIncidences P₀.get univ v).card =
+      (quotientIncidences ends F (π v)).card := by
+    have hSub : quotientIncidences ends F (π v) ⊆ F := filter_subset _ _
+    rw [hI, card_indexedCopies φ₀ hSub]
+  have hm₀ : indexedCopies φ₀ M ⊆ quotientIncidences P₀.get univ 0 := by
+    rw [hI]
+    intro e he
+    exact (mem_indexedCopies _ _ _).mpr (hMarked ((mem_indexedCopies _ _ _).mp he))
+  have hLoop₀ (e : Fin P₀.length) (_ : e ∈ (univ : Finset (Fin P₀.length))) :
+      (P₀.get e).1 ≠ (P₀.get e).2 := by
+    intro he
+    apply hLoop _ (φ₀ e).property
+    rw [hEnds₀ e]
+    exact congrArg π he
+  obtain ⟨w,hw,hdw⟩ := hOther
+  obtain ⟨a,rfl⟩ := π.surjective w
+  obtain ⟨shape₀⟩ := indexed_shape ends F P₀ π φ₀ hE label M 0 shape
+  obtain ⟨P,hP,ψ,hψ⟩ := exists_normalized_layout shape₀ hm₀ hLoop₀
+    (by simpa [hLen] using hSize) ((hCard 0).trans hRoot)
+    (fun v => hCard v ▸ hDeg (π v)) (fun v => hCard v ▸ hEven (π v))
+    ⟨a,fun ha => hw (congrArg π ha),(hCard a).trans hdw⟩
+  let valEquiv : ↥(univ : Finset (Fin P₀.length)) ≃ Fin P₀.length :=
+    ⟨Subtype.val,fun i => ⟨i,mem_univ _⟩,fun _ => rfl,fun _ => rfl⟩
+  refine ⟨P,hP,ψ.trans (valEquiv.trans φ₀),?_⟩
+  intro e
+  change ends (φ₀ (ψ e).val).val = _ ∨ ends (φ₀ (ψ e).val).val = _
+  rw [hEnds₀]
+  rcases hψ e with h | h
+  · exact Or.inl (by rw [h])
+  · exact Or.inr (by rw [h]; rfl)
+
+private theorem profileOfMasks_eq_ofLayout (P : Endpoints) (A : Fin 4 → Finset (Fin P.length)) :
+    profileOfMasks P (fun v => indexMask (A v)) = ofLayout P A := by
+  apply List.ext_getElem
+  · simp [profileOfMasks,ofLayout]
+  · intro i hi hj
+    simp [profileOfMasks,ofLayout,List.getElem_zipIdx]
+    have hiP : i < P.length := by simpa [ofLayout] using hj
+    constructor <;> apply Bool.eq_iff_iff.mpr <;>
+      rw [decide_eq_true_eq] <;> exact testBit_indexMask_fin _ ⟨i,hiP⟩
+
+private theorem decomposition_of_mem_catalogueKeys (p : Profile)
+    (hp : sortedCopies p ∈ catalogueKeys) :
+    HasCompatibleCircuitDecomposition (ThreeClassCertificate.ends p) (ThreeClassCertificate.label p) univ :=
+  decomposition_of_catalogueMatches p (List.any_eq_true.mpr ⟨_,hp,by simp⟩)
+
+/-- The minimal obstruction is contradicted as soon as every candidate
+of the finite scan has a certified catalogue match. -/
+theorem compatible_decomposition_of_order_le_four_of_catalogue
+    (hCatalogue : ∀ p ∈ scanCandidates, p ∈ catalogueKeys)
+    (ends : E → Q × Q) (label : Q → E → L) (F : Finset E)
+    (hOrder : Fintype.card Q ≤ 4)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
+    (hEven : ∀ v, Even (quotientIncidences ends F v).card)
+    (hAdm : CutAdmissible ends label F) :
+    HasCompatibleCircuitDecomposition ends label F := by
+  by_contra hBad
+  obtain ⟨A,hAF,c,_,hMin,hLower,hUpper,hDegree,v,w,l,r,hvw,hl,hr⟩ :=
+    exists_minimal_two_marked_vertices_obstruction ends F label hOrder hLoop hEven hAdm hBad
+  have hALoop : ∀ e ∈ A, (ends e).1 ≠ (ends e).2 := fun e he => hLoop e (hAF he)
+  have hFour : Fintype.card Q = 4 := by
+    by_contra hn
+    have hThree : Fintype.card Q ≤ 3 := by omega
+    exact hMin.2.2.1 (compatible_decomposition_of_order_le_three
+      ends c A hThree hALoop hMin.1 hMin.2.1)
+  obtain ⟨M,hM,hLabel,hCuts,hCenters,_,hShape⟩ :=
+    hMin.three_class_incidence_marks hALoop hOrder v l hl
+  obtain ⟨z,hz,z',hz',hzz'⟩ := one_lt_card.mp hCenters
+  have hzM := (mem_filter.mp hz).2
+  have hz'M := (mem_filter.mp hz').2
+  have hM' (u : Q) (hu : (M u).Nonempty) :
+      (M u).card = 3 ∧ (quotientIncidences ends A u).card = 6 := by
+    have hp := card_pos.mpr hu
+    have hm := (hM u).2.resolve_left (by omega)
+    have hcut := hCuts {u} u
+    rw [crossingCopies_singleton_eq_incident ends A u hALoop,
+      inter_eq_right.mpr (hM u).1,hm] at hcut
+    exact ⟨hm,le_antisymm (hDegree u) hcut⟩
+  let e : Fin 4 ≃ Q := Fintype.equivOfCardEq (by simp [hFour])
+  let π := e.trans (Equiv.swap (e 0) z)
+  have hz0 : π 0 = z := by simp [π]
+  have hz0M : (M (π 0)).Nonempty := hz0 ▸ hzM
+  obtain ⟨shape⟩ := hShape (π 0) hz0M
+  obtain ⟨P,hP,φ,hEnds⟩ := exists_normalized_original_layout ends c A (M (π 0)) π
+    shape (hM _).1 hALoop ⟨hLower,hUpper⟩ (hM' _ hz0M).2 hDegree hMin.1
+    ⟨z',by simpa only [hz0] using hzz'.symm,(hM' _ hz'M).2⟩
+  have hEq (u : Q) (a b : E) (ha : a ∈ M u) (hb : b ∈ M u) : c u a = c u b :=
+    (hLabel u a b ((hM u).1 ha) ((hM u).1 hb)).mpr (Or.inr ⟨ha,hb⟩)
+  have hPmem := candidatesOn_of_original_copies ends A P π φ hEnds c M hALoop
+    (fun u => ⟨(hM u).1,hM' u⟩) hz0M hCenters
+    (fun X u => by simpa only [inter_comm] using hCuts X u) hEq hShape
+  rw [profileOfMasks_eq_ofLayout] at hPmem
+  have hKey := hCatalogue _ (List.mem_eraseDups.mpr (List.mem_flatMap.mpr ⟨P,hP,hPmem⟩))
+  exact hMin.2.2.1 (decomposition_of_layout ends c A M P (fun u => indexedCopies φ (M (π u)))
+    π φ hEnds (fun u a => mem_indexedCopies φ (M (π u)) a)
+    (fun u a b ha hb => (hLabel u a b ha hb).mp) (decomposition_of_mem_catalogueKeys _ hKey))
+
+end OverfullWork.ChenShan.ThreeClassCertificate
