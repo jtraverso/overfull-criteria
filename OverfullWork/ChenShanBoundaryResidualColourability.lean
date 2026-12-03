@@ -10,7 +10,7 @@ namespace OverfullWork.ChenShan
 open Finset SimpleGraph MultiGraph
 open scoped Classical
 
-variable {V : Type*} [Fintype V]
+variable {V : Type*} [Fintype V] [DecidableEq V]
 
 /-- Away from any exempted vertex, the outside-degree and bundle
 bounds force the degrees of a copy-critical exterior to be small. -/

@@ -15,7 +15,7 @@ variable {V W : Type*} [Fintype V] [Fintype W]
 /-- Removing the simple ordinary support produces a colorable
 exterior layer. The only possible exception to the exterior
 degree bound is the contraction vertex. -/
-theorem boundary_exterior_layer_colourable (M : MultiGraph V) (k a d : ℕ)
+theorem boundary_exterior_layer_colourable [DecidableEq V] (M : MultiGraph V) (k a d : ℕ)
     (hReg : M.IsRegularOfDegree k) (emb : W ↪ V)
     (H : SimpleGraph W) [DecidableRel H.Adj]
     (hAdj : ∀ x y, H.Adj x y → M.supportGraph.Adj (emb x) (emb y))
@@ -79,7 +79,7 @@ including for a contraction with a potentially high-degree hub. -/
 theorem boundary_factor_even_piece (α : ℝ) (z : ℕ) (hα : 0 < α) :
     ∃ τ₀ : ℝ, 0 < τ₀ ∧ ∀ ν τ : ℝ, 0 < ν → ν ≤ τ → τ ≤ τ₀ →
       ∃ (ε : ℝ) (N : ℕ), 0 < ε ∧
-        ∀ {W : Type u} {V : Type v} [Fintype W] [Fintype V]
+        ∀ {W : Type u} {V : Type v} [Fintype W] [Fintype V] [DecidableEq W] [DecidableEq V]
           (emb : W ↪ V) (H : SimpleGraph W) [DecidableRel H.Adj]
           (M : MultiGraph V) (k a d : ℕ) (hub : Option V),
           N ≤ Fintype.card W → Even (Fintype.card W) → Even (Fintype.card V) →
@@ -97,7 +97,7 @@ theorem boundary_factor_even_piece (α : ℝ) (z : ℕ) (hα : 0 < α) :
   intro ν τ hν hντ hτ
   obtain ⟨ε,N,hε,hFactor⟩ := hLemma ν τ hν hντ hτ
   refine ⟨ε,N,hε,?_⟩
-  intro W V _ _ emb H _ M k a d hub hN hEvenW hEvenV hDens hA hZ hReg hAdj hMin hExp hd hSlack hOut
+  intro W V _ _ _ _ emb H _ M k a d hub hN hEvenW hEvenV hDens hA hZ hReg hAdj hMin hExp hd hSlack hOut
   obtain ⟨m,hm⟩ := hEvenW
   obtain ⟨E,hEq,hColor⟩ := boundary_exterior_layer_colourable M k a d hReg emb H hAdj
     hMin hd hSlack hub hOut

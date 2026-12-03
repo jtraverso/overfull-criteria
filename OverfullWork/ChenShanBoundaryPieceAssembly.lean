@@ -100,18 +100,12 @@ theorem boundary_assemble_closed_piece_palettes {Q : Type*} (G : MultiGraph V)
     (fun x : ↥(boundaryInternalCopies G F (shore (part v))) => x.val)
     (hu ⟨f.val,hf⟩ ⟨hfI,(hCol f (part v) hf).symm.trans hfC⟩))
 
-/-- The copy-based palette of the partition induces a factorization
-of the actual residual multigraph. -/
-theorem boundary_factorization_of_closed_pieces {Q : Type*} (G : MultiGraph V)
-    (F : Finset (Copies G)) (part : V → Q) (k : ℕ)
-    (hReg : (boundaryGraphOfCopies G F).IsRegularOfDegree k)
-    (hClosed : ∀ e ∈ F, part (ends G e).1 = part (ends G e).2)
-    (hColor : ∀ q : Q,
-      Nonempty ((boundaryIsolatedPiece G F (univ.filter (fun v => part v = q))).EdgeColoring k)) :
+/-- A perfect palette on the original copy labels factors the residual. -/
+theorem boundary_factorization_of_perfect_palette (G : MultiGraph V)
+    (F : Finset (Copies G)) (k : ℕ)
+    (hReg : (boundaryGraphOfCopies G F).IsRegularOfDegree k) (c : ↥F → Fin k)
+    (hPerfect : ∀ v i, ∃! e : ↥F, Incident (ends G) e.val v ∧ c e = i) :
     ∃ C : (boundaryGraphOfCopies G F).EdgeColoring k, C.IsFactorization := by
-  obtain ⟨c,hPerfect⟩ := boundary_assemble_closed_piece_palettes G F part k hClosed (fun q =>
-    boundary_isolated_labelled_palette G F _ k hReg
-      (fun e he => by simp only [mem_filter,mem_univ,true_and,hClosed e he]) (hColor q))
   have hProper : ShannonColouring.IsProperEdgeColouring (fun e : ↥F => ends G e.val) c := by
     intro e e' hne hInc hEq
     obtain ⟨v,hv,hv'⟩ := hInc
@@ -130,6 +124,20 @@ theorem boundary_factorization_of_closed_pieces {Q : Type*} (G : MultiGraph V)
         obtain ⟨heF,hp⟩ := mem_filter.mp he
         exact ⟨⟨e,heF⟩,mem_filter.mpr ⟨mem_univ _,hp⟩,rfl⟩) c hProper
   exact ⟨C,C.isFactorization_of_regular hReg⟩
+
+/-- The copy-based palette of the partition induces a factorization
+of the actual residual multigraph. -/
+theorem boundary_factorization_of_closed_pieces {Q : Type*} (G : MultiGraph V)
+    (F : Finset (Copies G)) (part : V → Q) (k : ℕ)
+    (hReg : (boundaryGraphOfCopies G F).IsRegularOfDegree k)
+    (hClosed : ∀ e ∈ F, part (ends G e).1 = part (ends G e).2)
+    (hColor : ∀ q : Q,
+      Nonempty ((boundaryIsolatedPiece G F (univ.filter (fun v => part v = q))).EdgeColoring k)) :
+    ∃ C : (boundaryGraphOfCopies G F).EdgeColoring k, C.IsFactorization := by
+  obtain ⟨c,hPerfect⟩ := boundary_assemble_closed_piece_palettes G F part k hClosed (fun q =>
+    boundary_isolated_labelled_palette G F _ k hReg
+      (fun e he => by simp only [mem_filter,mem_univ,true_and,hClosed e he]) (hColor q))
+  exact boundary_factorization_of_perfect_palette G F k hReg c hPerfect
 
 /-- Every distinguished pair in the residual is isolated and
 admits a factorization using its parallel copies. -/
@@ -199,8 +207,8 @@ theorem distinguished_boundary_residual_factor_even (G : MultiGraph V) (F : Fins
     let p := boundaryPatternOfMatching M A B (A ∪ B)ᶜ
     let P := distinguishedBoundaryQuotient A B p
     F ∩ P.real G = ∅ →
-    (∀ d : {d : Bool // d = true → B.Nonempty},
-      Nonempty ((boundaryIsolatedPiece G F (P.shore {.inl d})).EdgeColoring k)) →
+    (∀ d : Bool, (d = true → B.Nonempty) →
+      Nonempty ((boundaryIsolatedPiece G F (P.shore {if d then P.join.2 else P.join.1})).EdgeColoring k)) →
     ∃ C : (boundaryGraphOfCopies G F).EdgeColoring k, C.IsFactorization := by
   intro p P hCut hColor
   have hClosed (e : Copies G) (he : e ∈ F) : P.part (ends G e).1 = P.part (ends G e).2 := by
@@ -214,7 +222,16 @@ theorem distinguished_boundary_residual_factor_even (G : MultiGraph V) (F : Fins
     simp [QuotientParts.shore]
   rw [hShore]
   cases q with
-  | inl d => exact hColor d
+  | inl d =>
+    obtain ⟨d,hd⟩ := d
+    cases d
+    · exact hColor false hd
+    · have hB := hd rfl
+      have hq : P.join.2 = .inl ⟨true,hd⟩ := by
+        simp [P,distinguishedBoundaryQuotient,hB,boundarySecondPart]
+      have hc := hColor true hd
+      rw [ite_eq_left (show true = true from rfl),hq] at hc
+      exact hc
   | inr j =>
     obtain ⟨C,_⟩ := distinguished_boundary_residual_pairs_factor G F ∅ A B hAB M hPerfect k hReg
       hCut (fun e he => (notMem_empty e he).elim) j
