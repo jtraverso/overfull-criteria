@@ -329,7 +329,7 @@ theorem lemma530_two_odd_central_factorization
       (∀ c q, let deg := (quotientIncidences
         (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (L c) q).card
         deg ≤ 2 ∧ deg % 2 = if q = P.join.1 ∨ q = P.join.2 then 1 else 0) →
-      ∀ (b₀ b₁ : Q), b₀ ≠ b₁ →
+      ∀ (b₀ b₁ : Q), b₀ ≠ b₁ → (lemma530CentralCore P b₀).Nonempty →
       (∀ (v : ↥(lemma530CentralOrdinary P)), P.part v.val = b₀ ∨ P.part v.val = b₁) →
       (∀ q, q ≠ P.join.1 → q ≠ P.join.2 →
         Even ((univ : Finset V).filter (fun v => P.part v = q)).card) →
@@ -338,39 +338,39 @@ theorem lemma530_two_odd_central_factorization
       (∀ d : Bool, let q := if d then b₁ else b₀
         let S := P.shore {q}
         let K := R.supportGraph.induce (S : Set V)
-        q ≠ P.join.1 ∧ q ≠ P.join.2 ∧ S.Nonempty ∧
+        (lemma530CentralCore P q).Nonempty → q ≠ P.join.1 ∧ q ≠ P.join.2 ∧
           α * (Fintype.card W : ℝ) ≤ S.card ∧ (∀ v, k - a ≤ K.degree v) ∧
           ExpandsInside K ν τ univ ∧ τ * S.card ≤ (k : ℝ) / 10 ∧
           (k : ℝ) < (ν * S.card)^2) →
       ∃ C : M.EdgeColoring k, C.IsFactorization := by
   obtain ⟨ε,N,hε,hFactor⟩ := corollary520_factorization_few_exceptions α ν τ hα hαOne hν hντ hτ
   refine ⟨ε,N,hε,?_⟩
-  intro V Q _ P G F k a L W M R hJoin hReg hCover hDis hMatch hInc b₀ b₁ hb hLabels hEven
+  intro V Q _ P G F k a L W M R hJoin hReg hCover hDis hMatch hInc b₀ b₁ hb hAN hLabels hEven
     hk ha hN hDensity hError hCore
   let A := lemma530CentralCore P b₀
   let B := lemma530CentralCore P b₁
   have hBounds (d : Bool) :
       let S := if d then B else A
       let K := M.supportGraph.induce (S : Set W)
-      S.Nonempty ∧ α * (Fintype.card W : ℝ) ≤ S.card ∧ (∀ v, k - a ≤ K.degree v) ∧
+      S.Nonempty → α * (Fintype.card W : ℝ) ≤ S.card ∧ (∀ v, k - a ≤ K.degree v) ∧
         ExpandsInside K ν τ univ ∧ τ * S.card ≤ (k : ℝ) / 10 ∧ (k : ℝ) < (ν * S.card)^2 := by
     let q := if d then b₁ else b₀
-    obtain ⟨hq₀,hq₁,hNon,hSize,hMin,hExp,hRange,hScale⟩ := hCore d
-    obtain ⟨hCard,hMin',hExp'⟩ := lemma530_central_core_bounds P G F q hq₀ hq₁ (k-a) ν τ hMin hExp
     let S := lemma530CentralCore P q
-    have hNon' : S.Nonempty := card_pos.mp (by rw [hCard]; exact card_pos.mpr hNon)
     have hEq : (if d then B else A) = S := by cases d <;> rfl
+    dsimp only
+    rw [hEq]
+    intro hNon
+    obtain ⟨hq₀,hq₁,hSize,hMin,hExp,hRange,hScale⟩ := hCore d hNon
+    obtain ⟨hCard,hMin',hExp'⟩ := lemma530_central_core_bounds P G F q hq₀ hq₁ (k-a) ν τ hMin hExp
     have hSize' : α * (Fintype.card W : ℝ) ≤ S.card := by rw [hCard]; exact hSize
     have hRange' : τ * S.card ≤ (k : ℝ)/10 := by rw [hCard]; exact hRange
     have hScale' : (k : ℝ) < (ν * S.card)^2 := by rw [hCard]; exact hScale
-    dsimp only
-    rw [hEq]
-    exact ⟨hNon',hSize',hMin',hExp',hRange',hScale'⟩
+    exact ⟨hSize',hMin',hExp',hRange',hScale'⟩
   have hRegM := lemma530_two_odd_central_regular P G F k L hJoin hReg hCover hDis hInc
   have hτ₀ : τ ≤ 1 / 2 := by linarith only [hτ,hαOne]
   have hNo := lemma530_two_odd_central_no_odd_overfull P G F k a L hJoin hCover hDis hMatch
     (fun c q => (hInc c q).2) hRegM b₀ b₁ hb hLabels hEven hk ha ν τ hν.le hτ₀
-    (fun d _ => (hBounds d).2.2)
+    (fun d h => (hBounds d h).2)
   have hAB : Disjoint A B := lemma530_central_cores_disjoint P b₀ b₁ hb
   have hD : (inferInstance : DecidableEq W) = Classical.decEq W := Subsingleton.elim _ _
   have hComp : @Finset.card W ((A ∪ B)ᶜ) = 2 := lemma530_central_core_complement P b₀ b₁ hLabels
@@ -392,12 +392,17 @@ theorem lemma530_two_odd_central_factorization
         S.Nonempty → α * (Fintype.card W : ℝ) ≤ S.card ∧
           ∃ Q' : SimpleGraph ↥S, Q' ≤ M.supportGraph.induce (S : Set W) ∧
             (∀ v, k - a ≤ Q'.degree v) ∧ ExpandsInside Q' ν τ univ := by
-      intro S _
-      obtain ⟨_,hSize,hMin,hExp,_,_⟩ := hBounds d
+      intro S hNon
+      obtain ⟨hSize,hMin,hExp,_,_⟩ := hBounds d hNon
       refine ⟨hSize,_,le_rfl,?_,lemma530_expansion_instances hExp⟩
       intro v
       convert hMin v using 2
-    obtain ⟨C,_⟩ := hFactor M k a A B hAB (hBounds false).1 (Or.inr ⟨(hBounds true).1,hComp'⟩)
+    have hCase : (B = ∅ ∧ ((A ∪ B)ᶜ : Finset W).card ≤ 3) ∨
+        (B.Nonempty ∧ ((A ∪ B)ᶜ : Finset W).card ≤ 2) := by
+      by_cases h : B.Nonempty
+      · exact Or.inr ⟨h,hComp'⟩
+      · exact Or.inl ⟨not_nonempty_iff_eq_empty.mp h,hComp'.trans (by decide)⟩
+    obtain ⟨C,_⟩ := hFactor M k a A B hAB hAN hCase
       hN hDensity hReg' hOdd hError hReady
     exact ⟨C⟩
   rw [← hD] at hFactorM
