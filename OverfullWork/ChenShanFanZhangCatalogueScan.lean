@@ -297,28 +297,46 @@ def hasDischargeMask (shapes : List DischargeMask) (marks : Fin 4 → ℕ) (root
 def profileOfMasks (P : Endpoints) (marks : Fin 4 → ℕ) : Profile :=
   P.zipIdx.map fun ((u,v),i) => ⟨u,v,(marks u).testBit i,(marks v).testBit i⟩
 
-/-- Enumerate the mark assignments that satisfy the cut bounds and
-have a discharge partition at each marked vertex. -/
-def candidatesOn (P : Endpoints) : List Profile :=
+/-- Enumerate the admissible profiles with a fixed marking at vertex zero. -/
+def candidatesWithRootMark (P : Endpoints) (shapes : Fin 4 → List DischargeMask)
+    (opts : Fin 4 → List ℕ) (a : ℕ) : List Profile := do
+  let b ← 0 :: opts 1
+  let c ← 0 :: opts 2
+  let d ← 0 :: opts 3
+  let marks : Fin 4 → ℕ := ![a,b,c,d]
+  if (2 ≤ (vertices.filter (fun v => marks v != 0)).length) &&
+      vertices.all (fun v => marks v == 0 || hasDischargeMask (shapes v) marks v) then
+    pure (sortedCopies (profileOfMasks P marks))
+  else []
+
+def scanShapes (P : Endpoints) : Fin 4 → List DischargeMask :=
   let cuts := geometricCuts P
   let inc v := edgeMask P (fun p => incidentBit p v)
   let circuits := circuitMasks P cuts inc
   let digons := circuits.filter (fun C => C.length == 2)
   let full := (1 <<< P.length)-1
-  let shapes : Fin 4 → List DischargeMask := ![
-    dischargeMasks circuits digons full 0,dischargeMasks circuits digons full 1,
+  ![dischargeMasks circuits digons full 0,dischargeMasks circuits digons full 1,
     dischargeMasks circuits digons full 2,dischargeMasks circuits digons full 3]
-  let opts v := (localMarkOptions (inc v) cuts).filter (fun m => (shapes v).any (rootMarksFit m))
-  do
-    let a ← opts 0
-    let b ← 0 :: opts 1
-    let c ← 0 :: opts 2
-    let d ← 0 :: opts 3
-    let marks : Fin 4 → ℕ := ![a,b,c,d]
-    if (2 ≤ (vertices.filter (fun v => marks v != 0)).length) &&
-        vertices.all (fun v => marks v == 0 || hasDischargeMask (shapes v) marks v) then
-      pure (sortedCopies (profileOfMasks P marks))
-    else []
+
+def scanOptions (P : Endpoints) (shapes : Fin 4 → List DischargeMask) (v : Fin 4) : List ℕ :=
+  (localMarkOptions (edgeMask P (fun p => incidentBit p v)) (geometricCuts P)).filter
+    (fun m => (shapes v).any (rootMarksFit m))
+
+/-- Enumerate the mark assignments that satisfy the cut bounds and
+have a discharge partition at each marked vertex. -/
+def candidatesOn (P : Endpoints) : List Profile :=
+  let shapes := scanShapes P
+  let opts := scanOptions P shapes
+  (opts 0).flatMap (candidatesWithRootMark P shapes opts)
+
+theorem mem_catalogueKeys_of_root_checks (P : Endpoints)
+    (h : ∀ a ∈ scanOptions P (scanShapes P) 0,
+      ∀ p ∈ candidatesWithRootMark P (scanShapes P) (scanOptions P (scanShapes P)) a,
+        p ∈ catalogueKeys) :
+    ∀ p ∈ candidatesOn P, p ∈ catalogueKeys := by
+  intro p hp
+  obtain ⟨a,ha,hp⟩ := List.mem_flatMap.mp hp
+  exact h a ha p hp
 
 def scanCandidates : List Profile :=
   (layoutsForScan.flatMap candidatesOn).eraseDups

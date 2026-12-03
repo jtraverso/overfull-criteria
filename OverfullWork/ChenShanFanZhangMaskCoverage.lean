@@ -559,7 +559,7 @@ theorem candidatesOn_complete {L : Type*} (P : Endpoints) (label : Fin 4 → Fin
     · simp [hPass v hv]
     · have h0 : marks v = 0 := (indexMask_eq_zero_iff _).mpr (not_nonempty_iff_eq_empty.mp hv)
       simp [h0]
-  unfold candidatesOn
+  unfold candidatesOn candidatesWithRootMark
   simp only [List.bind_eq_flatMap,List.mem_flatMap]
   refine ⟨marks 0,hOpt 0 hZero,marks 1,hOptOr 1,marks 2,hOptOr 2,marks 3,hOptOr 3,?_⟩
   change _ ∈ (if (2 ≤ (vertices.filter (fun v => (![marks 0,marks 1,marks 2,marks 3] : Fin 4 → ℕ) v != 0)).length) &&

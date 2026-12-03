@@ -16,17 +16,22 @@ def digonWords (v : Fin 4) : List (List (Fin 4)) :=
 def closedWordEdges (v : Fin 4) (W : List (Fin 4)) : List (Fin 4 × Fin 4) :=
   wordEdges v (W ++ [v])
 
-/-- Enumerate the endpoint layouts by listing the distinguished circuit,
-the starting digon, the bad circuit, and the second digon, in that order. -/
-def threeClassLayouts (v : Fin 4) : List (List (Fin 4 × Fin 4)) := do
-  let S ← rootedCircuitWords v
-  let G ← digonWords v
+/-- List the endpoint layouts with a fixed distinguished circuit
+and starting digon. -/
+def threeClassLayoutsFrom (v : Fin 4) (S G : List (Fin 4)) : List (List (Fin 4 × Fin 4)) := do
   if (v :: S).toFinset ∩ (v :: G).toFinset ⊆ ({v} : Finset (Fin 4)) then
     let B ← rootedCircuitWords v
     let w ← List.finRange 4
     let H ← digonWords w
     pure (closedWordEdges v S ++ closedWordEdges v G ++ closedWordEdges v B ++ closedWordEdges w H)
   else []
+
+/-- Enumerate the endpoint layouts by listing the distinguished circuit,
+the starting digon, the bad circuit, and the second digon, in that order. -/
+def threeClassLayouts (v : Fin 4) : List (List (Fin 4 × Fin 4)) := do
+  let S ← rootedCircuitWords v
+  let G ← digonWords v
+  threeClassLayoutsFrom v S G
 
 private theorem digon_word_length {E : Type*}
     (ends : E → Fin 4 × Fin 4) (C : Finset E) (v : Fin 4) (W : List (Fin 4))
@@ -108,7 +113,7 @@ theorem ThreeClassCircuitShape.exists_listed_layout {E L : Type*}
       x _ _).mpr hh)
   let P := closedWordEdges v S ++ closedWordEdges v G ++ closedWordEdges v B ++ closedWordEdges w H
   have hP : P ∈ threeClassLayouts v := by
-    unfold threeClassLayouts
+    unfold threeClassLayouts threeClassLayoutsFrom
     simp only [List.bind_eq_flatMap,List.mem_flatMap]
     refine ⟨S,hS,G,hG',?_⟩
     rw [ite_eq_left hInter]
