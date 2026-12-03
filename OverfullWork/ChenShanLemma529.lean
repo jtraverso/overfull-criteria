@@ -782,6 +782,56 @@ theorem lemma529_initial_selection_margins (h a r₀ : ℕ)
   dsimp only
   omega
 
+/-- The initial physical selection and the compatible decomposition of
+the remaining augmented quotient from the cut data for the virtual matching. -/
+theorem exists_lemma529_circuit_selection_of_cut_data
+    (G : SimpleGraph V) (U : I → Finset V) (F : SimpleGraph I) (virt : Bool → I × I)
+    (hI : Fintype.card I ≤ 4) (hSize : F.edgeFinset.card ≤ 3)
+    (hLoop : ∀ b, (virt b).1 ≠ (virt b).2)
+    (hVirt : ∀ i, (univ.filter (fun b => CopyCrosses {i} (virt b))).card = 1)
+    (hAlt : ∀ S : Finset I,
+      let q := (univ.filter (fun b => CopyCrosses S (virt b))).card
+      let m := OddCutDeficit.cutEdges F S
+      (q = 1 → Odd S.card ∧ (m = 1 ∨ m = 3)) ∧
+      (q = 0 → Even S.card ∧ (m = 0 ∨ m = 2)))
+    (hDis : Pairwise fun i j => Disjoint (U i) (U j)) (hCover : univ.biUnion U = univ)
+    (hPartsOdd : ∀ i, Odd (U i).card) (h a r₀ : ℕ)
+    (hReg : (MultiGraph.ofSimpleGraph G).IsRegularOfDegree h)
+    (hOdd : ∀ X : Finset V, Odd X.card → h ≤ (MultiGraph.ofSimpleGraph G).cutSize X)
+    (hExterior : ∀ i v, v ∈ U i → crossingIncidence (MultiGraph.ofSimpleGraph G) (U i) v ≤ a)
+    (hReserve : ∀ S : Finset I,
+      r₀ * OddCutDeficit.cutEdges F S ≤ (MultiGraph.ofSimpleGraph G).cutSize (S.biUnion U))
+    (hBundle : ∀ b ∈ F.edgeFinset, r₀ ≤ (ordinaryJoiningBundle G U b).card)
+    (hSmall : 2400*a + 200 ≤ h) (hMass : 4*h ≤ 5*r₀) :
+    let s := h/100
+    let part := (ordinaryQuotient U).part
+    ∃ H : Fin s → Finset (Sym2 V),
+      (∀ c, H c ⊆ G.edgeFinset) ∧
+      (∀ c e f, e ∈ H c → f ∈ H c → e ≠ f → Disjoint e.toFinset f.toFinset) ∧
+      (Pairwise fun c c' => Disjoint (H c) (H c')) ∧
+      (∀ c, (H c).image (Sym2.map part) = F.edgeFinset) ∧
+      (∀ c b, b ∈ F.edgeFinset → (H c ∩ ordinaryJoiningBundle G U b).card = 1) ∧
+      HasCompatibleCircuitDecomposition (lemma529AugmentedEnds part virt)
+        (lemma529IncidenceLabel part) (lemma529AugmentedEdges part (G.edgeFinset \ univ.biUnion H) (h-s)) := by
+  intro s part
+  obtain ⟨hs,_,hCap,hThree,hTwo,ha⟩ := lemma529_initial_selection_margins h a r₀ hSmall hMass
+  have hOutside (i : I) (v : V) (hv : v ∈ U i) :
+      (G.neighborFinset v \ U i).card ≤ a := by
+    have h := hExterior i v hv
+    rw [crossingIncidence,ite_eq_left hv] at h
+    have he : G.neighborFinset v \ U i = (U i)ᶜ.filter (fun w => G.Adj v w) := by
+      ext w
+      simp [mem_neighborFinset,and_comm]
+    rw [he,card_filter]
+    simpa [MultiGraph.ofSimpleGraph,mem_edgeSet] using h
+  obtain ⟨H,hG,hHCard,hMatch,hPair,hProj,hUsed⟩ :=
+    exists_lemma529_reserved_joining_matchings G U F hDis a s hSize hOutside
+      (fun b hb => hCap.trans (hBundle b hb))
+  exact ⟨H,hG,hMatch,hPair,hProj,hUsed,
+    lemma529_augmented_compatible_decomposition G U F virt hI hDis hCover hPartsOdd
+      h a s r₀ hs hReg hOdd hExterior hReserve H hG hHCard hProj hPair hLoop hVirt hAlt
+      hThree hTwo ha⟩
+
 omit [Fintype I] [Nonempty I] in
 /-- The initial physical selection and the compatible decomposition of
 the remaining augmented quotient in the normalized four-part case. -/
@@ -808,22 +858,9 @@ theorem exists_lemma529_normalized_circuit_selection
       HasCompatibleCircuitDecomposition (lemma529AugmentedEnds part lemma529VirtualEnds)
         (lemma529IncidenceLabel part) (lemma529AugmentedEdges part (G.edgeFinset \ univ.biUnion H) (h-s)) := by
   intro s part
-  obtain ⟨hs,_,hCap,hThree,hTwo,ha⟩ := lemma529_initial_selection_margins h a r₀ hSmall hMass
   have hSize : F.edgeFinset.card ≤ 3 := by
     rw [hF]
     exact card_image_le.trans (by cases star <;> decide)
-  have hOutside (i : Fin 4) (v : V) (hv : v ∈ U i) :
-      (G.neighborFinset v \ U i).card ≤ a := by
-    have h := hExterior i v hv
-    rw [crossingIncidence,ite_eq_left hv] at h
-    have he : G.neighborFinset v \ U i = (U i)ᶜ.filter (fun w => G.Adj v w) := by
-      ext w
-      simp [mem_neighborFinset,and_comm]
-    rw [he,card_filter]
-    simpa [MultiGraph.ofSimpleGraph,mem_edgeSet] using h
-  obtain ⟨H,hG,hHCard,hMatch,hPair,hProj,hUsed⟩ :=
-    exists_lemma529_reserved_joining_matchings G U F hDis a s hSize hOutside
-      (fun b hb => hCap.trans (hBundle b hb))
   obtain ⟨hLoop,hVirt,hAlt⟩ := lemma529_normalized_label_data F star hF
   have he : (inferInstance : DecidableEq (Fin 4)) = Classical.decEq _ := Subsingleton.elim _ _
   have hReserve₀ (S : Finset (Fin 4)) :
@@ -831,15 +868,456 @@ theorem exists_lemma529_normalized_circuit_selection
         (MultiGraph.ofSimpleGraph G).cutSize (S.biUnion U) := by
     rw [← he]
     exact hReserve S
+  obtain ⟨H,hG,hMatch,hPair,hProj,hUsed,hDecomp⟩ :=
+    exists_lemma529_circuit_selection_of_cut_data G U F lemma529VirtualEnds
+      (by decide) hSize hLoop hVirt hAlt hDis hCover hPartsOdd h a r₀
+      hReg hOdd hExterior hReserve₀ hBundle hSmall hMass
   have hProj₀ (c : Fin s) : (H c).image (Sym2.map part) = F.edgeFinset := by
     ext e
     rw [mem_image]
     have hm := Finset.ext_iff.mp (hProj c) e
     exact (@Finset.mem_image _ _
       (@Sym2.instDecidableEq (Fin 4) (Classical.decEq _)) _ _ _).symm.trans hm
-  exact ⟨H,hG,hMatch,hPair,hProj₀,hUsed,
-    lemma529_augmented_compatible_decomposition G U F lemma529VirtualEnds (by decide)
-      hDis hCover hPartsOdd h a s r₀ hs hReg hOdd hExterior hReserve₀
-      H hG hHCard hProj hPair hLoop hVirt hAlt hThree hTwo ha⟩
+  exact ⟨H,hG,hMatch,hPair,hProj₀,hUsed,hDecomp⟩
+
+omit [Fintype V] [Nonempty I] in
+/-- Label a designated ordered pair by zero and one. -/
+theorem exists_lemma529_labeling_of_pair (hI : Fintype.card I = 4) {x y : I} (hxy : x ≠ y) :
+    ∃ e : Fin 4 ≃ I, e 0 = x ∧ e 1 = y := by
+  let e₀ := (Fintype.equivFinOfCardEq hI).symm
+  let e₁ := e₀.trans (Equiv.swap (e₀ 0) x)
+  have h₀ : e₁ 0 = x := by simp [e₁]
+  have h₁ : e₁ 1 ≠ x := by
+    rw [← h₀]
+    exact fun h => (by decide : (1 : Fin 4) ≠ 0) (e₁.injective h)
+  refine ⟨e₁.trans (Equiv.swap (e₁ 1) y),?_,by simp⟩
+  change Equiv.swap (e₁ 1) y (e₁ 0) = x
+  rw [h₀,Equiv.swap_apply_of_ne_of_ne h₁.symm hxy]
+
+omit [Fintype V] [Nonempty I] in
+/-- The neighbor conditions used in Lemma 5.27 yield the two normalized
+reserved forests used in Lemma 5.29. -/
+theorem exists_lemma529_reserved_labeling (F : SimpleGraph I) (hI : Fintype.card I = 4)
+    (hShape : (∀ i, ∃! j, F.Adj i j) ∨
+      ∃ center, ∀ x y, F.Adj x y ↔ x ≠ y ∧ (x = center ∨ y = center)) :
+    ∃ (e : Fin 4 ≃ I) (star : Bool),
+      F.edgeFinset = (lemma529ReservedPairs star).image (fun p => s(e p.1,e p.2)) := by
+  have hEdge (e : Fin 4 ≃ I) (star : Bool)
+      (hAdj : ∀ i j, F.Adj (e i) (e j) ↔
+        (i,j) ∈ lemma529ReservedPairs star ∨ (j,i) ∈ lemma529ReservedPairs star) :
+      F.edgeFinset = (lemma529ReservedPairs star).image (fun p => s(e p.1,e p.2)) := by
+    ext b
+    induction b using Sym2.inductionOn with
+    | _ x y =>
+      obtain ⟨i,rfl⟩ := e.surjective x
+      obtain ⟨j,rfl⟩ := e.surjective y
+      rw [mem_edgeFinset,mem_edgeSet,hAdj,mem_image]
+      constructor
+      · rintro (hp | hp)
+        · exact ⟨(i,j),hp,rfl⟩
+        · exact ⟨(j,i),hp,Sym2.eq_swap⟩
+      · rintro ⟨p,hp,he⟩
+        rcases (Sym2.mk_eq_mk_iff (p := (e p.1,e p.2)) (q := (e i,e j))).mp he with hd | hr
+        · left
+          rwa [show p = (i,j) from Prod.ext (e.injective (congrArg Prod.fst hd))
+            (e.injective (congrArg Prod.snd hd))] at hp
+        · right
+          rwa [show p = (j,i) from Prod.ext (e.injective (congrArg Prod.fst hr))
+            (e.injective (congrArg Prod.snd hr))] at hp
+  rcases hShape with hm | ⟨x,hx⟩
+  · let x := (Fintype.equivFinOfCardEq hI).symm 0
+    obtain ⟨y,hxy,hy⟩ := hm x
+    obtain ⟨e,h₀,h₁⟩ := exists_lemma529_labeling_of_pair hI hxy.ne
+    have h01 : F.Adj (e 0) (e 1) := by simpa only [h₀,h₁] using hxy
+    have h0 (j : Fin 4) (hj : F.Adj (e 0) (e j)) : j = 1 := by
+      apply e.injective
+      rw [h₁]
+      exact hy _ (h₀ ▸ hj)
+    have h1 (j : Fin 4) (hj : F.Adj (e 1) (e j)) : j = 0 := by
+      obtain ⟨z,hz,hzu⟩ := hm (e 1)
+      exact e.injective ((hzu _ hj).trans (hzu _ h01.symm).symm)
+    obtain ⟨z,hz,_⟩ := hm (e 2)
+    obtain ⟨j,rfl⟩ := e.surjective z
+    have h23 : F.Adj (e 2) (e 3) := by
+      have hj : j = 3 := by
+        fin_cases j
+        · exact ((by decide : (2 : Fin 4) ≠ 1) (h0 2 hz.symm)).elim
+        · exact ((by decide : (2 : Fin 4) ≠ 0) (h1 2 hz.symm)).elim
+        · exact (F.irrefl hz).elim
+        · rfl
+      rwa [hj] at hz
+    have h2 (j : Fin 4) (hj : F.Adj (e 2) (e j)) : j = 3 := by
+      obtain ⟨z,hz,hzu⟩ := hm (e 2)
+      exact e.injective ((hzu _ hj).trans (hzu _ h23).symm)
+    have h3 (j : Fin 4) (hj : F.Adj (e 3) (e j)) : j = 2 := by
+      obtain ⟨z,hz,hzu⟩ := hm (e 3)
+      exact e.injective ((hzu _ hj).trans (hzu _ h23.symm).symm)
+    refine ⟨e,false,hEdge e false ?_⟩
+    intro i j
+    constructor
+    · intro hij
+      fin_cases i
+      · rw [h0 j hij]; decide
+      · rw [h1 j hij]; decide
+      · rw [h2 j hij]; decide
+      · rw [h3 j hij]; decide
+    · intro hij
+      fin_cases i <;> fin_cases j <;>
+        first | exact h01 | exact h01.symm | exact h23 | exact h23.symm |
+          exact (by decide : ¬(_ ∈ lemma529ReservedPairs false ∨ _ ∈ lemma529ReservedPairs false)) hij | contradiction
+  · let f := (Fintype.equivFinOfCardEq hI).symm
+    have hd : f 0 ≠ f 1 := fun h => (by decide : (0 : Fin 4) ≠ 1) (f.injective h)
+    let y := if f 0 = x then f 1 else f 0
+    have hxy : x ≠ y := by
+      by_cases he : f 0 = x
+      · simpa only [y,ite_eq_left he,← he] using hd
+      · simpa only [y,ite_eq_right he] using (fun h => he h.symm : x ≠ f 0)
+    obtain ⟨e,h₀,_⟩ := exists_lemma529_labeling_of_pair hI hxy
+    refine ⟨e,true,hEdge e true ?_⟩
+    intro i j
+    rw [hx,← h₀]
+    simp only [ne_eq,Equiv.apply_eq_iff_eq]
+    fin_cases i <;> fin_cases j <;> decide
+
+
+omit [Fintype V] [Nonempty I] in
+/-- Pull a cut on the four original labels back to the normalized labels. -/
+theorem lemma529_relabelled_cut_data (F : SimpleGraph I) (e : Fin 4 ≃ I) (star : Bool)
+    (hF : F.edgeFinset = (lemma529ReservedPairs star).image (fun p => s(e p.1,e p.2))) :
+    let virt := fun b => (e (lemma529VirtualEnds b).1,e (lemma529VirtualEnds b).2)
+    (∀ b, (virt b).1 ≠ (virt b).2) ∧
+    (∀ i, (univ.filter (fun b => CopyCrosses {i} (virt b))).card = 1) ∧
+    (∀ S : Finset I,
+      let q := (univ.filter (fun b => CopyCrosses S (virt b))).card
+      let m := OddCutDeficit.cutEdges F S
+      (q = 1 → Odd S.card ∧ (m = 1 ∨ m = 3)) ∧
+      (q = 0 → Even S.card ∧ (m = 0 ∨ m = 2))) := by
+  intro virt
+  have hMembership (S : Finset I) (i : Fin 4) :
+      i ∈ S.map e.symm.toEmbedding ↔ e i ∈ S := by simp
+  have hCross (S : Finset I) (p : Fin 4 × Fin 4) :
+      CopyCrosses S (e p.1,e p.2) ↔ CopyCrosses (S.map e.symm.toEmbedding) p := by
+    simp only [CopyCrosses,hMembership]
+  have hVirt (S : Finset I) :
+      (univ.filter (fun b => CopyCrosses S (virt b))).card =
+        (univ.filter (fun b => CopyCrosses (S.map e.symm.toEmbedding) (lemma529VirtualEnds b))).card := by
+    apply congrArg Finset.card
+    ext b
+    simp only [mem_filter,mem_univ,true_and,virt,hCross]
+  have hCut (S : Finset I) :
+      OddCutDeficit.cutEdges F S =
+        lemma529PairCrossings (S.map e.symm.toEmbedding) (lemma529ReservedPairs star) := by
+    let pairs := lemma529ReservedPairs star
+    let proj (p : Fin 4 × Fin 4) := s(e p.1,e p.2)
+    have hOrient (p : Fin 4 × Fin 4) (hp : p ∈ pairs) : p.1 < p.2 := by
+      cases star <;> simp only [pairs,lemma529ReservedPairs,Bool.false_eq_true,ite_false,ite_true,
+        lemma529VirtualPairs,mem_insert,mem_singleton] at hp
+      · rcases hp with rfl | rfl <;> decide
+      · rcases hp with rfl | rfl | rfl <;> decide
+    have hInj : Set.InjOn proj pairs := by
+      intro p hp q hq he
+      rcases (Sym2.mk_eq_mk_iff (p := (e p.1,e p.2)) (q := (e q.1,e q.2))).mp he with hd | hr
+      · exact Prod.ext (e.injective (congrArg Prod.fst hd)) (e.injective (congrArg Prod.snd hd))
+      · have hp' := hOrient p hp
+        have hpq : p.1 = q.2 := e.injective (congrArg Prod.fst hr)
+        have hqp : p.2 = q.1 := e.injective (congrArg Prod.snd hr)
+        rw [hpq,hqp] at hp'
+        exact (not_lt_of_ge (hOrient q hq).le hp').elim
+    rw [OddCutDeficit.cutEdges_eq_multigraph,← boundary_matching_cut_eq,hF]
+    unfold lemma529PairCrossings
+    change ((pairs.image proj).filter (boundaryCrosses S)).card = _
+    have hEq : (pairs.image proj).filter (boundaryCrosses S) =
+        (pairs.filter (fun p => CopyCrosses (S.map e.symm.toEmbedding) p)).image proj := by
+      ext b
+      constructor
+      · intro hb
+        obtain ⟨hm,hc⟩ := mem_filter.mp hb
+        obtain ⟨p,hp,rfl⟩ := mem_image.mp hm
+        exact mem_image.mpr ⟨p,mem_filter.mpr ⟨hp,(hCross S p).mp
+          ((boundary_crosses_mk S (e p.1) (e p.2)).mp hc)⟩,rfl⟩
+      · intro hb
+        obtain ⟨p,hp,rfl⟩ := mem_image.mp hb
+        obtain ⟨hp,hc⟩ := mem_filter.mp hp
+        exact mem_filter.mpr ⟨mem_image.mpr ⟨p,hp,rfl⟩,
+          (boundary_crosses_mk S (e p.1) (e p.2)).mpr ((hCross S p).mpr hc)⟩
+    rw [hEq,card_image_of_injOn (hInj.mono (filter_subset _ _))]
+    apply congrArg Finset.card
+    ext p
+    rw [@Finset.mem_filter _ (fun x => CopyCrosses (S.map e.symm.toEmbedding) x)
+      (fun _ => Classical.propDecidable _) pairs p]
+    simp only [pairs,mem_filter,CopyCrosses]
+  refine ⟨fun b h => (show ∀ b, (lemma529VirtualEnds b).1 ≠ (lemma529VirtualEnds b).2 from by decide) b
+    (e.injective h),?_,?_⟩
+  · intro i
+    rw [hVirt,map_singleton,lemma529_virtual_families_eq_pair_crossings]
+    exact (show ∀ i : Fin 4, lemma529PairCrossings {i} lemma529VirtualPairs = 1 from by decide) (e.symm i)
+  · intro S
+    dsimp only
+    rw [hVirt,hCut,lemma529_virtual_families_eq_pair_crossings]
+    have hc := (lemma529_four_label_cut_alternatives (S.map e.symm.toEmbedding) star).2
+    rwa [card_map] at hc
+
+
+/-- The initial selection and compatible circuit decomposition for the
+four odd parts of Lemma 5.29, with their original labels. -/
+theorem exists_lemma529_circuit_selection
+    (G : SimpleGraph V) (U : I → Finset V) (F : SimpleGraph I) (hI : Fintype.card I = 4)
+    (hShape : (∀ i, ∃! j, F.Adj i j) ∨
+      ∃ center, ∀ x y, F.Adj x y ↔ x ≠ y ∧ (x = center ∨ y = center))
+    (hDis : Pairwise fun i j => Disjoint (U i) (U j)) (hCover : univ.biUnion U = univ)
+    (hPartsOdd : ∀ i, Odd (U i).card) (h a r₀ : ℕ)
+    (hReg : (MultiGraph.ofSimpleGraph G).IsRegularOfDegree h)
+    (hOdd : ∀ X : Finset V, Odd X.card → h ≤ (MultiGraph.ofSimpleGraph G).cutSize X)
+    (hExterior : ∀ i v, v ∈ U i → crossingIncidence (MultiGraph.ofSimpleGraph G) (U i) v ≤ a)
+    (hReserve : ∀ S : Finset I,
+      r₀ * OddCutDeficit.cutEdges F S ≤ (MultiGraph.ofSimpleGraph G).cutSize (S.biUnion U))
+    (hBundle : ∀ b ∈ F.edgeFinset, r₀ ≤ (ordinaryJoiningBundle G U b).card)
+    (hSmall : 2400*a + 200 ≤ h) (hMass : 4*h ≤ 5*r₀) :
+    let s := h/100
+    let part := (ordinaryQuotient U).part
+    ∃ (e : Fin 4 ≃ I) (star : Bool) (H : Fin s → Finset (Sym2 V)),
+      let virt := fun b => (e (lemma529VirtualEnds b).1,e (lemma529VirtualEnds b).2)
+      F.edgeFinset = (lemma529ReservedPairs star).image (fun p => s(e p.1,e p.2)) ∧
+      (∀ c, H c ⊆ G.edgeFinset) ∧
+      (∀ c x y, x ∈ H c → y ∈ H c → x ≠ y → Disjoint x.toFinset y.toFinset) ∧
+      (Pairwise fun c c' => Disjoint (H c) (H c')) ∧
+      (∀ c, (H c).image (Sym2.map part) = F.edgeFinset) ∧
+      (∀ c b, b ∈ F.edgeFinset → (H c ∩ ordinaryJoiningBundle G U b).card = 1) ∧
+      HasCompatibleCircuitDecomposition (lemma529AugmentedEnds part virt)
+        (lemma529IncidenceLabel part) (lemma529AugmentedEdges part (G.edgeFinset \ univ.biUnion H) (h-s)) := by
+  intro s part
+  obtain ⟨e,star,hF⟩ := exists_lemma529_reserved_labeling F hI hShape
+  let virt := fun b => (e (lemma529VirtualEnds b).1,e (lemma529VirtualEnds b).2)
+  obtain ⟨hLoop,hVirt,hAlt⟩ := lemma529_relabelled_cut_data F e star hF
+  have hSize : F.edgeFinset.card ≤ 3 := by
+    rw [hF]
+    exact card_image_le.trans (by cases star <;> decide)
+  obtain ⟨H,hG,hMatch,hPair,hProj,hUsed,hDecomp⟩ :=
+    exists_lemma529_circuit_selection_of_cut_data G U F virt hI.le hSize hLoop hVirt hAlt
+      hDis hCover hPartsOdd h a r₀ hReg hOdd hExterior hReserve hBundle hSmall hMass
+  exact ⟨e,star,H,hF,hG,hMatch,hPair,hProj,hUsed,hDecomp⟩
+
+
+omit [Fintype V] [Fintype I] [Nonempty I] in
+/-- Distinct virtual families of the four-part construction have no common endpoint. -/
+theorem lemma529_virtual_families_vertex_disjoint (e : Fin 4 ≃ I) (q : I) (b c : Bool)
+    (hb : Incident (fun b => (e (lemma529VirtualEnds b).1,e (lemma529VirtualEnds b).2)) b q)
+    (hc : Incident (fun b => (e (lemma529VirtualEnds b).1,e (lemma529VirtualEnds b).2)) c q) :
+    b = c := by
+  have hBase : ∀ (i : Fin 4) (b c : Bool),
+      Incident lemma529VirtualEnds b i → Incident lemma529VirtualEnds c i → b = c := by
+    simp only [Incident]
+    decide
+  apply hBase (e.symm q)
+  · exact hb.imp (fun h => by simpa using congrArg e.symm h) (fun h => by simpa using congrArg e.symm h)
+  · exact hc.imp (fun h => by simpa using congrArg e.symm h) (fun h => by simpa using congrArg e.symm h)
+
+omit [Fintype V] [Fintype I] [Nonempty I] in
+/-- A compatible circuit loses at most one copy from each virtual family.
+Its original edges form a matching. -/
+theorem lemma529_compatible_circuit_lifts (part : V → I) (virt : Bool → I × I)
+    (left : Finset (Sym2 V)) (k : ℕ) (C : Finset (Lemma529Edge V k))
+    (hSub : C ⊆ lemma529AugmentedEdges part left k)
+    (hComp : RespectsIncidenceClasses (lemma529AugmentedEnds part virt) (lemma529IncidenceLabel part) C) :
+    (∀ v : V, (C.toLeft.filter (fun x => v ∈ x)).card ≤ 1) ∧
+      ∀ b, (C.toRight.filter (fun x => x.1 = b)).card ≤ 1 := by
+  constructor
+  · intro v
+    apply card_le_one.mpr
+    intro x hx y hy
+    have hPhysical (z : Sym2 V) (hz : z ∈ C.toLeft.filter (fun w => v ∈ w)) :
+        Sum.inl z ∈ quotientIncidences (lemma529AugmentedEnds part virt) C (part v) ∧
+          lemma529IncidenceLabel part (part v) (Sum.inl z : Lemma529Edge V k) = Sum.inl v := by
+      obtain ⟨hzC,hzv⟩ := mem_filter.mp hz
+      have hzC' := mem_toLeft.mp hzC
+      have hSep := (mem_filter.mp (inl_mem_disjSum.mp (hSub hzC'))).2
+      have hEnds : v = (endpoints z).1 ∨ v = (endpoints z).2 := by
+        rw [← endpoints_eq z,Sym2.mem_iff] at hzv
+        exact hzv
+      rcases hEnds with hv | hv
+      · subst v
+        exact ⟨mem_filter.mpr ⟨hzC',Or.inl rfl⟩,by simp [lemma529IncidenceLabel]⟩
+      · subst v
+        exact ⟨mem_filter.mpr ⟨hzC',Or.inr rfl⟩,by simp [lemma529IncidenceLabel,hSep]⟩
+    obtain ⟨hxC,hxL⟩ := hPhysical x hx
+    obtain ⟨hyC,hyL⟩ := hPhysical y hy
+    exact Sum.inl.inj (hComp (part v) _ _ hxC hyC (hxL.trans hyL.symm))
+  · intro b
+    apply card_le_one.mpr
+    intro x hx y hy
+    obtain ⟨hxC,hxb⟩ := mem_filter.mp hx
+    obtain ⟨hyC,hyb⟩ := mem_filter.mp hy
+    have hInc (z : Bool × Fin k) (hz : z ∈ C.toRight) (hb : z.1 = b) :
+        Sum.inr z ∈ quotientIncidences (lemma529AugmentedEnds part virt) C (virt b).1 := by
+      exact mem_filter.mpr ⟨mem_toRight.mp hz,Or.inl (congrArg (fun d => (virt d).1) hb)⟩
+    exact Sum.inr.inj (hComp (virt b).1 _ _ (hInc x hxC hxb) (hInc y hyC hyb)
+      (congrArg Sum.inr (hxb.trans hyb.symm)))
+
+
+omit [Fintype V] [Nonempty I] in
+/-- The original edges of a circuit have the same parity of incidence
+as the virtual edges at every part. A circuit using a virtual edge leaves
+at most three original edges. -/
+theorem lemma529_circuit_real_parity_and_size (part : V → I) (e : Fin 4 ≃ I)
+    (left : Finset (Sym2 V)) (k : ℕ) (C : Finset (Lemma529Edge V k))
+    (hSub : C ⊆ lemma529AugmentedEdges part left k)
+    (hCirc : IsQuotientCircuit
+      (lemma529AugmentedEnds part (fun b => (e (lemma529VirtualEnds b).1,e (lemma529VirtualEnds b).2))) C)
+    (hComp : RespectsIncidenceClasses
+      (lemma529AugmentedEnds part (fun b => (e (lemma529VirtualEnds b).1,e (lemma529VirtualEnds b).2)))
+      (lemma529IncidenceLabel part) C) :
+    let virt := fun b => (e (lemma529VirtualEnds b).1,e (lemma529VirtualEnds b).2)
+    let realEnds := fun x : Sym2 V => (part (endpoints x).1,part (endpoints x).2)
+    (∀ q, (quotientIncidences realEnds C.toLeft q).card % 2 =
+      (quotientIncidences (fun x : Bool × Fin k => virt x.1) C.toRight q).card) ∧
+    (C.toRight.Nonempty → C.toLeft.card ≤ 3) := by
+  intro virt realEnds
+  let ends := @lemma529AugmentedEnds V I part virt k
+  have hLoop (x : Lemma529Edge V k) (hx : x ∈ C) : (ends x).1 ≠ (ends x).2 := by
+    cases x with
+    | inl x => exact (mem_filter.mp (inl_mem_disjSum.mp (hSub hx))).2
+    | inr x =>
+      exact fun h => (show ∀ b, (lemma529VirtualEnds b).1 ≠ (lemma529VirtualEnds b).2
+        from by decide) x.1 (e.injective h)
+  have hRight (q : I) :
+      (quotientIncidences (fun x : Bool × Fin k => virt x.1) C.toRight q).card ≤ 1 := by
+    apply card_le_one.mpr
+    intro x hx y hy
+    obtain ⟨hxC,hxq⟩ := mem_filter.mp hx
+    obtain ⟨hyC,hyq⟩ := mem_filter.mp hy
+    have hxy : x.1 = y.1 := lemma529_virtual_families_vertex_disjoint e q _ _ hxq hyq
+    exact Sum.inr.inj (hComp q _ _
+      (mem_filter.mpr ⟨mem_toRight.mp hxC,hxq⟩) (mem_filter.mpr ⟨mem_toRight.mp hyC,hyq⟩)
+      (congrArg Sum.inr hxy))
+  refine ⟨?_,?_⟩
+  · intro q
+    have hSplit : quotientIncidences ends C q =
+        (quotientIncidences realEnds C.toLeft q).disjSum
+          (quotientIncidences (fun x : Bool × Fin k => virt x.1) C.toRight q) := by
+      ext x
+      cases x
+      · simp only [quotientIncidences,mem_filter,inl_mem_disjSum,mem_toLeft]
+        rfl
+      · simp only [quotientIncidences,mem_filter,inr_mem_disjSum,mem_toRight]
+        rfl
+    have hCard := congrArg Finset.card hSplit
+    rw [card_disjSum] at hCard
+    have hr := hRight q
+    by_cases hne : (quotientIncidences ends C q).Nonempty
+    · rw [hCirc.2.1 q hne] at hCard
+      omega
+    · rw [not_nonempty_iff_eq_empty.mp hne,card_empty] at hCard
+      omega
+  · intro hr
+    have hLe := quotient_circuit_card_le_order ends C hLoop hCirc
+    rw [← Fintype.card_congr e] at hLe
+    have hPos := card_pos.mpr hr
+    have hSum := card_toLeft_add_card_toRight (u := C)
+    have hFour : Fintype.card (Fin 4) = 4 := by simp
+    omega
+
+
+omit [Fintype V] [Nonempty I] in
+/-- A circuit with both virtual families leaves a quotient perfect
+matching on the four labels. -/
+theorem lemma529_two_virtual_leave_perfect_matching (part : V → I) (e : Fin 4 ≃ I)
+    (left : Finset (Sym2 V)) (k : ℕ) (C : Finset (Lemma529Edge V k))
+    (hSub : C ⊆ lemma529AugmentedEdges part left k)
+    (hCirc : IsQuotientCircuit
+      (lemma529AugmentedEnds part (fun b => (e (lemma529VirtualEnds b).1,e (lemma529VirtualEnds b).2))) C)
+    (hComp : RespectsIncidenceClasses
+      (lemma529AugmentedEnds part (fun b => (e (lemma529VirtualEnds b).1,e (lemma529VirtualEnds b).2)))
+      (lemma529IncidenceLabel part) C)
+    (hBoth : ∀ b : Bool, ∃ j : Fin k, (b,j) ∈ C.toRight) :
+    ∀ q, (quotientIncidences (fun x : Sym2 V => (part (endpoints x).1,part (endpoints x).2))
+      C.toLeft q).card = 1 := by
+  let virt := fun b => (e (lemma529VirtualEnds b).1,e (lemma529VirtualEnds b).2)
+  let ends := @lemma529AugmentedEnds V I part virt k
+  have hLoop (x : Lemma529Edge V k) (hx : x ∈ C) : (ends x).1 ≠ (ends x).2 := by
+    cases x with
+    | inl x => exact (mem_filter.mp (inl_mem_disjSum.mp (hSub hx))).2
+    | inr x =>
+      exact fun h => (show ∀ b, (lemma529VirtualEnds b).1 ≠ (lemma529VirtualEnds b).2
+        from by decide) x.1 (e.injective h)
+  have hLe := quotient_circuit_card_le_order ends C hLoop hCirc
+  have hFour : Fintype.card I = 4 := by simpa using (Fintype.card_congr e).symm
+  rw [hFour] at hLe
+  obtain ⟨i,hi⟩ := hBoth false
+  obtain ⟨j,hj⟩ := hBoth true
+  have hTwo : 2 ≤ C.toRight.card := by
+    have hs : {(false,i),(true,j)} ⊆ C.toRight := insert_subset hi (singleton_subset_iff.mpr hj)
+    have hcard := card_le_card hs
+    simpa [card_pair] using hcard
+  have hSum := card_toLeft_add_card_toRight (u := C)
+  intro q
+  have hBase : ∀ i : Fin 4, ∃ b : Bool, Incident lemma529VirtualEnds b i := by
+    simp only [Incident]
+    decide
+  obtain ⟨b,hb⟩ := hBase (e.symm q)
+  obtain ⟨t,ht⟩ := hBoth b
+  have hv : Incident (fun x : Bool × Fin k => virt x.1) (b,t) q := by
+    exact hb.imp (fun he => by simpa using congrArg e he) (fun he => by simpa using congrArg e he)
+  have hPos : 0 < (quotientIncidences (fun x : Bool × Fin k => virt x.1) C.toRight q).card :=
+    card_pos.mpr ⟨(b,t),mem_filter.mpr ⟨ht,hv⟩⟩
+  have hParity := (lemma529_circuit_real_parity_and_size part e left k C hSub hCirc hComp).1 q
+  change (quotientIncidences (fun x : Sym2 V => (part (endpoints x).1,part (endpoints x).2))
+    C.toLeft q).card % 2 = (quotientIncidences (fun x : Bool × Fin k => virt x.1) C.toRight q).card
+    at hParity
+  have hBound : (quotientIncidences (fun x : Sym2 V => (part (endpoints x).1,part (endpoints x).2))
+      C.toLeft q).card ≤ C.toLeft.card := card_le_card (filter_subset _ _)
+  omega
+
+
+/-- Split a reserved physical matching into the edges assigned to the
+first and second virtual families. The first is one edge. The second
+projects to the opposite edge or to the two remaining star edges. -/
+theorem lemma529_reserved_matching_split (G : SimpleGraph V) (U : I → Finset V)
+    (e : Fin 4 ≃ I) (star : Bool) (H : Finset (Sym2 V))
+    (hCover : univ.biUnion U = univ) (hG : H ⊆ G.edgeFinset)
+    (hProj : H.image (Sym2.map (ordinaryQuotient U).part) =
+      (lemma529ReservedPairs star).image (fun p => s(e p.1,e p.2)))
+    (hOne : (H ∩ ordinaryJoiningBundle G U s(e 0,e 1)).card = 1) :
+    ∃ x ∈ H, Sym2.map (ordinaryQuotient U).part x = s(e 0,e 1) ∧
+      ((H.erase x).image (Sym2.map (ordinaryQuotient U).part) =
+        if star then {s(e 0,e 2),s(e 0,e 3)} else {s(e 2,e 3)}) := by
+  let project := Sym2.map (ordinaryQuotient U).part
+  let p₀ : Sym2 I := s(e 0,e 1)
+  have hFiber : H ∩ ordinaryJoiningBundle G U p₀ = H.filter (fun x => project x = p₀) := by
+    ext x
+    simp only [ordinaryJoiningBundle,mem_inter,mem_filter,hCover,mem_univ,implies_true,true_and]
+    exact ⟨fun h => ⟨h.1,h.2.2⟩,fun h => ⟨h.1,hG h.1,h.2⟩⟩
+  have hCard : (H ∩ ordinaryJoiningBundle G U p₀).card = 1 := hOne
+  rw [hFiber] at hCard
+  obtain ⟨x,hx⟩ := card_eq_one.mp hCard
+  have hxH : x ∈ H ∧ project x = p₀ := mem_filter.mp (hx.symm ▸ mem_singleton_self x)
+  refine ⟨x,hxH.1,hxH.2,?_⟩
+  have hFiltered : H.erase x = H.filter (fun y => project y ≠ p₀) := by
+    ext y
+    simp only [mem_erase,mem_filter]
+    constructor
+    · rintro ⟨hy,hyH⟩
+      refine ⟨hyH,?_⟩
+      intro hp
+      exact hy (mem_singleton.mp (hx ▸ mem_filter.mpr ⟨hyH,hp⟩))
+    · rintro ⟨hyH,hy⟩
+      exact ⟨fun h => hy (h ▸ hxH.2),hyH⟩
+  change (H.erase x).image project = _
+  rw [hFiltered,← filter_image (p := fun b => b ≠ p₀),hProj]
+  have hPairNe (a b c d : Fin 4) (h : s(a,b) ≠ s(c,d)) :
+      s(e a,e b) ≠ s(e c,e d) := by
+    intro hp
+    rcases (Sym2.mk_eq_mk_iff (p := (e a,e b)) (q := (e c,e d))).mp hp with ha | ha
+    · exact h (Sym2.eq_iff.mpr (.inl ⟨e.injective (congrArg Prod.fst ha),
+        e.injective (congrArg Prod.snd ha)⟩))
+    · exact h (Sym2.eq_iff.mpr (.inr ⟨e.injective (congrArg Prod.fst ha),
+        e.injective (congrArg Prod.snd ha)⟩))
+  have h02 := hPairNe 0 2 0 1 (by decide)
+  have h03 := hPairNe 0 3 0 1 (by decide)
+  have h23 := hPairNe 2 3 0 1 (by decide)
+  cases star <;> simp [lemma529ReservedPairs,lemma529VirtualPairs,p₀]
+  all_goals
+    ext z
+    simp only [mem_filter,mem_insert,mem_singleton]
+    grind
 
 end OverfullWork.ChenShan
