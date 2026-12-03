@@ -2,6 +2,7 @@ module
 
 public import OverfullWork.ChenShanFanZhangProfileLift
 public import OverfullWork.ChenShanFanZhangSmallQuotient
+public import OverfullWork.ChenShanQuotientRelabel
 
 @[expose] public section
 
@@ -169,56 +170,6 @@ theorem decompose_at_zero (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E →
 section Relabel
 
 variable {Q : Type*}
-
-private def renamedEnds (ends : E → Q × Q) (φ : Q ≃ Fin 4) (e : E) : Fin 4 × Fin 4 :=
-  (φ (ends e).1, φ (ends e).2)
-
-private theorem renamed_incidence (ends : E → Q × Q) (φ : Q ≃ Fin 4) (F : Finset E) (v : Q) :
-    quotientIncidences (renamedEnds ends φ) F (φ v) = quotientIncidences ends F v := by
-  apply filter_congr
-  intro e _
-  simp [Incident, renamedEnds]
-
-private theorem renamed_admissible (ends : E → Q × Q) (label : Q → E → L)
-    (φ : Q ≃ Fin 4) (F : Finset E) (h : CutAdmissible ends label F) :
-    CutAdmissible (renamedEnds ends φ) (fun v => label (φ.symm v)) F := by
-  intro S v l
-  let T := S.map φ.symm.toEmbedding
-  have hCross : crossingCopies (renamedEnds ends φ) F S = crossingCopies ends F T := by
-    apply filter_congr
-    intro e _
-    simp [CopyCrosses,renamedEnds,T]
-  obtain ⟨w,rfl⟩ := φ.surjective v
-  simpa only [classCutCopies,hCross,renamed_incidence,Equiv.symm_apply_apply] using h T w l
-
-private theorem decomposition_of_rename (ends : E → Q × Q) (label : Q → E → L)
-    (φ : Q ≃ Fin 4) (F : Finset E)
-    (h : HasCompatibleCircuitDecomposition (renamedEnds ends φ) (fun v => label (φ.symm v)) F) :
-    HasCompatibleCircuitDecomposition ends label F := by
-  obtain ⟨k,C,hC,hCover⟩ := h
-  refine ⟨k,C,?_,hCover⟩
-  intro i
-  obtain ⟨hSub,⟨hNon,hDeg,hReach⟩,hCompat⟩ := hC i
-  let hom : quotientCopySupport (renamedEnds ends φ) (C i) →g quotientCopySupport ends (C i) := ⟨φ.symm, by
-      intro a b hab
-      obtain ⟨hne,e,he,hee⟩ := (support_adj_iff_copy _ _ _ _).mp hab
-      refine (support_adj_iff_copy _ _ _ _).mpr ⟨fun hn => hne (φ.symm.injective hn),e,he,?_⟩
-      let changeEnds := Prod.map φ.symm φ.symm
-      rcases hee with hp | hp
-      · exact Or.inl (by simpa [renamedEnds,changeEnds] using congrArg changeEnds hp)
-      · exact Or.inr (by simpa [renamedEnds,changeEnds] using congrArg changeEnds hp)⟩
-  refine ⟨hSub,⟨hNon,?_,?_⟩,?_⟩
-  · intro v hv
-    simpa only [renamed_incidence] using
-      hDeg (φ v) ((renamed_incidence ends φ (C i) v).symm ▸ hv)
-  · intro v w hv hw
-    have hr := hReach (φ v) (φ w)
-      ((renamed_incidence ends φ (C i) v).symm ▸ hv)
-      ((renamed_incidence ends φ (C i) w).symm ▸ hw)
-    simpa [hom] using hr.map hom
-  · intro v e f he hf heq
-    exact hCompat (φ v) e f ((renamed_incidence ends φ (C i) v).symm ▸ he)
-      ((renamed_incidence ends φ (C i) v).symm ▸ hf) (by simpa using heq)
 
 /-- Relabel the vertices of a four-vertex quotient so that its sole
 nonsingleton incidence vertex is zero. -/

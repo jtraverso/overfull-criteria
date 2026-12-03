@@ -1,6 +1,7 @@
 module
 
 public import OverfullWork.ChenShanFanZhangFourClassClosure
+public import OverfullWork.ChenShanQuotientDegreeFour
 
 @[expose] public section
 
@@ -36,18 +37,49 @@ private theorem circuit_card_eq_active (ends : E → Q × Q) (C : Finset E)
         simp [circuitVertices,Nat.mul_comm]
   omega
 
+/-- The partition seen after discharging a class of size three when
+a second vertex has degree six. Two blocks are digons, and the
+distinguished circuit and starting digon meet only at the root. -/
+structure ThreeClassCircuitShape (ends : E → Q × Q) (label : Q → E → E)
+    (F marked : Finset E) (v : Q) where
+  count : ℕ
+  count_eq : count = 4
+  blocks : Fin count → Finset E
+  distinguished : Fin count
+  start : Fin count
+  bad : Fin count
+  start_ne_distinguished : start ≠ distinguished
+  bad_ne_distinguished : bad ≠ distinguished
+  bad_ne_start : bad ≠ start
+  circuit : ∀ a, blocks a ⊆ F ∧ IsQuotientCircuit ends (blocks a)
+  cover : ∀ e ∈ F, ∃! a, e ∈ blocks a
+  marked_distinguished : (marked ∩ blocks distinguished).card = 2
+  marked_bad : (marked ∩ blocks bad).card = 1
+  ordinary_compatible : ∀ a, a ≠ distinguished → RespectsIncidenceClasses ends label (blocks a)
+  distinguished_compatible_away : ∀ w ≠ v, ∀ e f,
+    e ∈ quotientIncidences ends (blocks distinguished) w →
+    f ∈ quotientIncidences ends (blocks distinguished) w → label w e = label w f → e = f
+  digons : ∀ a, a ≠ distinguished → a ≠ bad → (blocks a).card = 2
+  start_incident : (quotientIncidences ends (blocks start) v).Nonempty
+  start_intersection : circuitVertices ends (blocks distinguished) ∩
+    circuitVertices ends (blocks start) ⊆ {v}
+
 /-- With classes of size three, the distinguished circuit and the good start
 have no common nonroot vertex. In a four-block partition, the remaining
-good block is a digon. Above nine copies the first good block is
-also a digon, through the discharged vertex and outside its marked class. -/
+good block is a digon. With another vertex of degree six, or with
+more than nine copies, the first good block is also a digon. -/
 theorem IsMinimalIncidenceCounterexample.three_class_copy_bound_and_digon
     {ends : E → Q × Q} {F : Finset E} {label : Q → E → E}
     (h : IsMinimalIncidenceCounterexample ends F label)
     (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
     (hOrder : Fintype.card Q ≤ 4) (v : Q) (l : E)
     (hr : ((quotientIncidences ends F v).filter (fun e => label v e = l)).card = 3) :
-    F.card ≤ 11 ∧ (9 < F.card → ∃ D ⊆ F, D.card = 2 ∧
-      IsQuotientCircuit ends D ∧ (quotientIncidences ends D v).Nonempty ∧
+    F.card ≤ 11 ∧
+      ((9 < F.card ∨ ∃ w ≠ v, 6 ≤ (quotientIncidences ends F w).card) →
+      8 ≤ F.card ∧
+      Nonempty (ThreeClassCircuitShape ends label F
+        ((quotientIncidences ends F v).filter (fun e => label v e = l)) v) ∧
+      ∃ D ⊆ F, D.card = 2 ∧ IsQuotientCircuit ends D ∧ (quotientIncidences ends D v).Nonempty ∧
       RespectsIncidenceClasses ends label D ∧
       Disjoint D ((quotientIncidences ends F v).filter (fun e => label v e = l))) := by
   let T := (quotientIncidences ends F v).filter (fun e => label v e = l)
@@ -177,22 +209,74 @@ theorem IsMinimalIncidenceCounterexample.three_class_copy_bound_and_digon
     have hSum₃ := sum_erase_add K (fun a => (C a).card) hbK
     change (∑ a ∈ J, (C a).card) + (C b).card = _ at hSum₃
     have := hUpper b
-    refine ⟨by omega,fun _ => ⟨C j,hSubF j,?_,(hC j).2.1,hjVertex,hOrd j hji,?_⟩⟩
-    · have hJ2 := R.good_block_card_le_two_of_chain_length_eq_order p hShortest hFullLength j
+    have hLower (a : Fin k) : 2 ≤ (C a).card := by
+      obtain ⟨e,he⟩ := (hC a).2.1.1
+      let w := (ends e).1
+      have hNon : (quotientIncidences ends (C a) w).Nonempty :=
+        ⟨e,mem_filter.mpr ⟨he,Or.inl rfl⟩⟩
+      have hLe := card_le_card (filter_subset (fun z => ShannonColouring.Incident ends z w) (C a))
+      change (quotientIncidences ends (C a) w).card ≤ _ at hLe
+      rwa [(hC a).2.1.2.1 w hNon] at hLe
+    have hEight : 8 ≤ F.card := by
+      rw [hTotal]
+      calc
+        _ = ∑ _a : Fin k, 2 := by simp [hk4]
+        _ ≤ _ := sum_le_sum (fun a _ => hLower a)
+    have hStartCard : (C j).card = 2 := by
+      have hJ2 := R.good_block_card_le_two_of_chain_length_eq_order p hShortest hFullLength j
         hjGood (hUse j hji)
       have hJc := circuit_card_eq_active ends _ (hLoopC j) (hC j).2.1
-      have hJL := card_le_card (filter_subset (fun z => ShannonColouring.Incident ends z v) (C j))
-      change (quotientIncidences ends (C j) v).card ≤ _ at hJL
-      rw [(hC j).2.1.2.1 v hjVertex] at hJL
-      omega
-    · exact disjoint_iff_inter_eq_empty.mpr (by simpa only [inter_comm] using hjEmpty)
+      exact Nat.le_antisymm (hJc.trans_le hJ2) (hLower j)
+    have hShape : ThreeClassCircuitShape ends label F T v := by
+      refine ⟨k,hk4,C,i,j,b,hji,hbi,hbj,fun a => ⟨hSubF a,(hC a).2.1⟩,
+        hCover,hTwo,(mem_filter.mp hb).2,hOrd,?_,?_,hjVertex,hInter⟩
+      · intro w hw e f he hf hEq
+        exact hComp i w e f he hf (by simp [dischargeIncidence,hw,hEq])
+      · intro a hai hab
+        by_cases haj : a = j
+        · rwa [haj]
+        · have haJ : a ∈ J := by simp [J,K,hai,haj,hab]
+          exact Nat.le_antisymm (hCap a haJ) (hLower a)
+    exact ⟨by omega,fun _ => ⟨hEight,⟨hShape⟩,C j,hSubF j,hStartCard,(hC j).2.1,hjVertex,
+      hOrd j hji,disjoint_iff_inter_eq_empty.mpr (by simpa only [inter_comm] using hjEmpty)⟩⟩
   · have hBound : (∑ a ∈ K, (C a).card) ≤ 4 := by
       calc
         _ ≤ ∑ _a ∈ K, 4 := sum_le_sum (fun a _ => hUpper a)
         _ ≤ 4 := by
           have hOne : K.card ≤ 1 := by omega
           simp [hOne]
-    exact ⟨by omega,fun hgt => (show False by omega).elim⟩
+    refine ⟨by omega,?_⟩
+    rintro (hgt | ⟨w,hw,hDeg⟩)
+    · omega
+    · have hZero (a : Fin k) (ha : w ∉ circuitVertices ends (C a)) :
+          (quotientIncidences ends (C a) w).card = 0 := by
+        apply card_eq_zero.mpr
+        exact not_nonempty_iff_eq_empty.mp (fun hn => ha (mem_filter.mpr ⟨mem_univ _,hn⟩))
+      have hMiss : ∃ a, (quotientIncidences ends (C a) w).card = 0 := by
+        by_cases hi : w ∈ circuitVertices ends (C i)
+        · exact ⟨j,hZero j fun hj => hw (mem_singleton.mp (hInter (mem_inter.mpr ⟨hi,hj⟩)))⟩
+        · exact ⟨i,hZero i hi⟩
+      obtain ⟨a,ha⟩ := hMiss
+      have hCount := (circuit_partition_cut_counts ends F label C hSubF hCover {w} w l).1
+      have hCross (d : Fin k) : crossingCopies ends (C d) {w} = quotientIncidences ends (C d) w :=
+        crossingCopies_singleton_eq_incident ends (C d) w (hLoopC d)
+      rw [crossingCopies_singleton_eq_incident ends F w hLoop] at hCount
+      simp only [hCross] at hCount
+      let U := (univ : Finset (Fin k)).erase a
+      have hU : U.card = k-1 := by
+        rw [show U = _ from rfl,card_erase_of_mem (mem_univ _),card_univ,Fintype.card_fin]
+      have hSum := sum_erase_add (univ : Finset (Fin k))
+        (fun d => (quotientIncidences ends (C d) w).card) (mem_univ a)
+      change (∑ d ∈ U, (quotientIncidences ends (C d) w).card) +
+        (quotientIncidences ends (C a) w).card = _ at hSum
+      have hCap : (∑ d ∈ U, (quotientIncidences ends (C d) w).card) ≤ 2*U.card := by
+        calc
+          _ ≤ ∑ _d ∈ U, 2 := sum_le_sum (fun d _ => by
+            by_cases hd : w ∈ circuitVertices ends (C d)
+            · rw [(hC d).2.1.2.1 w (mem_filter.mp hd).2]
+            · rw [hZero d hd]; decide)
+          _ = _ := by simp [Nat.mul_comm]
+      omega
 
 theorem IsMinimalIncidenceCounterexample.three_class_copy_count_le_eleven
     {ends : E → Q × Q} {F : Finset E} {label : Q → E → E}
@@ -202,31 +286,6 @@ theorem IsMinimalIncidenceCounterexample.three_class_copy_count_le_eleven
     (hr : ((quotientIncidences ends F v).filter (fun e => label v e = l)).card = 3) :
     F.card ≤ 11 :=
   (h.three_class_copy_bound_and_digon hLoop hOrder v l hr).1
-
-/-- The small-support theorem only needs the finitely many labels
-that occur on the given copies. -/
-theorem compatible_decomposition_of_order_le_three {L : Type*}
-    (ends : E → Q × Q) (label : Q → E → L) (F : Finset E)
-    (hOrder : Fintype.card Q ≤ 3)
-    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
-    (hEven : ∀ w, Even (quotientIncidences ends F w).card)
-    (hAdm : CutAdmissible ends label F) :
-    HasCompatibleCircuitDecomposition ends label F := by
-  let codes := (univ : Finset Q).biUnion (fun w => F.image (label w))
-  have hCode (w : Q) (e : E) (he : e ∈ F) : label w e ∈ codes :=
-    mem_biUnion.mpr ⟨w,mem_univ w,mem_image_of_mem _ he⟩
-  let coded (w : Q) (e : E) : ↥codes ⊕ Unit :=
-    if he : e ∈ F then Sum.inl ⟨label w e,hCode w e he⟩ else Sum.inr ()
-  have hEquiv (w : Q) (e f : E) (he : e ∈ quotientIncidences ends F w)
-      (hf : f ∈ quotientIncidences ends F w) : coded w e = coded w f ↔ label w e = label w f := by
-    simp [coded,(mem_filter.mp he).1,(mem_filter.mp hf).1,Subtype.ext_iff]
-  have hFwd : IncidenceRefines ends F coded label :=
-    fun w e f he hf => (hEquiv w e f he hf).mp
-  have hBack : IncidenceRefines ends F label coded :=
-    fun w e f he hf => (hEquiv w e f he hf).mpr
-  exact hBack.decomposition (exists_compatible_decomposition_on_small_support ends coded F univ
-    (by simpa only [card_univ] using hOrder) (fun _ _ => ⟨mem_univ _,mem_univ _⟩)
-    hLoop hEven (hFwd.cutAdmissible hAdm))
 
 /-- A size-three minimal counterexample on at most four vertices must have
 a second vertex with a repeated label. The one-vertex case uses the
@@ -258,9 +317,30 @@ theorem IsMinimalIncidenceCounterexample.exists_other_three_class
     h.2.1 h.1 (fun w _ => hUpper w) hOther 3 (Or.inl rfl) hRoot hr
     (h.three_class_copy_count_le_eleven hLoop hOrder v l hr))
 
+/-- For every marked vertex of a size-three obstruction, a compatible digon
+avoids its marked class. In particular, the copy count lies in `[8,11]`. -/
+theorem IsMinimalIncidenceCounterexample.three_class_bounds_and_unmarked_digon
+    {ends : E → Q × Q} {F : Finset E} {label : Q → E → E}
+    (h : IsMinimalIncidenceCounterexample ends F label)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
+    (hOrder : Fintype.card Q ≤ 4) (v : Q) (l : E)
+    (hr : ((quotientIncidences ends F v).filter (fun e => label v e = l)).card = 3) :
+    8 ≤ F.card ∧ F.card ≤ 11 ∧
+      Nonempty (ThreeClassCircuitShape ends label F
+        ((quotientIncidences ends F v).filter (fun e => label v e = l)) v) ∧
+      ∃ D ⊆ F, D.card = 2 ∧ IsQuotientCircuit ends D ∧ (quotientIncidences ends D v).Nonempty ∧
+      RespectsIncidenceClasses ends label D ∧
+      Disjoint D ((quotientIncidences ends F v).filter (fun e => label v e = l)) := by
+  obtain ⟨w,hw,r,hOther⟩ := h.exists_other_three_class hLoop hOrder v l hr
+  have hDeg : 6 ≤ (quotientIncidences ends F w).card := by
+    rw [h.degree_eq_twice_nontrivial_class hLoop w r (by omega),hOther]
+  obtain ⟨hUpper,h⟩ := h.three_class_copy_bound_and_digon hLoop hOrder v l hr
+  obtain ⟨hLower,hShape,hDigon⟩ := h (Or.inr ⟨w,hw,hDeg⟩)
+  exact ⟨hLower,hUpper,hShape,hDigon⟩
+
 /-- In the size-three case, a single set of marked copies records the
-only possible repeated label at each vertex. At most three vertices
-are marked because a marked vertex has degree six. -/
+only possible repeated label at each vertex. There are two or three
+marked vertices, and the discharge partition exists for each of them. -/
 theorem IsMinimalIncidenceCounterexample.three_class_incidence_marks
     {ends : E → Q × Q} {F : Finset E} {label : Q → E → E}
     (h : IsMinimalIncidenceCounterexample ends F label)
@@ -272,7 +352,9 @@ theorem IsMinimalIncidenceCounterexample.three_class_incidence_marks
       (∀ w e f, e ∈ quotientIncidences ends F w → f ∈ quotientIncidences ends F w →
         (label w e = label w f ↔ e = f ∨ (e ∈ M w ∧ f ∈ M w))) ∧
       (∀ S w, 2 * ((crossingCopies ends F S) ∩ M w).card ≤ (crossingCopies ends F S).card) ∧
-      ((univ : Finset Q).filter (fun w => (M w).Nonempty)).card ≤ 3 := by
+      2 ≤ ((univ : Finset Q).filter (fun w => (M w).Nonempty)).card ∧
+      ((univ : Finset Q).filter (fun w => (M w).Nonempty)).card ≤ 3 ∧
+      (∀ w, (M w).Nonempty → Nonempty (ThreeClassCircuitShape ends label F (M w) w)) := by
   let classCopies (w : Q) (r : E) := (quotientIncidences ends F w).filter (fun e => label w e = r)
   let selected (w : Q) : Prop := ∃ r, 2 ≤ (classCopies w r).card
   let M (w : Q) : Finset E := if hSelect : selected w then classCopies w hSelect.choose else ∅
@@ -304,7 +386,7 @@ theorem IsMinimalIncidenceCounterexample.three_class_incidence_marks
       rw [hCut]
       exact h.2.1 S w hSelect.choose
     · simp [M,hSelect]
-  refine ⟨M,hSizes,?_,hCutAll,?_⟩
+  refine ⟨M,hSizes,?_,hCutAll,?_,?_,?_⟩
   · intro w e f he hf
     constructor
     · intro hEq
@@ -325,6 +407,16 @@ theorem IsMinimalIncidenceCounterexample.three_class_incidence_marks
         · simp only [M,dite_eq_left hSelect] at he' hf'
           exact (mem_filter.mp he').2.trans (mem_filter.mp hf').2.symm
         · simp [M,hSelect] at he'
+  · obtain ⟨w,hw,r,hr'⟩ := h.exists_other_three_class hLoop hOrder v l hr
+    change (classCopies v l).card = 3 at hr
+    change (classCopies w r).card = 3 at hr'
+    have hNon (u : Q) (hu : selected u) : (M u).Nonempty := by
+      apply card_pos.mp
+      simp only [M,dite_eq_left hu,hClass u _ hu.choose_spec]
+      decide
+    apply one_lt_card.mpr
+    exact ⟨v,mem_filter.mpr ⟨mem_univ _,hNon v ⟨l,by omega⟩⟩,
+      w,mem_filter.mpr ⟨mem_univ _,hNon w ⟨r,by omega⟩⟩,hw.symm⟩
   · let A := (univ : Finset Q).filter (fun w => (M w).Nonempty)
     have hEach (w : Q) (hw : w ∈ A) : 6 ≤ (quotientIncidences ends F w).card := by
       have hCut := hCutAll {w} w
@@ -350,6 +442,14 @@ theorem IsMinimalIncidenceCounterexample.three_class_incidence_marks
     change A.card ≤ 3
     omega
 
+  · intro w hw
+    have hs : selected w := by
+      by_contra hn
+      simp [M,hn] at hw
+    have hCard : (classCopies w hs.choose).card = 3 := hClass w _ hs.choose_spec
+    simpa only [M,dite_eq_left hs] using
+      (h.three_class_bounds_and_unmarked_digon hLoop hOrder w hs.choose hCard).2.2.1
+
 /-- After the single marked-vertex cases, the remaining obstruction
 has degree at most four or classes of size three at two distinct vertices. -/
 theorem exists_minimal_degree_four_or_two_marked_vertices {L : Type*}
@@ -374,5 +474,30 @@ theorem exists_minimal_degree_four_or_two_marked_vertices {L : Type*}
     obtain ⟨w,hw,r,hr⟩ := hMin.exists_other_three_class hLoopA hOrder v l hSize
     exact Or.inr ⟨hMin.three_class_copy_count_le_eleven hLoopA hOrder v l hSize,
       hDegree,v,w,l,r,hw.symm,hSize,hr⟩
+
+/-- Degree four is fully covered. Any obstruction on at most four
+vertices reduces to the size-three case at two distinct vertices. -/
+theorem exists_minimal_two_marked_vertices_obstruction {L : Type*}
+    (ends : E → Q × Q) (F : Finset E) (label : Q → E → L)
+    (hOrder : Fintype.card Q ≤ 4)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
+    (hEven : ∀ v, Even (quotientIncidences ends F v).card) (hAdm : CutAdmissible ends label F)
+    (hBad : ¬ HasCompatibleCircuitDecomposition ends label F) :
+    ∃ A ⊆ F, ∃ c : Q → E → E, IncidenceRefines ends A c label ∧
+      IsMinimalIncidenceCounterexample ends A c ∧
+      8 ≤ A.card ∧ A.card ≤ 11 ∧ (∀ u, (quotientIncidences ends A u).card ≤ 6) ∧
+      ∃ (v w : Q) (l r : E), v ≠ w ∧
+        ((quotientIncidences ends A v).filter (fun e => c v e = l)).card = 3 ∧
+        ((quotientIncidences ends A w).filter (fun e => c w e = r)).card = 3 := by
+  obtain ⟨A,hAF,c,hRef,hMin,hCases⟩ :=
+    exists_minimal_degree_four_or_two_marked_vertices ends F label hOrder hLoop hEven hAdm hBad
+  refine ⟨A,hAF,c,hRef,hMin,?_⟩
+  rcases hCases with hFour | hMarked
+  · exact (hMin.2.2.1 (compatible_decomposition_of_order_le_four_of_degree_le_four
+      ends c A hOrder (fun e he => hLoop e (hAF he)) hMin.1 hMin.2.1 hFour)).elim
+  · obtain ⟨hUpper,hDegree,v,w,l,r,hNe,hv,hw⟩ := hMarked
+    have hLower := (hMin.three_class_bounds_and_unmarked_digon
+      (fun e he => hLoop e (hAF he)) hOrder v l hv).1
+    exact ⟨hLower,hUpper,hDegree,v,w,l,r,hNe,hv,hw⟩
 
 end OverfullWork.ChenShan
