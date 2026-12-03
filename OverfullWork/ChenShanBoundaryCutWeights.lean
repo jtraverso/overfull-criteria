@@ -92,6 +92,41 @@ theorem matching_marginals_give_cut_sum
   simp only [← hasEndpointsIn_compl,← Nat.cast_sum]
   rw [sum_mult_between G X Xᶜ (Finset.disjoint_left.mpr (fun _ hx hy => (mem_compl.mp hy) hx)),cutSize]
 
+/-- The weighted number of original joins is the actual number of copies
+between the cores. -/
+theorem matching_marginals_give_joining_sum
+    (G : MultiGraph V) (M : I → SimpleGraph V) (weight : I → ℝ)
+    (hMarg : ∀ e : Sym2 V, (∑ i, if e ∈ (M i).edgeFinset then weight i else 0) = G.mult e)
+    (A B : Finset V) (hAB : Disjoint A B) :
+    (∑ i, weight i * (((M i).between (A : Set V) (B : Set V)).edgeFinset.card : ℝ)) =
+      ((∑ x ∈ A, ∑ y ∈ B, G.mult s(x,y)) : ℝ) := by
+  simp only [edgeFinset_between_eq_filter]
+  rw [weighted_edge_count M weight G hMarg (hasEndpointsIn A B),← Nat.cast_sum,
+    sum_mult_between G A B hAB]
+  simp only [Nat.cast_sum]
+
+/-- Retaining the parity bit of the joining count never spends more than
+the original joining-copy budget. -/
+theorem boundary_pattern_weighted_joining_le
+    (G : MultiGraph V) (M : I → SimpleGraph V) (weight : I → ℝ)
+    (hWeight : ∀ i, 0 ≤ weight i)
+    (hMarg : ∀ e : Sym2 V, (∑ i, if e ∈ (M i).edgeFinset then weight i else 0) = G.mult e)
+    (A B : Finset V) (hAB : Disjoint A B) :
+    let Z := (A ∪ B)ᶜ
+    let pat := fun i => boundaryPatternOfMatching (M i) A B Z
+    (∑ P, boundaryPatternWeight pat weight P * (if P.joiningOdd then 1 else 0)) ≤
+      ((∑ x ∈ A, ∑ y ∈ B, G.mult s(x,y)) : ℝ) := by
+  intro Z pat
+  rw [sum_weighted_boundaryPattern_statistic, ← matching_marginals_give_joining_sum G M weight hMarg A B hAB]
+  apply sum_le_sum
+  intro i _
+  apply mul_le_mul_of_nonneg_left _ (hWeight i)
+  split
+  · rename_i hOdd
+    have h := (boundaryPattern_joiningOdd (M i) A B Z).mp hOdd
+    exact_mod_cast h.pos
+  · positivity
+
 set_option maxHeartbeats 650000 in
 /-- Equation (5.18). A scaled decomposition with unit marginal mass
 on each edge copy yields exactly the grouped cut count plus the
@@ -121,15 +156,29 @@ theorem boundary_pattern_weighted_cut_identity
     (fun i => boundary_compressed_cut_is_pattern_statistic (M i) A B X a b hAB hA hB
       (hPerfect i) (K i) (hSub i) (hMod i))
   have hSum := matching_marginals_give_cut_sum G M weight hMarg X
-  have hJoin : (∑ i, weight i * (J i).card) =
-      ((∑ x ∈ A, ∑ y ∈ B, G.mult s(x,y)):ℝ) := by
-    simp only [J,edgeFinset_between_eq_filter]
-    rw [weighted_edge_count M weight G hMarg (hasEndpointsIn A B),← Nat.cast_sum,
-      sum_mult_between G A B hAB]
-    simp only [Nat.cast_sum]
-  change (∑ i, weight i * (((M i).between (A : Set V) (B : Set V)).edgeFinset.card:ℝ)) =
-    ((∑ x ∈ A, ∑ y ∈ B, G.mult s(x,y)):ℝ) at hJoin
+  have hJoin := matching_marginals_give_joining_sum G M weight hMarg A B hAB
+  change (∑ i, weight i * (J i).card) = _ at hJoin
   rw [hSum,hJoin] at hEq
   simpa only [pat,Z] using hEq
+
+/-- The pattern contribution in (5.18) is dominated by the actual cut,
+since compression discards only a nonnegative joining surplus. -/
+theorem boundary_pattern_weighted_cut_le
+    (G : MultiGraph V) (M : I → SimpleGraph V) (weight : I → ℝ)
+    (hWeight : ∀ i, 0 ≤ weight i)
+    (hMarg : ∀ e : Sym2 V, (∑ i, if e ∈ (M i).edgeFinset then weight i else 0) = G.mult e)
+    (hPerfect : ∀ i x, ∃! y, (M i).Adj x y)
+    (A B X : Finset V) (a b : Bool) (hAB : Disjoint A B)
+    (hA : ∀ v ∈ A, v ∈ X ↔ a = true) (hB : ∀ v ∈ B, v ∈ X ↔ b = true) :
+    let Z := (A ∪ B)ᶜ
+    let T := (univ : Finset ↥Z).filter fun z => z.val ∈ X
+    let pat := fun i => boundaryPatternOfMatching (M i) A B Z
+    (∑ P, boundaryPatternWeight pat weight P * (boundaryPatternCut P T a b : ℝ)) ≤ G.cutSize X := by
+  intro Z T pat
+  rw [boundary_pattern_weighted_cut_identity G M weight hMarg hPerfect A B X a b hAB hA hB]
+  apply le_add_of_nonneg_right
+  split
+  · exact sub_nonneg.mpr (boundary_pattern_weighted_joining_le G M weight hWeight hMarg A B hAB)
+  · exact le_rfl
 
 end OverfullWork.ChenShan
