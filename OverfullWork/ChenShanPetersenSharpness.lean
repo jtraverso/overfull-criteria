@@ -1,5 +1,6 @@
 module
 
+public import OverfullWork.ChenShanSharpnessDefinitions
 public import Mathlib.Data.Finset.Powerset
 public import Mathlib.Data.Fintype.Powerset
 public import Mathlib.Data.Fin.Basic
@@ -12,9 +13,6 @@ import Mathlib.Tactic
 namespace OverfullWork.ChenShan.PetersenSharpness
 
 open Finset
-
-/-- The indices in each of the two pentagons, and the ends of the five spokes. -/
-abbrev Pent := Fin 5
 
 /-- The outer cycle of the Petersen graph uses index step one.
 The inner cycle uses index step two. -/
