@@ -125,7 +125,7 @@ theorem exists_boundary_odd_color_selection {Q C : Type*} [Fintype C]
   exact ⟨f,extra,hInj,hF,hExtra,hCard,(Nat.add_le_add_right hTotal _).trans_lt hReserve⟩
 
 omit [Fintype V] in
-private theorem boundary_color_union_incidence_card {Q : Type*} (G : MultiGraph V)
+theorem boundary_color_union_incidence_card {Q : Type*} (G : MultiGraph V)
     {F H : Finset (Copies G)} (hDis : Disjoint F H) (endpoints : Copies G → Q × Q) (q : Q) :
     (quotientIncidences endpoints (F ∪ H) q).card =
       (quotientIncidences endpoints F q).card + (quotientIncidences endpoints H q).card := by
