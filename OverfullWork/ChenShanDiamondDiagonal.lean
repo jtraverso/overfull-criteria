@@ -369,7 +369,8 @@ theorem exists_compatible_decomposition_of_diamond_bounded_diagonal
   simpa only [union_sdiff_of_subset hA] using combine_disjoint_compatible_decompositions
     ends label A (F \ A) disjoint_sdiff n k G C hG hC hCoverG hCoverC
 
-private theorem diamond_support_is_square_of_empty_diagonal
+/-- A diamond with an empty diagonal has square support. -/
+theorem diamond_support_is_square_of_empty_diagonal
     (ends : E → Fin 4 × Fin 4) (F : Finset E) (hSupport : IsDiamondSupport ends F)
     (hEmpty : diamondBundle ends F none = ∅) :
     IsCycleFourSupport ends F := by
