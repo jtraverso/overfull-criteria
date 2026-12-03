@@ -93,4 +93,26 @@ theorem cluster_core_degree_after_trimming
   rw [card_neighborFinset_eq_degree,hDegree,← hCore] at hPart
   omega
 
+/-- A round in which a vertex is omitted spends an exterior
+incidence. Thus the total omission load is bounded by the starting
+exterior degree and incidences exposed by trimming. -/
+theorem cluster_omission_count_telescope
+    (G N : ℕ → SimpleGraph V) (U : ℕ → Finset V) (r a s : ℕ)
+    (omitted : Fin r → Finset V) (v : V)
+    (hStep : ∀ i < r, G (i+1) ≤ G i ∧ N i ≤ G i ∧ Disjoint (G (i+1)) (N i) ∧ U (i+1) ⊆ U i)
+    (hStart : ((G 0).neighborFinset v \ U 0).card ≤ a)
+    (hDrop : (U 0).card ≤ (U r).card + s)
+    (hCharge : ∀ i, v ∈ omitted i → ((N i.val).neighborFinset v \ U i.val).Nonempty) :
+    (univ.filter (fun i => v ∈ omitted i)).card ≤ a + s := by
+  have hLoad : (univ.filter (fun i => v ∈ omitted i)).card ≤
+      ∑ i ∈ range r, ((N i).neighborFinset v \ U i).card := by
+    rw [card_filter,← Fin.sum_univ_eq_sum_range (fun i => ((N i).neighborFinset v \ U i).card) r]
+    apply sum_le_sum
+    intro i _
+    split
+    · exact card_pos.mpr (hCharge i ‹v ∈ omitted i›)
+    · exact Nat.zero_le _
+  have hTotal := cluster_exterior_degree_telescope G N U v r hStep
+  omega
+
 end OverfullWork.ChenShan

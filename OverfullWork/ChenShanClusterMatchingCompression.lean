@@ -91,7 +91,7 @@ omit [Fintype V] in
 /-- Join the internal completions of any finite family of disjoint
 cores to the prescribed matching. Every new copy is internal to
 one core. -/
-theorem assemble_cluster_matching_completion (G : MultiGraph V) (S : Q → Finset V)
+theorem cluster_matching_union_degree (G : MultiGraph V) (S : Q → Finset V)
     (hDis : Pairwise fun q r => Disjoint (S q) (S r))
     (F : Finset (Copies G)) (J : Q → Finset (Copies G))
     (hF : ∀ v, (quotientIncidences (ends G) F v).card ≤ 1)
@@ -100,9 +100,7 @@ theorem assemble_cluster_matching_completion (G : MultiGraph V) (S : Q → Finse
     (hJ : ∀ q v, v ∈ S q →
       (quotientIncidences (ends G) (J q) v).card =
         if (quotientIncidences (ends G) F v).Nonempty then 0 else 1) :
-    ∃ H : Finset (Copies G), F ⊆ H ∧
-      (∀ v, (quotientIncidences (ends G) H v).card = 1) ∧
-      ∀ e ∈ H, e ∉ F → ∃ q, (ends G e).1 ∈ S q ∧ (ends G e).2 ∈ S q := by
+    ∀ v, (quotientIncidences (ends G) (F ∪ univ.biUnion J) v).card = 1 := by
   let U := univ.biUnion J
   let H := F ∪ U
   have hU (v : V) (e : Copies G) (he : e ∈ quotientIncidences (ends G) U v) :
@@ -124,30 +122,48 @@ theorem assemble_cluster_matching_completion (G : MultiGraph V) (S : Q → Finse
     · intro he
       obtain ⟨heJ,heI⟩ := mem_filter.mp he
       exact mem_filter.mpr ⟨mem_biUnion.mpr ⟨q,mem_univ _,heJ⟩,heI⟩
-  refine ⟨H,subset_union_left,?_,?_⟩
-  · intro v
-    have hUnion : quotientIncidences (ends G) H v =
-        quotientIncidences (ends G) F v ∪ quotientIncidences (ends G) U v := by
-      simp only [H,quotientIncidences,filter_union]
-    rw [hUnion]
-    by_cases hv : ∃ q, v ∈ S q
-    · obtain ⟨q,hv⟩ := hv
-      rw [hUq q v hv]
-      by_cases hOcc : (quotientIncidences (ends G) F v).Nonempty
-      · have hZero := hJ q v hv
-        rw [ite_eq_left hOcc] at hZero
-        rw [card_eq_zero.mp hZero,union_empty]
-        exact le_antisymm (hF v) (card_pos.mpr hOcc)
-      · have hEmpty := not_nonempty_iff_eq_empty.mp hOcc
-        rw [hEmpty,empty_union]
-        simpa only [ite_eq_right hOcc] using hJ q v hv
-    · have hEmpty : quotientIncidences (ends G) U v = ∅ :=
-        eq_empty_iff_forall_notMem.mpr (fun e he => hv (let ⟨q,hv,_⟩ := hU v e he; ⟨q,hv⟩))
-      rw [hEmpty,union_empty]
-      exact hExt v (fun q h => hv ⟨q,h⟩)
-  · intro e he hn
-    obtain ⟨q,_,heq⟩ := mem_biUnion.mp ((mem_union.mp he).resolve_left hn)
-    exact ⟨q,hInternal q e heq⟩
+  intro v
+  have hUnion : quotientIncidences (ends G) H v =
+      quotientIncidences (ends G) F v ∪ quotientIncidences (ends G) U v := by
+    simp only [H,quotientIncidences,filter_union]
+  rw [hUnion]
+  by_cases hv : ∃ q, v ∈ S q
+  · obtain ⟨q,hv⟩ := hv
+    rw [hUq q v hv]
+    by_cases hOcc : (quotientIncidences (ends G) F v).Nonempty
+    · have hZero := hJ q v hv
+      rw [ite_eq_left hOcc] at hZero
+      rw [card_eq_zero.mp hZero,union_empty]
+      exact le_antisymm (hF v) (card_pos.mpr hOcc)
+    · have hEmpty := not_nonempty_iff_eq_empty.mp hOcc
+      rw [hEmpty,empty_union]
+      simpa only [ite_eq_right hOcc] using hJ q v hv
+  · have hEmpty : quotientIncidences (ends G) U v = ∅ :=
+      eq_empty_iff_forall_notMem.mpr (fun e he => hv (let ⟨q,hv,_⟩ := hU v e he; ⟨q,hv⟩))
+    rw [hEmpty,union_empty]
+    exact hExt v (fun q h => hv ⟨q,h⟩)
+
+omit [Fintype V] in
+/-- Join the internal completions of any finite family of disjoint
+cores to the prescribed matching. Every new copy is internal to
+one core. -/
+theorem assemble_cluster_matching_completion (G : MultiGraph V) (S : Q → Finset V)
+    (hDis : Pairwise fun q r => Disjoint (S q) (S r))
+    (F : Finset (Copies G)) (J : Q → Finset (Copies G))
+    (hF : ∀ v, (quotientIncidences (ends G) F v).card ≤ 1)
+    (hExt : ∀ v, (∀ q, v ∉ S q) → (quotientIncidences (ends G) F v).card = 1)
+    (hInternal : ∀ q e, e ∈ J q → (ends G e).1 ∈ S q ∧ (ends G e).2 ∈ S q)
+    (hJ : ∀ q v, v ∈ S q →
+      (quotientIncidences (ends G) (J q) v).card =
+        if (quotientIncidences (ends G) F v).Nonempty then 0 else 1) :
+    ∃ H : Finset (Copies G), F ⊆ H ∧
+      (∀ v, (quotientIncidences (ends G) H v).card = 1) ∧
+      ∀ e ∈ H, e ∉ F → ∃ q, (ends G e).1 ∈ S q ∧ (ends G e).2 ∈ S q := by
+  refine ⟨F ∪ univ.biUnion J,subset_union_left,
+    cluster_matching_union_degree G S hDis F J hF hExt hInternal hJ,?_⟩
+  intro e he hn
+  obtain ⟨q,_,heq⟩ := mem_biUnion.mp ((mem_union.mp he).resolve_left hn)
+  exact ⟨q,hInternal q e heq⟩
 
 set_option maxHeartbeats 1000000 in
 /-- Complete a prescribed matching inside finitely many ordinary
