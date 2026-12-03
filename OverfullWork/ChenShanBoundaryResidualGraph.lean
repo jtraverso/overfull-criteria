@@ -101,6 +101,31 @@ theorem boundary_residual_support_contains_unused_core {C : Type*} [Fintype C]
   obtain ⟨c,_,hc⟩ := mem_biUnion.mp he'
   exact Finset.disjoint_left.mp (hDis c) hc he
 
+/-- The union of copy-disjoint perfect matchings has one incidence
+per color at every vertex. -/
+theorem boundary_removed_vertex_incidence_card {C E W : Type*} [Fintype C]
+    (ends : E → W × W) (H : C → Finset E)
+    (hDegree : ∀ c v, (quotientIncidences ends (H c) v).card = 1)
+    (hDis : ∀ c c', c ≠ c' → Disjoint (H c) (H c')) (v : W) :
+    (quotientIncidences ends (univ.biUnion H) v).card = Fintype.card C := by
+  let inc (F : Finset E) := quotientIncidences ends F v
+  have hGone : inc (univ.biUnion H) = univ.biUnion (fun c => inc (H c)) := by
+    ext e
+    simp only [inc,quotientIncidences,mem_filter,mem_biUnion,mem_univ,true_and]
+    constructor
+    · rintro ⟨⟨c,hc⟩,he⟩
+      exact ⟨c,hc,he⟩
+    · rintro ⟨c,hc,he⟩
+      exact ⟨⟨c,hc⟩,he⟩
+  have hDisInc : (↑(univ : Finset C) : Set C).PairwiseDisjoint (fun c => inc (H c)) := by
+    intro c _ c' _ h
+    exact disjoint_of_subset_left (filter_subset _ _)
+      (disjoint_of_subset_right (filter_subset _ _) (hDis c c' h))
+  change (inc (univ.biUnion H)).card = _
+  rw [hGone,card_biUnion hDisInc]
+  change (∑ c, (quotientIncidences ends (H c) v).card) = _
+  simp [hDegree]
+
 /-- Deleting pairwise copy-disjoint perfect matchings lowers each
 vertex degree by exactly the number of deleted colors. -/
 theorem boundary_residual_regular {C : Type*} [Fintype C]
@@ -112,22 +137,8 @@ theorem boundary_residual_regular {C : Type*} [Fintype C]
   intro v
   let inc (F : Finset (Copies G)) := quotientIncidences (ends G) F v
   let gone : Finset (Copies G) := univ.biUnion H
-  have hGone : inc gone = univ.biUnion (fun c => inc (H c)) := by
-    ext e
-    simp only [inc,gone,quotientIncidences,mem_filter,mem_biUnion,mem_univ,true_and]
-    constructor
-    · rintro ⟨⟨c,hc⟩,he⟩
-      exact ⟨c,hc,he⟩
-    · rintro ⟨c,hc,he⟩
-      exact ⟨⟨c,hc⟩,he⟩
-  have hDisInc : (↑(univ : Finset C) : Set C).PairwiseDisjoint (fun c => inc (H c)) := by
-    intro c _ c' _ h
-    exact disjoint_of_subset_left (filter_subset _ _)
-      (disjoint_of_subset_right (filter_subset _ _) (hDis c c' h))
-  have hCnt : (inc gone).card = Fintype.card C := by
-    rw [hGone,card_biUnion hDisInc]
-    change (∑ c, (quotientIncidences (ends G) (H c) v).card) = _
-    simp [hDegree]
+  have hCnt : (inc gone).card = Fintype.card C :=
+    boundary_removed_vertex_incidence_card (ends G) H hDegree hDis v
   have hAll : (inc univ).card = D := by
     rw [← boundary_graph_of_copies_degree]
     have hG : boundaryGraphOfCopies G univ = G :=
