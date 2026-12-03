@@ -61,7 +61,7 @@ exterior degree as their omission budget. -/
 theorem exists_cluster_phase_restart (α γ ν τ σ : ℝ)
     (hα : 0 < α) (hαOne : α ≤ 1) (hγ : 0 < γ) (hν : 0 < ν)
     (hντ : ν ≤ τ) (hτ : τ ≤ α / 8) (hσ : 0 < σ) :
-    ∃ (ε ν' : ℝ) (n₀ : ℕ), 0 < ε ∧ 0 < ν' ∧
+    ∃ (ε ν' : ℝ) (n₀ : ℕ), 0 < ε ∧ 0 < ν' ∧ ν' ≤ σ ∧
       ∀ {V I : Type*} [Fintype V] [Fintype I] (G : SimpleGraph V) (U : I → Finset V)
         (h q a : ℕ),
       (∀ v, G.degree v = h) →
@@ -74,8 +74,8 @@ theorem exists_cluster_phase_restart (α γ ν τ σ : ℝ)
       ∃ R : ∀ i, SimpleGraph ↥(U i),
         ∃ P : ∀ i, OrdinaryReservePrefixSystem (G.induce (U i : Set V)) (R i) ε ν' σ q,
           ClusterAdaptivePhaseState U (fun i => G.induce (U i : Set V)) R ε ν' σ q 0 a P G := by
-  obtain ⟨ε,ν',n₀,hε,hν',hSystem⟩ := exists_ordinary_prefix_system α γ ν τ σ hα hαOne hγ hν hντ hτ hσ
-  refine ⟨ε,ν',n₀,hε,hν',?_⟩
+  obtain ⟨ε,ν',n₀,hε,hν',hν'σ,hSystem⟩ := exists_ordinary_prefix_system α γ ν τ σ hα hαOne hγ hν hντ hτ hσ
+  refine ⟨ε,ν',n₀,hε,hν',hν'σ,?_⟩
   intro V I _ _ G U h q a hDegree hOrder hDense hQ hError hExterior hExp
   let H (i : I) := G.induce (U i : Set V)
   have hClose (i : I) (v : ↥(U i)) : |((H i).degree v : ℝ) - h| ≤ ε * Fintype.card ↥(U i) := by
