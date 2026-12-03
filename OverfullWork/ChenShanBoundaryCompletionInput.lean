@@ -98,7 +98,7 @@ theorem concrete_boundary_core_covered_card (G : MultiGraph V) (S : Finset V)
     obtain ⟨hvS,hvF⟩ := mem_filter.mp hv
     exact ⟨⟨v,hvS⟩,mem_filter.mpr ⟨mem_univ _,hvF⟩,rfl⟩
 
-private theorem even_card_transport {W : Type*} {I J : Fintype W}
+theorem boundary_even_card_transport {W : Type*} {I J : Fintype W}
     (h : Even (@Fintype.card W I)) : Even (@Fintype.card W J) :=
   (@Fintype.card_congr W W I J (Equiv.refl W)) ▸ h
 
@@ -132,7 +132,7 @@ theorem concrete_boundary_core_completion_input {C I : Type*} [Fintype C]
     have hParity : (covered c).card % 2 = Fintype.card ↥S % 2 := by
       rw [hEq,Fintype.card_coe]
       exact hc.2
-    exact even_card_transport (even_uncovered_of_covered_parity (covered c) hParity)
+    exact boundary_even_card_transport (even_uncovered_of_covered_parity (covered c) hParity)
   · intro v
     have hEq : (univ.filter (fun c => v ∈ covered c)) =
         univ.filter (fun c => ∃ e ∈ F c, Incident (ends G) e v.val) := by
