@@ -236,7 +236,7 @@ theorem compress_auxiliary_cluster_matching {I : Type v} [Fintype I] [Nonempty I
     exact ⟨inc c,mem_map.mpr ⟨c,mem_univ _,rfl⟩,(hInc c).trans ha⟩
 
 omit [Fintype V] in
-private theorem boundaryPair_endpoints {J : Type*} (group : V → Option J) (x y : V) :
+theorem cluster_boundary_pair_endpoints {J : Type*} (group : V → Option J) (x y : V) :
     clusterBoundaryPair group (endpoints s(x,y)).1 (endpoints s(x,y)).2 ↔
       clusterBoundaryPair group x y := by
   rcases (Sym2.mk_eq_mk_iff (p := endpoints s(x,y)) (q := (x,y))).mp (endpoints_eq s(x,y)) with h | h
@@ -310,7 +310,7 @@ theorem exists_replacement_matching_of_auxiliary (α γ ν τ σ : ℝ)
     exact (mem_edgeSet (G := G)).mp (hf ▸ copy_edge_of_simple G f)
   · intro x y hxy
     rw [← mem_edgeSet,← mem_edgeSet]
-    have hb := (boundaryPair_endpoints group x y).mpr hxy
+    have hb := (cluster_boundary_pair_endpoints group x y).mpr hxy
     constructor
     · intro he
       obtain ⟨f,hf,hfe⟩ := (hN s(x,y)).mp he
