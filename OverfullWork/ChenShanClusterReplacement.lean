@@ -129,6 +129,7 @@ theorem compress_auxiliary_cluster_matching {I : Type v} [Fintype I] [Nonempty I
       (∀ v, (quotientIncidences (ends g) F v).card ≤ 1) ∧
       (∀ v ∈ Z, (quotientIncidences (ends g) F v).card = 1) ∧
       (∀ i, Even ((U i) \ boundaryColorVertices g F).card) ∧
+      (∀ e ∈ F, ∀ i, ¬ ((ends g e).1 ∈ U i ∧ (ends g e).2 ∈ U i)) ∧
       (∀ e ∈ F, e.1 ∈ H.edgeSet) ∧
       ∀ e ∈ H.edgeSet,
         clusterBoundaryPair group (endpoints e).1 (endpoints e).2 ∨
@@ -181,20 +182,21 @@ theorem compress_auxiliary_cluster_matching {I : Type v} [Fintype I] [Nonempty I
     exact hn ((hj'.symm.trans hp) ▸ hj)
   obtain ⟨D,hKD,hDC,hNew,hReal,hEven⟩ := compress_matching_with_fixed_boundary A P U C K
     hC (subset_univ _) hCore hAdded
+  have hOutside (e : Copies A) (he : e ∈ D) :
+      ¬ ∃ i, (ends A e).1 ∈ (U i : Set V) ∧ (ends A e).2 ∈ (U i : Set V) := by
+    rintro ⟨i,hx,hy⟩
+    by_cases heK : e ∈ K
+    · have hb := (mem_filter.mp heK).2
+      have hxg := hGroup i _ hx
+      have hyg := hGroup i _ hy
+      have hxZ : (ends A e).1 ∉ Z := fun h => (mem_compl.mp h) (mem_biUnion.mpr ⟨i,mem_univ _,hx⟩)
+      have hyZ : (ends A e).2 ∉ Z := fun h => (mem_compl.mp h) (mem_biUnion.mpr ⟨i,mem_univ _,hy⟩)
+      simp [clusterBoundaryPair,hxg,hyg,hxZ,hyZ] at hb
+    · have hne := (P.mem_real_iff A e).mp (hReal e he heK)
+      exact hne ((ordinaryQuotient_part U hDis i hx).trans (ordinaryQuotient_part U hDis i hy).symm)
   have hAvail (e : Copies A) (he : e ∈ D) : e.2.val < g.mult e.1 := by
-    have hOutside : ¬ ∃ i, (ends A e).1 ∈ (U i : Set V) ∧ (ends A e).2 ∈ (U i : Set V) := by
-      rintro ⟨i,hx,hy⟩
-      by_cases heK : e ∈ K
-      · have hb := (mem_filter.mp heK).2
-        have hxg := hGroup i _ hx
-        have hyg := hGroup i _ hy
-        have hxZ : (ends A e).1 ∉ Z := fun h => (mem_compl.mp h) (mem_biUnion.mpr ⟨i,mem_univ _,hx⟩)
-        have hyZ : (ends A e).2 ∉ Z := fun h => (mem_compl.mp h) (mem_biUnion.mpr ⟨i,mem_univ _,hy⟩)
-        simp [clusterBoundaryPair,hxg,hyg,hxZ,hyZ] at hb
-      · have hne := (P.mem_real_iff A e).mp (hReal e he heK)
-        exact hne ((ordinaryQuotient_part U hDis i hx).trans (ordinaryQuotient_part U hDis i hy).symm)
     have heH := copy_edge_of_simple H e
-    have hg := (completeOrdinaryCores_adj_of_not_same_core G _ hOutside).mp
+    have hg := (completeOrdinaryCores_adj_of_not_same_core G _ (hOutside e he)).mp
       (hH (edge_end_adjacency H heH))
     have heG : e.1 ∈ G.edgeSet := (endpoints_eq e.1) ▸ ((mem_edgeSet (G := G)).mpr hg)
     have hh := e.2.isLt
@@ -206,7 +208,7 @@ theorem compress_auxiliary_cluster_matching {I : Type v} [Fintype I] [Nonempty I
     rw [hlen]
     have h := card_sdiff_add_card_eq_card hKD
     omega
-  refine ⟨F,hSize,?_,?_,?_,?_,?_⟩
+  refine ⟨F,hSize,?_,?_,?_,?_,?_,?_⟩
   · intro v
     rw [hCounts]
     exact (card_le_card (filter_subset_filter _ hDC)).trans_eq (hC v)
@@ -220,6 +222,11 @@ theorem compress_auxiliary_cluster_matching {I : Type v} [Fintype I] [Nonempty I
   · intro i
     rw [hCovered]
     exact hEven i
+  · intro e he i
+    obtain ⟨c,_,rfl⟩ := mem_map.mp he
+    change ¬ ((endpoints (inc c).1).1 ∈ U i ∧ (endpoints (inc c).1).2 ∈ U i)
+    rw [hInc]
+    exact fun h => hOutside c.val c.property ⟨i,h.1,h.2⟩
   · intro e he
     obtain ⟨c,_,rfl⟩ := mem_map.mp he
     rw [hInc]
@@ -244,6 +251,128 @@ theorem cluster_boundary_pair_endpoints {J : Type*} (group : V → Option J) (x 
   · have hx := congrArg Prod.fst h
     have hy := congrArg Prod.snd h
     exact hx.symm ▸ hy.symm ▸ clusterBoundaryPair_swap group y x
+
+/-- A way to complete exterior copies through the cores, with an
+optional condition on the ambient residual for the next round. -/
+def ClusterCoreCompletion {I : Type*} (g : MultiGraph V) (U : I → Finset V)
+    (budget : ℕ) (Good : MultiGraph V → Prop) : Prop :=
+  ∀ F : Finset (Copies g), F.card ≤ budget →
+    (∀ e ∈ F, ∀ i, ¬ ((ends g e).1 ∈ U i ∧ (ends g e).2 ∈ U i)) →
+    (∀ v, (quotientIncidences (ends g) F v).card ≤ 1) →
+    (∀ v, (∀ i, v ∉ U i) → (quotientIncidences (ends g) F v).card = 1) →
+    (∀ i, Even ((U i) \ boundaryColorVertices g F).card) →
+    ∃ L : Finset (Copies g), F ⊆ L ∧
+      (∀ v, (quotientIncidences (ends g) L v).card = 1) ∧
+      (∀ e ∈ L, e ∉ F → ∃ i, (ends g e).1 ∈ U i ∧ (ends g e).2 ∈ U i) ∧
+      Good (g.subtractCopies (boundaryGraphOfCopies g L))
+
+set_option maxHeartbeats 1200000 in
+/-- Apply any valid core completion to the compressed exterior
+copies. Boundary agreement and the exterior size bound are
+independent of how the core matchings were selected. -/
+theorem exists_replacement_matching_with_core_completion
+    {I : Type*} [Fintype I] [Nonempty I] {J : Type*}
+    (G H : SimpleGraph V) (group : V → Option J) (U : I → Finset V) (index : I → J)
+    (q₀ t : ℕ) (Good : MultiGraph V → Prop)
+    (hDis : Pairwise fun i j => Disjoint (U i) (U j))
+    (hGroup : ∀ i v, v ∈ U i → group v = some (index i))
+    (hH : H ≤ completeOrdinaryCores G (fun i => (U i : Set V)))
+    (hPerfect : ∀ v, ∃! w, H.Adj v w)
+    (hBoundary : (sampledClusterBoundary H group).edgeFinset.card ≤ q₀)
+    (hExc : ((univ.biUnion U)ᶜ : Finset V).card ≤ t)
+    (hComplete : ClusterCoreCompletion (ofSimpleGraph G) U (q₀ + t + (Fintype.card I - 1)) Good) :
+    ∃ N : SimpleGraph V, N ≤ G ∧ (∀ v, ∃! w, N.Adj v w) ∧
+      (∀ x y, clusterBoundaryPair group x y → (N.Adj x y ↔ H.Adj x y)) ∧
+      (∀ e ∈ H.edgeSet, (∀ i, (endpoints e).1 ∉ U i) ∨ (∀ i, (endpoints e).2 ∉ U i) →
+        e ∈ N.edgeSet) ∧
+      (matchingExteriorEdges N univ U).card ≤ q₀ + t + (Fintype.card I - 1) ∧
+      Good ((ofSimpleGraph G).subtractCopies (ofSimpleGraph N)) := by
+  let g := ofSimpleGraph G
+  obtain ⟨F,hFsize,hF,hExt,hEven,hOutside,hFH,hFixed⟩ :=
+    compress_auxiliary_cluster_matching G H group U index hDis hGroup hH hPerfect q₀ t hBoundary hExc
+  have hZ (v : V) (hv : ∀ i, v ∉ U i) : v ∈ (univ.biUnion U)ᶜ := by simp [hv]
+  obtain ⟨L,hFL,hL,hInternal,hGood⟩ :=
+    hComplete F hFsize hOutside hF (fun v hv => hExt v (hZ v hv)) hEven
+  obtain ⟨N,hGraph,hPerfectN,hN⟩ := copy_matching_graph g L hL
+  have hIn (e : Sym2 V) (he : ∃ f ∈ F, f.1 = e) : e ∈ N.edgeSet := by
+    obtain ⟨f,hf,rfl⟩ := he
+    exact (hN _).mpr ⟨f,hFL hf,rfl⟩
+  refine ⟨N,?_,hPerfectN,?_,?_,?_,by rw [hGraph]; exact hGood⟩
+  · intro x y hxy
+    obtain ⟨f,_,hf⟩ := (hN s(x,y)).mp ((mem_edgeSet (G := N)).mpr hxy)
+    exact (mem_edgeSet (G := G)).mp (hf ▸ copy_edge_of_simple G f)
+  · intro x y hxy
+    rw [← mem_edgeSet,← mem_edgeSet]
+    have hb := (cluster_boundary_pair_endpoints group x y).mpr hxy
+    constructor
+    · intro he
+      obtain ⟨f,hf,hfe⟩ := (hN s(x,y)).mp he
+      have hfF : f ∈ F := by
+        by_contra hfF
+        obtain ⟨i,hx,hy⟩ := hInternal f hf hfF
+        have hfg : clusterBoundaryPair group (ends g f).1 (ends g f).2 := by
+          change clusterBoundaryPair group (endpoints f.1).1 (endpoints f.1).2
+          rwa [hfe]
+        change (ends g f).1 ∈ U i at hx
+        change (ends g f).2 ∈ U i at hy
+        simp [clusterBoundaryPair,hGroup i _ hx,hGroup i _ hy] at hfg
+      exact hfe ▸ hFH f hfF
+    · intro he
+      exact hIn _ (hFixed _ he (Or.inl hb))
+  · intro e he h
+    exact hIn _ (hFixed _ he (Or.inr (h.imp (hZ _) (hZ _))))
+  · refine (card_le_card (show matchingExteriorEdges N univ U ⊆ F.image Sigma.fst from ?_)).trans
+      (card_image_le.trans hFsize)
+    intro e he
+    obtain ⟨hEdge,hOutside⟩ := mem_filter.mp he
+    obtain ⟨f,hf,rfl⟩ := (hN e).mp (mem_edgeFinset.mp hEdge)
+    refine mem_image.mpr ⟨f,?_,rfl⟩
+    by_contra hfF
+    obtain ⟨i,hx,hy⟩ := hInternal f hf hfF
+    apply hOutside
+    refine ⟨i,mem_univ _,fun v hv => ?_⟩
+    rw [← endpoints_eq f.1,Sym2.mem_iff] at hv
+    exact hv.elim (fun hv => hv.symm ▸ hx) (fun hv => hv.symm ▸ hy)
+
+/-- Build the original one-round core completion from robust
+cores directly. The adaptive version can supply the same interface
+from saved prefix systems. -/
+theorem exists_static_cluster_core_completion (α γ ν τ σ : ℝ)
+    (hα : 0 < α) (hαOne : α ≤ 1) (hγ : 0 < γ) (hν : 0 < ν)
+    (hντ : ν ≤ τ) (hτ : τ ≤ α / 8) (hσ : 0 < σ) :
+    ∃ (ε : ℝ) (n₀ : ℕ), 0 < ε ∧
+      ∀ {V I : Type*} [Fintype V] [Fintype I] (G : SimpleGraph V) (U : I → Finset V)
+        (budget : ℕ) (Δ : I → ℝ) (_hDis : Pairwise fun i j => Disjoint (U i) (U j)),
+      (∀ i, n₀ ≤ (U i).card ∧ α * ((U i).card : ℝ) ≤ Δ i ∧
+        1 ≤ Δ i - γ * (U i).card ∧
+        (∀ v : ↥(U i), |((G.induce (U i : Set V)).degree v : ℝ) - Δ i| ≤ ε * (U i).card) ∧
+        KLOS.ExpandsInside (G.induce (U i : Set V)) ν τ univ ∧
+        (2 * (budget : ℕ) : ℝ) ≤ ε * (U i).card ∧
+        1 ≤ ε * (U i).card) →
+      ClusterCoreCompletion (ofSimpleGraph G) U budget (fun _ => True) := by
+  obtain ⟨ε,n₀,hε,hComplete⟩ := exists_cluster_completion_of_even_uncovered α γ ν τ σ hα hαOne
+    hγ hν hντ hτ hσ
+  refine ⟨ε,n₀,hε,?_⟩
+  intro V I _ _ G U budget Δ hDis hRobust F hFsize _ hF hExt hEven
+  let g := ofSimpleGraph G
+  have hSupport : g.supportGraph = G := by
+    ext x y
+    change 0 < (if s(x,y) ∈ G.edgeSet then 1 else 0) ↔ G.Adj x y
+    split
+    · exact iff_of_true (by decide) ((mem_edgeSet (G := G)).mp ‹s(x,y) ∈ G.edgeSet›)
+    · exact iff_of_false (by decide) (fun ha => ‹s(x,y) ∉ G.edgeSet› ((mem_edgeSet (G := G)).mpr ha))
+  obtain ⟨L,hFL,hL,hInternal⟩ := hComplete g U hDis F Δ hF hExt hEven (fun i => by
+      obtain ⟨hn,hd,hr,hDegree,hExpand,hRoom,hLoad⟩ := hRobust i
+      have hs : (F.card : ℝ) ≤ ((budget : ℕ) : ℝ) := by exact_mod_cast hFsize
+      have hDegreeEq (v : ↥(U i)) : (g.supportGraph.induce (U i : Set V)).degree v =
+          (G.induce (U i : Set V)).degree v := by
+        rw [SimpleGraph.degree,SimpleGraph.degree]
+        congr 1
+        ext w
+        simp only [mem_neighborFinset,hSupport]
+      exact ⟨hn,hd,hr,fun v => by rw [hDegreeEq]; exact hDegree v,
+        by simpa only [hSupport] using hExpand,(mul_le_mul_of_nonneg_left hs (by norm_num)).trans hRoom,hLoad⟩)
+  exact ⟨L,hFL,hL,hInternal,trivial⟩
 
 set_option maxHeartbeats 1200000 in
 /-- Complete the transferred matching in the ordinary cores. The
@@ -273,71 +402,70 @@ theorem exists_replacement_matching_of_auxiliary (α γ ν τ σ : ℝ)
         (∀ e ∈ H.edgeSet, (∀ i, (endpoints e).1 ∉ U i) ∨ (∀ i, (endpoints e).2 ∉ U i) →
           e ∈ N.edgeSet) ∧
         (matchingExteriorEdges N univ U).card ≤ q₀ + t + (Fintype.card I - 1) := by
-  obtain ⟨ε,n₀,hε,hComplete⟩ := exists_cluster_completion_of_even_uncovered α γ ν τ σ hα hαOne
+  obtain ⟨ε,n₀,hε,hComplete⟩ := exists_static_cluster_core_completion α γ ν τ σ hα hαOne
     hγ hν hντ hτ hσ
   refine ⟨ε,n₀,hε,?_⟩
   intro V I J _ _ _ G H group U index q₀ t Δ hDis hGroup hH hPerfect hBoundary hExc hRobust
-  let g := ofSimpleGraph G
-  obtain ⟨F,hFsize,hF,hExt,hEven,hFH,hFixed⟩ :=
-    compress_auxiliary_cluster_matching G H group U index hDis hGroup hH hPerfect q₀ t hBoundary hExc
-  have hZ (v : V) (hv : ∀ i, v ∉ U i) : v ∈ (univ.biUnion U)ᶜ := by
-    simp [hv]
-  have hSupport : g.supportGraph = G := by
+  obtain ⟨N,hNG,hN,hKeep,hExt,hSize,_⟩ := exists_replacement_matching_with_core_completion
+    G H group U index q₀ t (fun _ => True) hDis hGroup hH hPerfect hBoundary hExc
+    (hComplete G U (q₀ + t + (Fintype.card I - 1)) Δ hDis hRobust)
+  exact ⟨N,hNG,hN,hKeep,hExt,hSize⟩
+
+set_option maxHeartbeats 1200000 in
+/-- Build the auxiliary matching from a sample and apply the given
+core completion. All but the stated number of prescribed edges
+survive, and the residual condition is retained. -/
+theorem exists_cluster_replacement_with_core_completion
+    {I J : Type*} [Fintype I] [Nonempty I] [Fintype J]
+    (G M R : SimpleGraph V) (group : V → Option J) (U : I → Finset V) (index : I → J)
+    (q₀ t : ℕ) (Good : MultiGraph V → Prop)
+    (hI : Fintype.card I ≤ 4) (hJ : Fintype.card J ≤ 4)
+    (hMG : M ≤ G) (hRG : R ≤ G) (hM : ∀ v, ∃! w, M.Adj v w)
+    (hR : ∀ v, R.degree v ≤ 1)
+    (hSame : ∀ x y, R.Adj x y → group x = group y)
+    (hAcross : ∀ x y, R.Adj x y → (x ∉ univ.biUnion U ↔ y ∈ univ.biUnion U))
+    (hDis : Pairwise fun i j => Disjoint (U i) (U j))
+    (hGroup : ∀ i v, v ∈ U i → group v = some (index i))
+    (hFrozen : (sampledClusterBoundary M group).edgeFinset.card ≤ q₀)
+    (hExc : ((univ.biUnion U)ᶜ : Finset V).card ≤ t)
+    (hCore : ∀ i, 2 * t + 4 + 2 * q₀ < (U i).card)
+    (hNbr : ∀ j v, group v = some j → v ∉ univ.biUnion U →
+      2 * t + 4 + 2 * q₀ <
+        (G.neighborSet v ∩ ⋃ i : {i : I // index i = j}, (U i.val : Set V)).ncard)
+    (hComplete : ClusterCoreCompletion (ofSimpleGraph G) U (q₀ + t + (Fintype.card I - 1)) Good) :
+    ∃ N : SimpleGraph V, N ≤ G ∧ (∀ v, ∃! w, N.Adj v w) ∧
+      (∀ x y, clusterBoundaryPair group x y → (N.Adj x y ↔ M.Adj x y)) ∧
+      (R.edgeFinset \ N.edgeFinset).card ≤ 2 * q₀ + 4 * 135720 ∧
+      (matchingExteriorEdges N univ U).card ≤ q₀ + t + (Fintype.card I - 1) ∧
+      Good ((ofSimpleGraph G).subtractCopies (ofSimpleGraph N)) := by
+  have hUnion : (↑(univ.biUnion U) : Set V) = ⋃ i, (U i : Set V) := by
+    ext v
+    simp
+  obtain ⟨H,hH,hPerfect,hKeep,hLost⟩ :=
+    exists_cluster_auxiliary_matching_of_original_cores G M R group index
+      (fun i => (U i : Set V)) q₀ t hI hJ hMG hRG hM hR hSame
+      (fun x y hxy => by simpa only [← hUnion,mem_coe] using hAcross x y hxy)
+      hGroup (fun i j hij => by simpa only [disjoint_coe] using hDis hij) hFrozen
+      (by simpa only [← hUnion,← coe_compl,Set.ncard_coe_finset] using hExc)
+      (fun i => by simpa only [Set.ncard_coe_finset] using hCore i)
+      (fun j v hg hv => hNbr j v hg (by simpa only [← hUnion,mem_coe] using hv))
+  have hSampleEq : sampledClusterBoundary H group = sampledClusterBoundary M group := by
     ext x y
-    change 0 < (if s(x,y) ∈ G.edgeSet then 1 else 0) ↔ G.Adj x y
-    split
-    · exact iff_of_true (by decide) ((mem_edgeSet (G := G)).mp ‹s(x,y) ∈ G.edgeSet›)
-    · exact iff_of_false (by decide) (fun ha => ‹s(x,y) ∉ G.edgeSet› ((mem_edgeSet (G := G)).mpr ha))
-  obtain ⟨L,hFL,hL,hInternal⟩ := hComplete g U hDis F Δ hF
-    (fun v hv => hExt v (hZ v hv)) hEven (fun i => by
-      obtain ⟨hn,hd,hr,hDegree,hExpand,hRoom,hLoad⟩ := hRobust i
-      have hs : (F.card : ℝ) ≤ ((q₀ + t + (Fintype.card I - 1) : ℕ) : ℝ) := by exact_mod_cast hFsize
-      have hDegreeEq (v : ↥(U i)) : (g.supportGraph.induce (U i : Set V)).degree v =
-          (G.induce (U i : Set V)).degree v := by
-        rw [SimpleGraph.degree,SimpleGraph.degree]
-        congr 1
-        ext w
-        simp only [mem_neighborFinset,hSupport]
-      exact ⟨hn,hd,hr,fun v => by rw [hDegreeEq]; exact hDegree v,
-        by simpa only [hSupport] using hExpand,(mul_le_mul_of_nonneg_left hs (by norm_num)).trans hRoom,hLoad⟩)
-  obtain ⟨N,_,hPerfectN,hN⟩ := copy_matching_graph g L hL
-  have hIn (e : Sym2 V) (he : ∃ f ∈ F, f.1 = e) : e ∈ N.edgeSet := by
-    obtain ⟨f,hf,rfl⟩ := he
-    exact (hN _).mpr ⟨f,hFL hf,rfl⟩
-  refine ⟨N,?_,hPerfectN,?_,?_,?_⟩
-  · intro x y hxy
-    obtain ⟨f,_,hf⟩ := (hN s(x,y)).mp ((mem_edgeSet (G := N)).mpr hxy)
-    exact (mem_edgeSet (G := G)).mp (hf ▸ copy_edge_of_simple G f)
-  · intro x y hxy
-    rw [← mem_edgeSet,← mem_edgeSet]
-    have hb := (cluster_boundary_pair_endpoints group x y).mpr hxy
-    constructor
-    · intro he
-      obtain ⟨f,hf,hfe⟩ := (hN s(x,y)).mp he
-      have hfF : f ∈ F := by
-        by_contra hfF
-        obtain ⟨i,hx,hy⟩ := hInternal f hf hfF
-        have hfg : clusterBoundaryPair group (ends g f).1 (ends g f).2 := by
-          change clusterBoundaryPair group (endpoints f.1).1 (endpoints f.1).2
-          rwa [hfe]
-        simp [clusterBoundaryPair,hGroup i _ hx,hGroup i _ hy] at hfg
-      exact hfe ▸ hFH f hfF
-    · intro he
-      exact hIn _ (hFixed _ he (Or.inl hb))
-  · intro e he h
-    exact hIn _ (hFixed _ he (Or.inr (h.imp (hZ _) (hZ _))))
-  · refine (card_le_card (show matchingExteriorEdges N univ U ⊆ F.image Sigma.fst from ?_)).trans
-      (card_image_le.trans hFsize)
-    intro e he
-    obtain ⟨hEdge,hOutside⟩ := mem_filter.mp he
-    obtain ⟨f,hf,rfl⟩ := (hN e).mp (mem_edgeFinset.mp hEdge)
-    refine mem_image.mpr ⟨f,?_,rfl⟩
-    by_contra hfF
-    obtain ⟨i,hx,hy⟩ := hInternal f hf hfF
-    apply hOutside
-    refine ⟨i,mem_univ _,fun v hv => ?_⟩
-    rw [← endpoints_eq f.1,Sym2.mem_iff] at hv
-    exact hv.elim (fun hv => hv.symm ▸ hx) (fun hv => hv.symm ▸ hy)
+    change H.Adj x y ∧ clusterBoundaryPair group x y ↔ M.Adj x y ∧ clusterBoundaryPair group x y
+    exact ⟨fun ⟨he,hb⟩ => ⟨(hKeep x y hb).mp he,hb⟩,fun ⟨he,hb⟩ => ⟨(hKeep x y hb).mpr he,hb⟩⟩
+  obtain ⟨N,hNG,hPerfectN,hKeepN,hExt,hSize,hGood⟩ := exists_replacement_matching_with_core_completion
+    G H group U index q₀ t Good hDis hGroup hH hPerfect (hSampleEq.symm ▸ hFrozen) hExc hComplete
+  refine ⟨N,hNG,hPerfectN,fun x y hb => (hKeepN x y hb).trans (hKeep x y hb),?_,hSize,hGood⟩
+  refine (card_le_card (show R.edgeFinset \ N.edgeFinset ⊆ R.edgeFinset \ H.edgeFinset from ?_)).trans hLost
+  intro e he
+  obtain ⟨heR,heN⟩ := mem_sdiff.mp he
+  refine mem_sdiff.mpr ⟨heR,fun heH => heN (mem_edgeFinset.mpr (hExt e (mem_edgeFinset.mp heH) ?_))⟩
+  have hFrom := hAcross _ _ (edge_end_adjacency R (mem_edgeFinset.mp heR))
+  have hOutside (v : V) (hv : v ∉ univ.biUnion U) (i : I) : v ∉ U i :=
+    fun hu => hv (mem_biUnion.mpr ⟨i,mem_univ _,hu⟩)
+  by_cases hx : (endpoints e).1 ∈ univ.biUnion U
+  · exact Or.inr (hOutside _ (fun hy => (hFrom.mpr hy) hx))
+  · exact Or.inl (hOutside _ hx)
 
 set_option maxHeartbeats 1200000 in
 /-- Starting from the sampled matching, build a replacement in the
@@ -373,39 +501,16 @@ theorem exists_cluster_replacement_retaining_prescribed (α γ ν τ σ : ℝ)
         (∀ x y, clusterBoundaryPair group x y → (N.Adj x y ↔ M.Adj x y)) ∧
         (R.edgeFinset \ N.edgeFinset).card ≤ 2 * q₀ + 4 * 135720 ∧
         (matchingExteriorEdges N univ U).card ≤ q₀ + t + (Fintype.card I - 1) := by
-  obtain ⟨ε,n₀,hε,hComplete⟩ := exists_replacement_matching_of_auxiliary α γ ν τ σ hα hαOne
+  obtain ⟨ε,n₀,hε,hComplete⟩ := exists_static_cluster_core_completion α γ ν τ σ hα hαOne
     hγ hν hντ hτ hσ
   refine ⟨ε,n₀,hε,?_⟩
   intro V I J _ _ _ _ G M R group U index q₀ t Δ hI hJ hMG hRG hM hR hSame hAcross
     hDis hGroup hFrozen hExc hCore hNbr hRobust
-  have hUnion : (↑(univ.biUnion U) : Set V) = ⋃ i, (U i : Set V) := by
-    ext v
-    simp
-  obtain ⟨H,hH,hPerfect,hKeep,hLost⟩ :=
-    exists_cluster_auxiliary_matching_of_original_cores G M R group index
-      (fun i => (U i : Set V)) q₀ t hI hJ hMG hRG hM hR hSame
-      (fun x y hxy => by simpa only [← hUnion,mem_coe] using hAcross x y hxy)
-      hGroup (fun i j hij => by simpa only [disjoint_coe] using hDis hij) hFrozen
-      (by simpa only [← hUnion,← coe_compl,Set.ncard_coe_finset] using hExc)
-      (fun i => by simpa only [Set.ncard_coe_finset] using hCore i)
-      (fun j v hg hv => hNbr j v hg (by simpa only [← hUnion,mem_coe] using hv))
-  have hSampleEq : sampledClusterBoundary H group = sampledClusterBoundary M group := by
-    ext x y
-    change H.Adj x y ∧ clusterBoundaryPair group x y ↔ M.Adj x y ∧ clusterBoundaryPair group x y
-    exact ⟨fun ⟨he,hb⟩ => ⟨(hKeep x y hb).mp he,hb⟩,fun ⟨he,hb⟩ => ⟨(hKeep x y hb).mpr he,hb⟩⟩
-  obtain ⟨N,hNG,hPerfectN,hKeepN,hExt,hSize⟩ := hComplete G H group U index q₀ t Δ hDis hGroup
-    hH hPerfect (hSampleEq.symm ▸ hFrozen) hExc hRobust
-  refine ⟨N,hNG,hPerfectN,fun x y hb => (hKeepN x y hb).trans (hKeep x y hb),?_,hSize⟩
-  refine (card_le_card (show R.edgeFinset \ N.edgeFinset ⊆ R.edgeFinset \ H.edgeFinset from ?_)).trans hLost
-  intro e he
-  obtain ⟨heR,heN⟩ := mem_sdiff.mp he
-  refine mem_sdiff.mpr ⟨heR,fun heH => heN (mem_edgeFinset.mpr (hExt e (mem_edgeFinset.mp heH) ?_))⟩
-  have hFrom := hAcross _ _ (edge_end_adjacency R (mem_edgeFinset.mp heR))
-  have hOutside (v : V) (hv : v ∉ univ.biUnion U) (i : I) : v ∉ U i :=
-    fun hu => hv (mem_biUnion.mpr ⟨i,mem_univ _,hu⟩)
-  by_cases hx : (endpoints e).1 ∈ univ.biUnion U
-  · exact Or.inr (hOutside _ (fun hy => (hFrom.mpr hy) hx))
-  · exact Or.inl (hOutside _ hx)
+  obtain ⟨N,hNG,hN,hKeep,hLoss,hSize,_⟩ :=
+    exists_cluster_replacement_with_core_completion G M R group U index q₀ t (fun _ => True)
+      hI hJ hMG hRG hM hR hSame hAcross hDis hGroup hFrozen hExc hCore hNbr
+      (hComplete G U (q₀ + t + (Fintype.card I - 1)) Δ hDis hRobust)
+  exact ⟨N,hNG,hN,hKeep,hLoss,hSize⟩
 
 /-- Every edge crossing a tested cut is part of the protected boundary. -/
 theorem cluster_test_crossing_is_boundary {J : Type*} [Fintype J] (group : V → Option J)
