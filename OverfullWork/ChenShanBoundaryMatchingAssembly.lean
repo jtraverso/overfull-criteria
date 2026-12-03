@@ -10,7 +10,7 @@ namespace OverfullWork.ChenShan
 open Finset ShannonColouring
 open scoped Classical
 
-private theorem assemble_boundary_placements {J C E V : Type*}
+theorem assemble_boundary_placements {J C E V : Type*} [DecidableEq E]
     (bundles : Finset J) (colors : J → Finset C) (copies : J → Finset E)
     (ends : E → V × V) (base : C → Finset E)
     (place : ∀ j : ↥bundles, ↥(colors j.val) ↪ ↥(copies j.val))

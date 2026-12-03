@@ -1,6 +1,7 @@
 module
 
 public import OverfullWork.ChenShanBoundarySelectedColors
+public import Mathlib.Data.Finset.Sum
 
 @[expose] public section
 
@@ -171,6 +172,87 @@ theorem boundary_odd_assemble_selected_colors {Q C : Type*} [Fintype C]
     rw [hUsed,card_union_of_disjoint hUsedDis,hPc] at hPaths
     rw [hUnused]
     omega
+
+/-- With even parts, keep the colors meeting exceptional vertices
+and add one empty color for each position in the extra palette. -/
+theorem boundary_even_assemble_selected_colors {Q C : Type*} [Fintype C]
+    (P : QuotientParts V Q) (G : MultiGraph V) (F : C → Finset (Copies G))
+    (Z : Finset V) (r b : ℕ)
+    (hSub : ∀ c, F c ⊆ P.real G)
+    (hCover : ∀ e, e ∈ P.real G ↔ ∃! c, e ∈ F c)
+    (hMatch : ∀ c v, (quotientIncidences (ends G) (F c) v).card ≤ 1)
+    (hSize : ∀ c, (F c).card ≤ 4)
+    (hParity : ∀ c q, (quotientIncidences (fun e => (P.part (ends G e).1,P.part (ends G e).2))
+        (F c) q).card % 2 = 0)
+    (hExterior : ∀ v ∈ Z, crossingIncidence G (P.shore {P.part v}) v ≤ b) :
+    let affected := (univ : Finset C).filter (fun c => ∃ v ∈ Z, v ∈ boundaryColorVertices G (F c))
+    let selected := affected.disjSum (univ : Finset (Fin r))
+    let unused := univ \ affected
+    let H : C ⊕ Fin r → Finset (Copies G) := Sum.elim F (fun _ => ∅)
+    (∀ c, H c ⊆ P.real G) ∧
+    (∀ c v, (quotientIncidences (ends G) (H c) v).card ≤ 1) ∧
+    (∀ c, (boundaryColorVertices G (H c)).card ≤ 16) ∧
+    (∀ c q, (quotientIncidences (fun e => (P.part (ends G e).1,P.part (ends G e).2))
+        (H c) q).card % 2 = 0) ∧
+    (∀ c ∈ selected, ∀ d ∈ selected, c ≠ d → Disjoint (H c) (H d)) ∧
+    (∀ c ∈ unused, ∀ v ∈ Z, v ∉ boundaryColorVertices G (F c)) ∧
+    (∀ c ∈ selected, ∀ d ∈ unused, Disjoint (H c) (F d)) ∧
+    (selected.biUnion H ∪ unused.biUnion F = P.real G) ∧
+    selected.card ≤ Z.card * b + r := by
+  intro affected selected unused H
+  have hBaseDis (c d : C) (h : c ≠ d) : Disjoint (F c) (F d) := by
+    apply Finset.disjoint_left.mpr
+    intro e he he'
+    exact h (((hCover e).mp (hSub c he)).unique he he')
+  have hSubH (c : C ⊕ Fin r) : H c ⊆ P.real G := by
+    cases c with
+    | inl c => exact hSub c
+    | inr _ => exact empty_subset _
+  refine ⟨hSubH,?_,?_,?_,?_,?_,?_,?_,?_⟩
+  · intro c v
+    cases c with
+    | inl c => exact hMatch c v
+    | inr _ => simp [H,quotientIncidences]
+  · intro c
+    cases c with
+    | inl c => exact (boundaryColorVertices_card_le G (F c)).trans (by have := hSize c; omega)
+    | inr _ => simp [H,boundaryColorVertices]
+  · intro c q
+    cases c with
+    | inl c => exact hParity c q
+    | inr _ => simp [H,quotientIncidences]
+  · intro c _ d _ hcd
+    cases c <;> cases d
+    · exact hBaseDis _ _ (fun h => hcd (congrArg Sum.inl h))
+    · exact disjoint_empty_right _
+    · exact disjoint_empty_left _
+    · exact disjoint_empty_left _
+  · intro c hc v hv hi
+    exact (mem_sdiff.mp hc).2 (mem_filter.mpr ⟨mem_univ _,v,hv,hi⟩)
+  · intro c hc d hd
+    cases c with
+    | inr _ => exact disjoint_empty_left _
+    | inl c =>
+      exact hBaseDis c d (fun e => (mem_sdiff.mp hd).2 (e ▸ inl_mem_disjSum.mp hc))
+  · apply subset_antisymm
+    · intro e he
+      rcases mem_union.mp he with he | he
+      · obtain ⟨c,_,he⟩ := mem_biUnion.mp he
+        exact hSubH c he
+      · obtain ⟨c,_,he⟩ := mem_biUnion.mp he
+        exact hSub c he
+    · intro e he
+      obtain ⟨c,hc,_⟩ := (hCover e).mp he
+      by_cases ha : c ∈ affected
+      · exact mem_union_left _ (mem_biUnion.mpr ⟨.inl c,inl_mem_disjSum.mpr ha,hc⟩)
+      · exact mem_union_right _ (mem_biUnion.mpr ⟨c,mem_sdiff.mpr ⟨mem_univ _,ha⟩,hc⟩)
+  · have hEq : affected = univ.filter (fun c => ∃ v ∈ Z, ∃ e ∈ F c, Incident (ends G) e v) := by
+      ext c
+      simp [affected,mem_boundaryColorVertices,quotientIncidences,Finset.nonempty_def]
+    change (affected.disjSum (univ : Finset (Fin r))).card ≤ _
+    rw [card_disjSum,card_univ,Fintype.card_fin,hEq]
+    exact Nat.add_le_add_right ((quotient_matchings_touching_card_le P G F hSub hCover Z).trans
+      (by simpa using sum_le_sum hExterior)) _
 
 /-- A crossing class avoiding the exceptional vertices lies between
 the two old cores. Its size is one for a path and zero or two for a

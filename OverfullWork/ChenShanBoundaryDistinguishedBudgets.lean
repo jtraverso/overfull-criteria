@@ -12,6 +12,40 @@ open scoped Classical
 
 variable {V : Type*} [Fintype V]
 
+theorem QuotientParts.mem_real_iff {Q : Type*} (P : QuotientParts V Q)
+    (G : MultiGraph V) (e : Copies G) :
+    e ∈ P.real G ↔ P.part (ends G e).1 ≠ P.part (ends G e).2 := by
+  simp [QuotientParts.real]
+
+/-- A copy from the assigned bundle of an unpaired vertex stays
+inside the distinguished part containing that vertex. -/
+theorem distinguished_bundle_copy_not_crossing (G : MultiGraph V) (A B : Finset V) (hAB : Disjoint A B)
+    (p : BoundaryPattern ↥((A ∪ B)ᶜ : Finset V)) (z : ↥((A ∪ B)ᶜ : Finset V))
+    (hUnpaired : ¬ ∃ q ∈ p.internalPairs, z ∈ q.val)
+    (e : Copies G) (he : e ∈ boundaryResourceCopies G A B (.inr (z,p.assignedSecond z))) :
+    e ∉ (distinguishedBoundaryQuotient A B p).real G := by
+  let P := distinguishedBoundaryQuotient A B p
+  let w := boundaryCoreEndpoint G A B e
+  obtain ⟨hw,hEnds⟩ := boundary_bundle_copy_shape G A B z (p.assignedSecond z) e he
+  have hZ : P.part w = P.part z.val := by
+    have h := distinguished_boundary_part_unpaired A B p z hUnpaired
+    change distinguishedBoundaryPart A B p w = distinguishedBoundaryPart A B p z.val
+    cases hd : p.assignedSecond z
+    · have hwA : w ∈ A := by simpa only [hd,Bool.false_eq_true,ite_false] using hw
+      rw [h]
+      simpa only [hd,Bool.false_eq_true,ite_false] using distinguished_boundary_part_first A B p hwA
+    · have hwB : w ∈ B := by simpa only [hd,ite_true] using hw
+      have hB : B.Nonempty := ⟨w,hwB⟩
+      rw [h]
+      simpa only [hd,ite_true,dite_eq_left hB] using distinguished_boundary_part_second A B hAB p hwB
+  intro hr
+  have hDiff := (P.mem_real_iff G e).mp hr
+  rcases hEnds with hs | hs
+  · exact hDiff ((congrArg (P.part ∘ Prod.fst) hs).trans
+      (hZ.symm.trans (congrArg (P.part ∘ Prod.snd) hs).symm))
+  · exact hDiff ((congrArg (P.part ∘ Prod.fst) hs).trans
+      (hZ.trans (congrArg (P.part ∘ Prod.snd) hs).symm))
+
 set_option maxHeartbeats 550000 in
 /-- Each exceptional vertex has a distinguished requested resource.
 Every copy of that resource is incident with the vertex and stays
