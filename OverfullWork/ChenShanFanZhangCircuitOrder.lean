@@ -19,7 +19,7 @@ inductive CopyRoute (ends : E → Q × Q) : Q → List (E × Q) → Q → Prop w
       (hEnds : ends e = (a,b) ∨ ends e = (b,a)) (hTail : CopyRoute ends b steps z) :
       CopyRoute ends a ((e,b) :: steps) z
 
-private theorem support_adj_iff_copy (ends : E → Q × Q) (F : Finset E) (a b : Q) :
+theorem support_adj_iff_copy (ends : E → Q × Q) (F : Finset E) (a b : Q) :
     (quotientCopySupport ends F).Adj a b ↔
       a ≠ b ∧ ∃ e ∈ F, ends e = (a,b) ∨ ends e = (b,a) := by
   rw [quotientCopySupport,fromEdgeSet_adj]
@@ -875,6 +875,46 @@ private theorem CopyRoute.reachable_arrivals {ends : E → Q × Q} {a b : Q} {W 
       have hAdj := (support_adj_iff_copy ends D a z).mpr ⟨hNe,e,hE,he⟩
       exact hAdj.reachable.trans (ih (fun x hx => hD x (List.mem_cons_of_mem _ hx)) hv)
 
+/-- A closed route with distinct arrivals and distinct copies gives a
+circuit on those copies. Its degree at each vertex is twice its arrival count. -/
+theorem CopyRoute.closed_circuit {ends : E → Q × Q} {v : Q} {R : List (E × Q)}
+    (hRoute : CopyRoute ends v R v) (hNon : R ≠ [])
+    (hCopies : (R.map Prod.fst).Nodup) (hArrivals : (R.map Prod.snd).Nodup)
+    (hDLoop : ∀ e ∈ (R.map Prod.fst).toFinset, (ends e).1 ≠ (ends e).2) :
+    IsQuotientCircuit ends (R.map Prod.fst).toFinset ∧
+      ∀ a, (quotientIncidences ends (R.map Prod.fst).toFinset a).card =
+        2 * List.count a (R.map Prod.snd) := by
+  let D := (R.map Prod.fst).toFinset
+  have hDeg (a : Q) : (quotientIncidences ends D a).card = 2 * List.count a (R.map Prod.snd) := by
+    have hCount := hRoute.incidence_count
+      (fun p hp => hDLoop p.1 (List.mem_toFinset.mpr (List.mem_map.mpr ⟨p,hp,rfl⟩))) a
+    rw [show (quotientIncidences ends D a).card =
+      List.countP (fun e => decide (Incident ends e a)) (R.map Prod.fst) from hCopies.card_eq_countP]
+    rw [List.count_eq_countP,List.countP_map,List.countP_map]
+    change R.countP (fun p => decide (Incident ends p.1 a)) =
+      2 * R.countP (fun p => decide (p.2 = a))
+    change R.countP (fun p => decide (Incident ends p.1 a)) + (if v = a then 1 else 0) =
+      2 * R.countP (fun p => decide (p.2 = a)) + (if v = a then 1 else 0) at hCount
+    omega
+  have hReach (x : Q) (hx : (quotientIncidences ends D x).Nonempty) :
+      (quotientCopySupport ends D).Reachable v x := by
+    obtain ⟨a,ha⟩ := hx
+    obtain ⟨haD,hax⟩ := mem_filter.mp ha
+    have hh := hRoute.endpoints_mem a (List.mem_toFinset.mp haD)
+    have hV : x ∈ v :: R.map Prod.snd := hax.elim (fun he => he ▸ hh.1) (fun he => he ▸ hh.2)
+    exact hRoute.reachable_arrivals D (fun a ha => List.mem_toFinset.mpr ha) hDLoop x hV
+  have hNonD : D.Nonempty := by
+    obtain ⟨p,T,rfl⟩ := List.exists_cons_of_ne_nil hNon
+    exact ⟨p.1,List.mem_toFinset.mpr List.mem_cons_self⟩
+  refine ⟨⟨hNonD,?_,?_⟩, hDeg⟩
+  · intro a ha
+    change (quotientIncidences ends D a).card = 2
+    have hPos : 0 < (quotientIncidences ends D a).card := card_pos.mpr ha
+    have hCap := List.nodup_iff_count_le_one.mp hArrivals a
+    rw [hDeg] at hPos ⊢
+    omega
+  · exact fun a b ha hb => (hReach a ha).symm.trans (hReach b hb)
+
 /-- Every nonempty even loopless family has a circuit on its original
 copies. This also handles the case of two parallel copies. -/
 theorem exists_quotient_circuit_of_even [Fintype Q]
@@ -896,31 +936,6 @@ theorem exists_quotient_circuit_of_even [Fintype Q]
     · obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hm
       exact (mem_erase.mp (hRest p hp)).2
   have hDLoop (x : E) (hx : x ∈ D) : (ends x).1 ≠ (ends x).2 := hLoop x (hD hx)
-  have hDeg (a : Q) : (quotientIncidences ends D a).card = 2 * List.count a (R.map Prod.snd) := by
-    have hCount := hRoute.incidence_count
-      (fun p hp => hDLoop p.1 (List.mem_toFinset.mpr (List.mem_map.mpr ⟨p,hp,rfl⟩))) a
-    rw [show (quotientIncidences ends D a).card =
-      List.countP (fun e => decide (Incident ends e a)) (R.map Prod.fst) from hCopies.card_eq_countP]
-    rw [List.count_eq_countP,List.countP_map,List.countP_map]
-    change R.countP (fun p => decide (Incident ends p.1 a)) =
-      2 * R.countP (fun p => decide (p.2 = a))
-    change R.countP (fun p => decide (Incident ends p.1 a)) + (if v = a then 1 else 0) =
-      2 * R.countP (fun p => decide (p.2 = a)) + (if v = a then 1 else 0) at hCount
-    omega
-  have hReach (x : Q) (hx : (quotientIncidences ends D x).Nonempty) :
-      (quotientCopySupport ends D).Reachable v x := by
-    obtain ⟨a,ha⟩ := hx
-    obtain ⟨haD,hax⟩ := mem_filter.mp ha
-    have hh := hRoute.endpoints_mem a (List.mem_toFinset.mp haD)
-    have hV : x ∈ v :: R.map Prod.snd := hax.elim (fun he => he ▸ hh.1) (fun he => he ▸ hh.2)
-    exact hRoute.reachable_arrivals D (fun a ha => List.mem_toFinset.mpr ha) hDLoop x hV
-  refine ⟨D,hD,⟨e,List.mem_toFinset.mpr List.mem_cons_self⟩,?_,?_⟩
-  · intro a ha
-    have hPos := card_pos.mpr ha
-    have hN : (R.map Prod.snd).Nodup := hArrivals
-    have hCap := List.nodup_iff_count_le_one.mp hN a
-    have := hDeg a
-    omega
-  · exact fun a b ha hb => (hReach a ha).symm.trans (hReach b hb)
+  exact ⟨D,hD,(hRoute.closed_circuit (by simp) hCopies hArrivals hDLoop).1⟩
 
 end OverfullWork.ChenShan
