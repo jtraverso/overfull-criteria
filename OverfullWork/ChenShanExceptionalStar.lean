@@ -54,7 +54,7 @@ theorem exceptional_star_odd_cut_is_test (U : I → Finset V)
     (hNear : (∑ i, min (ordinaryCoreShore (U i) X).card (ordinaryCoreShore (U i) X)ᶜ.card) ≤ 1) :
     X ∈ clusterCutTests (exceptionalStarCoreLabel U) ∨
       ∃ Y ∈ clusterCutTests (exceptionalStarCoreLabel U),
-        Even Y.card ∧ ∃ v, X = toggleCutVertex Y v := by
+        Even Y.card ∧ ∃ v ∈ univ.biUnion U, X = toggleCutVertex Y v := by
   let label := exceptionalStarCoreLabel U
   let A := univ.filter (fun i => coreMajorityIn (U i) X)
   let B := X.filter (fun v => label v = none)
@@ -109,7 +109,14 @@ theorem exceptional_star_odd_cut_is_test (U : I → Finset V)
       by_cases hvY : v ∈ Y <;> by_cases he : w = v <;>
         simp [toggleCutVertex,hvY,he,mem_symmDiff]
     have hEq : X = toggleCutVertex Y v := by rw [hFlip,← hv,hXY]
-    refine Or.inr ⟨Y,hY,?_,v,hEq⟩
+    have hvMinor := hSub (show v ∈ W by simp [hv])
+    obtain ⟨i,hi,hvi⟩ := mem_biUnion.mp hvMinor
+    have hvCore : v ∈ U i := by
+      unfold coreMinority at hvi
+      split at hvi
+      · exact sdiff_subset hvi
+      · exact inter_subset_left hvi
+    refine Or.inr ⟨Y,hY,?_,v,mem_biUnion.mpr ⟨i,hi,hvCore⟩,hEq⟩
     by_contra! hNot
     have ho := Nat.not_even_iff_odd.mp hNot
     rw [hEq,toggleCutVertex] at hOdd
@@ -258,7 +265,7 @@ theorem lemma525_with_core_completion [Nonempty I]
     apply (matchingCutFailure_iff_subtract g M h (by omega) hMS X).mp
     unfold matchingCutFailure at hB ⊢
     omega
-  rcases exceptional_star_odd_cut_is_test U hDis X ho hNear with hX | ⟨Y,hY,hEven,w,rfl⟩
+  rcases exceptional_star_odd_cut_is_test U hDis X ho hNear with hX | ⟨Y,hY,hEven,w,_,rfl⟩
   · exact (not_lt_of_ge ((hSafe X hX).1 ho)) (hLift (hCross X hX).1)
   · exact (not_lt_of_ge ((hSafe Y hY).2 hEven w)) (hLift ((hCross Y hY).2 w))
 
