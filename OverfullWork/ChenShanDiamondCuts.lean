@@ -74,10 +74,12 @@ theorem diamondBundle_disjoint (ends : E → Fin 4 × Fin 4) (F : Finset E)
     · exact Or.inr (by rw [← hb,Prod.swap_swap])
     · exact Or.inl (Prod.swap_injective hb)
 
-private theorem diamondDiag_crosses (s t : Bool) : CopyCrosses (diamondShore s t) (0,2) := by
+/-- Each normalized diagonal shore separates the hubs. -/
+theorem diamondDiag_crosses (s t : Bool) : CopyCrosses (diamondShore s t) (0,2) := by
   simp [CopyCrosses,diamondShore]
 
-private theorem diamondArm_crosses_iff (s t u h : Bool) :
+/-- The choice at a tip determines its crossing arm. -/
+theorem diamondArm_crosses_iff (s t u h : Bool) :
     CopyCrosses (diamondShore s t) (diamondHub h,diamondTip u) ↔ h = (if u then t else s) := by
   cases s <;> cases t <;> cases u <;> cases h <;> simp [CopyCrosses,diamondShore,diamondHub,diamondTip]
 
@@ -115,7 +117,8 @@ theorem diamondShore_of_separating_hubs (X : Finset (Fin 4)) (hX : CopyCrosses X
         (mem_compl.mpr h0) (fun h => (mem_compl.mp h) h2)
     exact ⟨s,t,Or.inr h⟩
 
-private theorem diamond_crosses_of_mem_bundle
+/-- Every copy of a bundle crosses precisely when its endpoints do. -/
+theorem diamond_crosses_of_mem_bundle
     (ends : E → Fin 4 × Fin 4) (F : Finset E) (a : DiamondBundleIndex)
     (X : Finset (Fin 4)) (e : E) (he : e ∈ diamondBundle ends F a) :
     CopyCrosses X (ends e) ↔ CopyCrosses X (diamondBundleEnds a) := by

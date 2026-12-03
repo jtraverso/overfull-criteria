@@ -72,10 +72,10 @@ private theorem parallel_bundle_pair_ne (ends : E → Q × Q) (F : Finset E) (a 
   have hb := (bundle_incident ends F a b e he b).mpr (Or.inr rfl)
   exact ((bundle_incident ends F a c e hf b).mp hb).elim hab (fun h => hbc h.symm)
 
-private theorem triangle_is_compatible_circuit
+/-- Three selected copies of a triangle form a compatible circuit if their labels differ at each vertex. -/
+theorem triangle_is_compatible_circuit
     (ends : E → Q × Q) (label : Q → E → L) (F : Finset E) (a b c : Q)
     (hab : a ≠ b) (hac : a ≠ c) (hbc : b ≠ c)
-    (hVertices : ∀ x : Q, x = a ∨ x = b ∨ x = c)
     (e f g : E) (he : e ∈ parallelBundle ends F a b) (hf : f ∈ parallelBundle ends F a c)
     (hg : g ∈ parallelBundle ends F b c)
     (ha : label a e ≠ label a f) (hb : label b e ≠ label b g) (hc : label c f ≠ label c g) :
@@ -85,13 +85,31 @@ private theorem triangle_is_compatible_circuit
     (by rwa [parallelBundle_comm ends F b a]) hg
   have hFg := parallel_bundle_pair_ne ends F c a b hab hac.symm f g
     (by rwa [parallelBundle_comm ends F c a]) (by rwa [parallelBundle_comm ends F c b])
-  have hI (v : Q) : v = a ∧ quotientIncidences ends {e,f,g} v = {e,f} ∨
+  have hVertices (v : Q) (hv : (quotientIncidences ends {e,f,g} v).Nonempty) :
+      v = a ∨ v = b ∨ v = c := by
+    obtain ⟨d,hd⟩ := hv
+    obtain ⟨hD,hInc⟩ := mem_filter.mp hd
+    simp only [mem_insert,mem_singleton] at hD
+    rcases hD with hd | hd | hd
+    · rw [hd] at hInc
+      rcases (bundle_incident ends F a b e he v).mp hInc with h | h
+      · exact Or.inl h.symm
+      · exact Or.inr (Or.inl h.symm)
+    · rw [hd] at hInc
+      rcases (bundle_incident ends F a c f hf v).mp hInc with h | h
+      · exact Or.inl h.symm
+      · exact Or.inr (Or.inr h.symm)
+    · rw [hd] at hInc
+      rcases (bundle_incident ends F b c g hg v).mp hInc with h | h
+      · exact Or.inr (Or.inl h.symm)
+      · exact Or.inr (Or.inr h.symm)
+  have hI (v : Q) (hv : (quotientIncidences ends {e,f,g} v).Nonempty) : v = a ∧ quotientIncidences ends {e,f,g} v = {e,f} ∨
       v = b ∧ quotientIncidences ends {e,f,g} v = {e,g} ∨
       v = c ∧ quotientIncidences ends {e,f,g} v = {f,g} := by
     have he' := bundle_incident ends F a b e he v
     have hf' := bundle_incident ends F a c f hf v
     have hg' := bundle_incident ends F b c g hg v
-    rcases hVertices v with hv | hv | hv
+    rcases hVertices v hv with hv | hv | hv
     · refine Or.inl ⟨hv,?_⟩
       ext x
       rw [quotientIncidences,mem_filter]
@@ -120,16 +138,16 @@ private theorem triangle_is_compatible_circuit
     · rw [h,Sym2.eq_swap]
   constructor
   · refine ⟨⟨e,mem_insert_self _ _⟩,?_,?_⟩
-    · intro x _
-      rcases hI x with ⟨_,h⟩ | ⟨_,h⟩ | ⟨_,h⟩
+    · intro x hx
+      rcases hI x hx with ⟨_,h⟩ | ⟨_,h⟩ | ⟨_,h⟩
       · rw [h,card_pair hEf]
       · rw [h,card_pair hEg]
       · rw [h,card_pair hFg]
-    · intro x y _ _
+    · intro x y hx hy
       have hab' := (hAdj a b e (by simp) he hab).reachable
       have hac' := (hAdj a c f (by simp) hf hac).reachable
       have hbc' := (hAdj b c g (by simp) hg hbc).reachable
-      rcases hVertices x with hx | hx | hx <;> rcases hVertices y with hy | hy | hy <;>
+      rcases hVertices x hx with hx | hx | hx <;> rcases hVertices y hy with hy | hy | hy <;>
         rw [hx,hy] <;>
         first | exact hab' | exact hac' | exact hbc' | exact hab'.symm |
           exact hac'.symm | exact hbc'.symm
@@ -142,7 +160,7 @@ private theorem triangle_is_compatible_circuit
       · exact (hne h).elim
       · exact (hne h.symm).elim
       · rfl
-    rcases hI x with ⟨hx,hI⟩ | ⟨hx,hI⟩ | ⟨hx,hI⟩ <;> rw [hI] at hd hd'
+    rcases hI x ⟨d,hd⟩ with ⟨hx,hI⟩ | ⟨hx,hI⟩ | ⟨hx,hI⟩ <;> rw [hI] at hd hd'
     · exact hinj e f hd hd' (hx.symm ▸ ha)
     · exact hinj e g hd hd' (hx.symm ▸ hb)
     · exact hinj f g hd hd' (hx.symm ▸ hc)
@@ -319,7 +337,7 @@ theorem exists_removable_triangle_of_equal_bundles_of_mono
     have hEg := parallel_bundle_pair_ne ends F b a c hac hab.symm e g he' hg
     have hFg := parallel_bundle_pair_ne ends F c a b hab hac.symm f g hf' hg'
     rw [show D = insert e {f,g} by rfl,card_insert_of_notMem (by simp [hEf,hEg]),card_pair hFg]
-  have hCirc := triangle_is_compatible_circuit ends label F a b c hab hac hbc hVertices
+  have hCirc := triangle_is_compatible_circuit ends label F a b c hab hac hbc
     e f g he hf hg hea heb hfc
   have hEven (q : Q) : Even (quotientIncidences ends F q).card := by
     rw [← crossingCopies_singleton_eq_incident ends F q hLoop]

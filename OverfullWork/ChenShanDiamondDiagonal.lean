@@ -11,7 +11,8 @@ open scoped Classical
 
 variable {E L : Type*}
 
-private theorem diamond_hub_endpoint (h : Bool) :
+/-- Both hubs are endpoints of the diagonal. -/
+theorem diamond_hub_endpoint (h : Bool) :
     (diamondBundleEnds none).1 = diamondHub h ∨ (diamondBundleEnds none).2 = diamondHub h := by
   cases h <;> simp [diamondBundleEnds,diamondHub]
 
@@ -19,20 +20,23 @@ private theorem diamond_every_vertex (v : Fin 4) :
     v = diamondHub false ∨ v = diamondHub true ∨ v = diamondTip false ∨ v = diamondTip true := by
   fin_cases v <;> decide
 
-private theorem diamond_diag_fiber_empty_at_tip
+/-- There are no diagonal incidences at a tip. -/
+theorem diamond_diag_fiber_empty_at_tip
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E) (u : Bool) (l : L) :
     diamondFiber ends label F none (diamondTip u) l = ∅ := by
   apply diamondFiber_eq_empty_of_not_endpoint
   cases u <;> simp [diamondBundleEnds,diamondTip]
 
-private theorem diamond_arm_fiber_empty_at_other_tip
+/-- An arm has no incidence at the other tip. -/
+theorem diamond_arm_fiber_empty_at_other_tip
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
     (u t c : Bool) (hu : u ≠ t) (l : L) :
     diamondFiber ends label F (some (u,c)) (diamondTip t) l = ∅ := by
   apply diamondFiber_eq_empty_of_not_endpoint
   cases u <;> cases t <;> cases c <;> simp_all [diamondBundleEnds,diamondHub,diamondTip]
 
-private theorem diamond_arm_fiber_empty_at_other_hub
+/-- An arm has no incidence at the other hub. -/
+theorem diamond_arm_fiber_empty_at_other_hub
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
     (u c h : Bool) (hc : c ≠ h) (l : L) :
     diamondFiber ends label F (some (u,c)) (diamondHub h) l = ∅ := by
