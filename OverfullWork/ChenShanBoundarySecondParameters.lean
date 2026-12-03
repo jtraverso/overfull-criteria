@@ -24,7 +24,8 @@ theorem exists_boundary_second_deletion_parameters (α c κ : ℝ) (t : ℕ)
         let r₁ := ⌈κ * (h : ℝ)⌉₊
         8 * a < r₁ ∧
         z * (h - r₀) + 8 * max a (h - r₀) + r₁ < h ∧
-        z * (h - r₀) + r₁ + (t + 16) * a < r₀ := by
+        z * (h - r₀) + r₁ + (t + 16) * a < r₀ ∧
+        2 * (z * (h - r₀) + r₁) ≤ h := by
   let D : ℝ := boundaryPatternBound t
   let L : ℝ := 2 * t * ((t : ℝ) + 2 + 2 ^ (t + 2) * 2)
   let δ : ℝ := κ / (32 * ((t : ℝ) + 16))
@@ -112,7 +113,7 @@ theorem exists_boundary_second_deletion_parameters (α c κ : ℝ) (t : ℕ)
   have hκhpos : 0 < κ * (h : ℝ) := mul_pos hκ hhpos
   have hbz := (mul_le_mul_of_nonneg_left hB (Nat.cast_nonneg (α := ℝ) z)).trans
     (mul_le_mul_of_nonneg_right hz' hδh)
-  refine ⟨?_,?_,?_⟩
+  refine ⟨?_,?_,?_,?_⟩
   · exact_mod_cast (show (8 : ℝ) * a < r₁ by linarith)
   · exact_mod_cast (show (z : ℝ) * ((h - r₀ : ℕ) : ℝ) + 8 * ((max a (h - r₀) : ℕ) : ℝ) + r₁ < h by
       nlinarith only [hbz,hMax,hRhi,hBudget,hD,hDnonneg,hκh,hhpos,hδh₈,hδh])
@@ -120,5 +121,8 @@ theorem exists_boundary_second_deletion_parameters (α c κ : ℝ) (t : ℕ)
       have h₁ := mul_le_mul_of_nonneg_left hA (by positivity : 0 ≤ (t : ℝ) + 16)
       rw [Nat.cast_sub hRh] at hB
       nlinarith only [hbz,h₁,hB,hRhi,hBudget,hD,hDnonneg,hκh,hhpos,hδh₈,hδh])
+
+  · exact_mod_cast (show 2 * ((z : ℝ) * ((h - r₀ : ℕ) : ℝ) + r₁) ≤ h by
+      nlinarith only [hbz,hRhi,hBudget,hD,hDnonneg,hκh,hhpos,hδh₈,hδh])
 
 end OverfullWork.ChenShan

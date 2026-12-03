@@ -150,6 +150,40 @@ theorem exists_distinguished_boundary_interior_extension {C : Type*}
     have := hHMatch c v
     omega
 
+omit [Fintype V] in
+/-- Adding matching copies each incident with an exceptional vertex
+introduces at most two endpoints per exceptional vertex. -/
+theorem boundary_color_vertices_after_exceptional_additions (G : MultiGraph V)
+    (Z : Finset V) (F H : Finset (Copies G))
+    (hMatch : ∀ v, (quotientIncidences (ends G) H v).card ≤ 1)
+    (hAdded : ∀ e ∈ H, e ∉ F → (ends G e).1 ∈ Z ∨ (ends G e).2 ∈ Z) :
+    (boundaryColorVertices G H).card ≤ (boundaryColorVertices G F).card + 2 * Z.card := by
+  let fresh := H \ F
+  let anchor (e : Copies G) := if (ends G e).1 ∈ Z then (ends G e).1 else (ends G e).2
+  have hAnchor (e : Copies G) (he : e ∈ fresh) :
+      anchor e ∈ Z ∧ Incident (ends G) e (anchor e) := by
+    have he' := mem_sdiff.mp he
+    have hs := hAdded e he'.1 he'.2
+    by_cases hf : (ends G e).1 ∈ Z
+    · simp [anchor,Incident,hf]
+    · simp [anchor,Incident,hf,hs.resolve_left hf]
+  have hCard : fresh.card ≤ Z.card := by
+    apply card_le_card_of_injOn anchor (fun e he => (hAnchor e he).1)
+    intro e he e' he' h
+    exact card_le_one.mp (hMatch (anchor e')) e
+      (mem_filter.mpr ⟨(mem_sdiff.mp he).1,h ▸ (hAnchor e he).2⟩)
+      e' (mem_filter.mpr ⟨(mem_sdiff.mp he').1,(hAnchor e' he').2⟩)
+  have hSub : boundaryColorVertices G H ⊆ boundaryColorVertices G F ∪ boundaryColorVertices G fresh := by
+    intro v hv
+    obtain ⟨e,he⟩ := (mem_boundaryColorVertices G H v).mp hv
+    obtain ⟨heH,hInc⟩ := mem_filter.mp he
+    by_cases hf : e ∈ F
+    · exact mem_union_left _ ((mem_boundaryColorVertices G F v).mpr ⟨e,mem_filter.mpr ⟨hf,hInc⟩⟩)
+    · exact mem_union_right _ ((mem_boundaryColorVertices G fresh v).mpr
+        ⟨e,mem_filter.mpr ⟨mem_sdiff.mpr ⟨heH,hf⟩,hInc⟩⟩)
+  exact (card_le_card hSub).trans ((card_union_le _ _).trans
+    (Nat.add_le_add_left ((boundaryColorVertices_card_le G fresh).trans (Nat.mul_le_mul_left _ hCard)) _))
+
 set_option maxHeartbeats 800000 in
 /-- Fill both types of exceptional vertices in all selected colors.
 The completed colors contain exactly their original crossing copies. -/
@@ -183,6 +217,7 @@ theorem exists_distinguished_boundary_exceptional_completion {C D : Type*}
       (∀ c ∈ selected, ∀ d ∈ selected, c ≠ d → Disjoint (H c) (H d)) ∧
       (∀ c ∈ selected, ∀ e ∈ H c, ∀ d : Bool,
         ¬ ((ends G e).1 ∈ (if d then B else A) ∧ (ends G e).2 ∈ (if d then B else A))) ∧
+      (∀ c ∈ selected, (boundaryColorVertices G (H c)).card ≤ 16 + 2 * t) ∧
       (∀ c ∈ selected, ∀ v ∈ Z, (quotientIncidences (ends G) (H c) v).card = 1) := by
   intro Z p P hReserve hSub hMatch hEven hDis hAvoid hCover
   let pairs : Finset (BoundaryPartLabel B p) :=
@@ -217,7 +252,7 @@ theorem exists_distinguished_boundary_exceptional_completion {C D : Type*}
   obtain ⟨H,hKH,hHMatch,hHDis,hComplete⟩ :=
     exists_distinguished_boundary_interior_extension G A B hAB p selected F K t a r₀
       hZ hSmall hOutside hReserve hBudget hSub hFK hKC hKP hKMatch hKDis
-  refine ⟨H,?_,hHMatch,hHDis,?_,hComplete⟩
+  refine ⟨H,?_,hHMatch,hHDis,?_,?_,hComplete⟩
   · intro c hc
     apply subset_antisymm
     · intro e he
@@ -252,5 +287,20 @@ theorem exists_distinguished_boundary_exceptional_completion {C D : Type*}
         exact hz (heq ▸ hCoreInUnion _ hBoth.1)
       · have heq : (ends G e).2 = z.val := congrArg Prod.snd hEnds
         exact hz (heq ▸ hCoreInUnion _ hBoth.2)
+  · intro c hc
+    have hSize := boundary_color_vertices_after_exceptional_additions G Z (F c) (H c) (hHMatch c hc)
+      (fun e he hn => by
+        rcases mem_union.mp ((hKH c hc).2 he) with heK | heB
+        · obtain ⟨z,hz,_⟩ := hKC c hc e heK hn (ends G e).1 (Or.inl rfl)
+          exact Or.inl (hz ▸ z.property)
+        · obtain ⟨z,_,he⟩ := mem_biUnion.mp heB
+          obtain ⟨_,hEnds | hEnds⟩ := boundary_bundle_copy_shape G A B z (p.assignedSecond z) e he
+          · have heq : (ends G e).1 = z.val := congrArg Prod.fst hEnds
+            exact Or.inl (heq.symm ▸ z.property)
+          · have heq : (ends G e).2 = z.val := congrArg Prod.snd hEnds
+            exact Or.inr (heq.symm ▸ z.property))
+    have := hSmall c
+    have hZ' : Z.card ≤ t := hZ
+    omega
 
 end OverfullWork.ChenShan

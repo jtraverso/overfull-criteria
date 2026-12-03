@@ -27,6 +27,45 @@ private theorem distinguished_boundary_join_ne_of_nonempty (A B : Finset V)
     (distinguishedBoundaryQuotient A B P).join.1 ≠ (distinguishedBoundaryQuotient A B P).join.2 := by
   simp [distinguishedBoundaryQuotient,hB,boundary_first_ne_second]
 
+/-- An ordinary core sits in the corresponding enlarged part,
+and every new member of that part was originally exceptional. -/
+theorem distinguished_boundary_core_shore (A B : Finset V) (hAB : Disjoint A B)
+    (p : BoundaryPattern ↥((A ∪ B)ᶜ : Finset V)) (d : Bool) :
+    let P := distinguishedBoundaryQuotient A B p
+    let S := if d then B else A
+    let T := P.shore {if d then P.join.2 else P.join.1}
+    S.Nonempty → S ⊆ T ∧ T \ S ⊆ ((A ∪ B)ᶜ : Finset V) := by
+  intro P S T hS
+  have hMem (v : V) : v ∈ T ↔ P.part v = (if d then P.join.2 else P.join.1) := by
+    simp [T,QuotientParts.shore]
+  cases d
+  · refine ⟨fun v hv => (hMem v).mpr (distinguished_boundary_part_first A B p hv),?_⟩
+    intro v hv
+    obtain ⟨hvT,hvA⟩ := mem_sdiff.mp hv
+    apply mem_compl.mpr
+    intro hvU
+    rcases mem_union.mp hvU with hv | hv
+    · exact hvA hv
+    · have hn := distinguished_boundary_join_ne_of_nonempty A B p ⟨v,hv⟩
+      have hB : P.part v = P.join.2 := by
+        change distinguishedBoundaryPart A B p v = _
+        simpa [P,distinguishedBoundaryQuotient,show B.Nonempty from ⟨v,hv⟩] using
+          distinguished_boundary_part_second A B hAB p hv
+      exact hn (((hMem v).mp hvT).symm.trans hB)
+  · have hB : B.Nonempty := hS
+    have hPartB (v : V) (hv : v ∈ B) : P.part v = P.join.2 := by
+      change distinguishedBoundaryPart A B p v = _
+      simpa [P,distinguishedBoundaryQuotient,hB] using distinguished_boundary_part_second A B hAB p hv
+    refine ⟨fun v hv => (hMem v).mpr (hPartB v hv),?_⟩
+    intro v hv
+    obtain ⟨hvT,hvB⟩ := mem_sdiff.mp hv
+    apply mem_compl.mpr
+    intro hvU
+    rcases mem_union.mp hvU with hv | hv
+    · apply distinguished_boundary_join_ne_of_nonempty A B p hB
+      exact (distinguished_boundary_part_first A B p hv).symm.trans ((hMem v).mp hvT)
+    · exact hvB hv
+
 private theorem matching_join_exists_second_core (A B : Finset V) (M : SimpleGraph V)
     {e : Sym2 V} (he : e ∈ (M.between (A : Set V) (B : Set V)).edgeFinset) : B.Nonempty := by
   induction e using Sym2.inductionOn with
@@ -135,6 +174,25 @@ theorem distinguished_boundary_has_part_parity (A B : Finset V) (hAB : Disjoint 
   · rw [ite_eq_right hq,card_empty] at hParity
     simp only [hq,and_false,Nat.odd_iff,← hParity]
     decide
+
+/-- The original core labels agree with the bit recording whether
+the matching uses an odd number of joining edges. -/
+theorem distinguished_boundary_core_shore_parity (A B : Finset V) (hAB : Disjoint A B)
+    (M : SimpleGraph V) (hPerfect : ∀ v, ∃! w, M.Adj v w) (d : Bool) :
+    let P := distinguishedBoundaryQuotient A B (boundaryPatternOfMatching M A B (A ∪ B)ᶜ)
+    (P.shore {if d then P.join.2 else P.join.1}).card % 2 = if P.oddCase then 1 else 0 := by
+  intro P
+  let q := if d then P.join.2 else P.join.1
+  have hq : P.join.1 = q ∨ P.join.2 = q := by cases d <;> simp [q]
+  have hp := distinguished_boundary_has_part_parity A B hAB M hPerfect q
+  change Odd (P.shore {q}).card ↔ P.oddCase = true ∧ (P.join.1 = q ∨ P.join.2 = q) at hp
+  simp only [Nat.odd_iff,hq,and_true] at hp
+  change (P.shore {q}).card % 2 = _
+  by_cases h : P.oddCase = true
+  · rw [ite_eq_left h]
+    exact hp.mpr h
+  · rw [ite_eq_right h]
+    exact (Nat.mod_two_eq_zero_or_one (P.shore {q}).card).resolve_right (fun ho => h (hp.mp ho))
 
 /-- The fiber labeled by an internal exceptional pair consists
 of precisely its two endpoints. -/
