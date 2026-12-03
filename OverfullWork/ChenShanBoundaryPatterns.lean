@@ -258,9 +258,9 @@ private theorem joining_edge_crossing (M : SimpleGraph V) (A B X : Finset V)
 
 /-- In a perfect matching, the number of copies crossing a shore has
 the parity of its order. -/
-theorem boundary_matching_cut_odd (M : SimpleGraph V)
-    (hPerfect : ∀ v, ∃! u, M.Adj v u) (X : Finset V) (hOdd : Odd X.card) :
-    Odd ((M.edgeFinset.filter (boundaryCrosses X)).card) := by
+theorem boundary_matching_cut_parity (M : SimpleGraph V)
+    (hPerfect : ∀ v, ∃! u, M.Adj v u) (X : Finset V) :
+    (M.edgeFinset.filter (boundaryCrosses X)).card % 2 = X.card % 2 := by
   have hDegree (v : V) : M.degree v = 1 := by
     obtain ⟨u,hu,hUnique⟩ := hPerfect v
     rw [← card_neighborFinset_eq_degree,card_eq_one]
@@ -281,12 +281,16 @@ theorem boundary_matching_cut_odd (M : SimpleGraph V)
     exact hj.symm.trans (by simpa using hx.symm)
   have hInc : boundaryIncidences M.edgeFinset X = X.card := by
     simp only [boundaryIncidences_eq_degree_sum,hDegree,sum_const,Nat.nsmul_eq_mul,mul_one]
-  apply Nat.not_even_iff_odd.mp
-  intro hEven
-  apply (Nat.not_even_iff_odd.mpr hOdd)
-  rw [← hInc]
-  unfold boundaryIncidences
-  rwa [Finset.even_sum_iff_even_card_odd,hFilter]
+  have hEven : Even X.card ↔ Even ((M.edgeFinset.filter (boundaryCrosses X)).card) := by
+    rw [← hInc, boundaryIncidences,Finset.even_sum_iff_even_card_odd,hFilter]
+  rw [Nat.even_iff,Nat.even_iff] at hEven
+  omega
+
+theorem boundary_matching_cut_odd (M : SimpleGraph V)
+    (hPerfect : ∀ v, ∃! u, M.Adj v u) (X : Finset V) (hOdd : Odd X.card) :
+    Odd ((M.edgeFinset.filter (boundaryCrosses X)).card) := by
+  rw [Nat.odd_iff,boundary_matching_cut_parity M hPerfect X]
+  exact Nat.odd_iff.mp hOdd
 
 /-- For a cut made of whole cores and exceptional singletons, only
 joining edges contribute to the correction after compression. -/
@@ -546,14 +550,14 @@ theorem boundary_compressed_cut_is_pattern_statistic (M : SimpleGraph V)
 
 end Compression
 
-/-- Compression preserves the odd parity of a whole cut. -/
-theorem boundaryPatternCut_odd_of_perfect_matching (M : SimpleGraph V)
+/-- Compression preserves the parity of a whole cut. -/
+theorem boundaryPatternCut_parity_of_perfect_matching (M : SimpleGraph V)
     (A B X : Finset V) (a b : Bool) (hAB : Disjoint A B)
     (hA : ∀ v ∈ A, v ∈ X ↔ a = true) (hB : ∀ v ∈ B, v ∈ X ↔ b = true)
-    (hM : ∀ v, ∃! u, M.Adj v u) (hOdd : Odd X.card) :
+    (hM : ∀ v, ∃! u, M.Adj v u) :
     let Z := (A ∪ B)ᶜ
     let T := (univ : Finset ↥Z).filter (fun z => z.val ∈ X)
-    Odd (boundaryPatternCut (boundaryPatternOfMatching M A B Z) T a b) := by
+    boundaryPatternCut (boundaryPatternOfMatching M A B Z) T a b % 2 = X.card % 2 := by
   intro Z T
   let J := (M.between (A : Set V) (B : Set V)).edgeFinset
   obtain ⟨K,hK,hParity⟩ := exists_subset_card_eq (s := J) (Nat.mod_le J.card 2)
@@ -563,14 +567,25 @@ theorem boundaryPatternCut_odd_of_perfect_matching (M : SimpleGraph V)
   change (M.edgeFinset.filter (boundaryCrosses X)).card =
     boundaryPatternCut (boundaryPatternOfMatching M A B Z) T a b +
       (if a ≠ b then J.card - K.card else 0) at hCount
-  obtain ⟨n,hn⟩ := boundary_matching_cut_odd M hM X hOdd
+  have hCutParity := boundary_matching_cut_parity M hM X
   have hEven : Even (if a ≠ b then J.card - K.card else 0) := by
     by_cases hab : a ≠ b
     · rw [ite_eq_left hab,hParity]
       exact ⟨J.card / 2,by omega⟩
     · simp [hab]
   obtain ⟨j,hj⟩ := hEven
-  exact ⟨n - j,by omega⟩
+  omega
+
+theorem boundaryPatternCut_odd_of_perfect_matching (M : SimpleGraph V)
+    (A B X : Finset V) (a b : Bool) (hAB : Disjoint A B)
+    (hA : ∀ v ∈ A, v ∈ X ↔ a = true) (hB : ∀ v ∈ B, v ∈ X ↔ b = true)
+    (hM : ∀ v, ∃! u, M.Adj v u) (hOdd : Odd X.card) :
+    let Z := (A ∪ B)ᶜ
+    let T := (univ : Finset ↥Z).filter (fun z => z.val ∈ X)
+    Odd (boundaryPatternCut (boundaryPatternOfMatching M A B Z) T a b) := by
+  rw [Nat.odd_iff]
+  exact (boundaryPatternCut_parity_of_perfect_matching M A B X a b hAB hA hB hM).trans
+    (Nat.odd_iff.mp hOdd)
 
 section Weights
 
