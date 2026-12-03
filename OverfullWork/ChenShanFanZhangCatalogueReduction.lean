@@ -1,6 +1,7 @@
 module
 
 public import OverfullWork.ChenShanFanZhangShapeCoordinates
+public import OverfullWork.ChenShanDegreeTwoSuppression
 
 @[expose] public section
 
@@ -117,6 +118,66 @@ private theorem decomposition_of_mem_catalogueKeys (p : Profile)
     HasCompatibleCircuitDecomposition (ThreeClassCertificate.ends p) (ThreeClassCertificate.label p) univ :=
   decomposition_of_catalogueMatches p (List.any_eq_true.mpr ⟨_,hp,by simp⟩)
 
+/-- A nondecomposable four-vertex quotient has at least four incident
+copies at every vertex. A vertex of support degree at most one gives a
+separator. A degree-two vertex with distinct neighbors can be suppressed. -/
+theorem four_le_copy_degree_of_obstruction
+    (ends : E → Q × Q) (label : Q → E → L) (F : Finset E)
+    (hFour : Fintype.card Q = 4)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
+    (hEven : ∀ v, Even (quotientIncidences ends F v).card)
+    (hAdm : CutAdmissible ends label F)
+    (hBad : ¬ HasCompatibleCircuitDecomposition ends label F)
+    (v : Q) : 4 ≤ (quotientIncidences ends F v).card := by
+  obtain ⟨K,hK,coded,hFwd,hBack⟩ := exists_finite_incidence_labels ends label F
+  letI : Fintype K := hK
+  let G := quotientCopySupport ends F
+  have hDeg : 2 ≤ G.degree v := by
+    by_contra! hn
+    exact hBad (hBack.decomposition (exists_compatible_decomposition_of_support_degree_le_one
+      ends coded F hFour hLoop hEven (hFwd.cutAdmissible hAdm) v (by change G.degree v ≤ 1; omega)))
+  have hNeighbors : 1 < (G.neighborFinset v).card := by
+    rw [SimpleGraph.card_neighborFinset_eq_degree]
+    omega
+  obtain ⟨a,ha,b,hb,hab⟩ := one_lt_card.mp hNeighbors
+  have hAdjA : G.Adj a v := ((SimpleGraph.mem_neighborFinset G v a).mp ha).symm
+  have hAdjB : G.Adj b v := ((SimpleGraph.mem_neighborFinset G v b).mp hb).symm
+  obtain ⟨hav,x,hx,hEndsX⟩ := (support_adj_iff_copy ends F a v).mp hAdjA
+  obtain ⟨hbv,y,hy,hEndsY⟩ := (support_adj_iff_copy ends F b v).mp hAdjB
+  have hxI : x ∈ quotientIncidences ends F v := mem_filter.mpr
+    ⟨hx,hEndsX.elim (fun h => Or.inr (congrArg Prod.snd h)) (fun h => Or.inl (congrArg Prod.fst h))⟩
+  have hyI : y ∈ quotientIncidences ends F v := mem_filter.mpr
+    ⟨hy,hEndsY.elim (fun h => Or.inr (congrArg Prod.snd h)) (fun h => Or.inl (congrArg Prod.fst h))⟩
+  have hxy : x ≠ y := by
+    intro h
+    subst y
+    rcases hEndsX with hx | hx <;> rcases hEndsY with hy | hy
+    · exact hab (congrArg Prod.fst (hx.symm.trans hy))
+    · exact hav (congrArg Prod.fst (hx.symm.trans hy))
+    · exact hbv (congrArg Prod.fst (hy.symm.trans hx))
+    · exact hab (congrArg Prod.snd (hx.symm.trans hy))
+  by_contra hn
+  have hSmall := Nat.lt_of_not_ge hn
+  have hPair : ({x,y} : Finset E) ⊆ quotientIncidences ends F v := by
+    intro e he
+    rcases mem_insert.mp he with rfl | he
+    · exact hxI
+    · exact (mem_singleton.mp he).symm ▸ hyI
+  have hTwo : (quotientIncidences ends F v).card = 2 := by
+    have hAtLeast := card_le_card hPair
+    rw [card_pair hxy] at hAtLeast
+    obtain ⟨k,hk⟩ := hEven v
+    omega
+  have hAll : ({x,y} : Finset E) = quotientIncidences ends F v :=
+    eq_of_subset_of_card_le hPair (by rw [card_pair hxy,hTwo])
+  have hPath : QuotientTwoEdgePath ends F a v b x y :=
+    ⟨hav,hbv,hab,(mem_parallelBundle _ _ _ _ _).mpr ⟨hx,hEndsX⟩,
+      (mem_parallelBundle _ _ _ _ _).mpr ⟨hy,hEndsY⟩,fun e he hv => by
+        have h : e ∈ quotientIncidences ends F v := mem_filter.mpr ⟨he,hv⟩
+        simpa only [← hAll,mem_insert,mem_singleton] using h⟩
+  exact hBad (hBack.decomposition (exists_compatible_decomposition_of_degree_two_path
+    ends coded F a v b x y hPath hFour.le hLoop hEven (hFwd.cutAdmissible hAdm)))
+
 /-- It suffices to check one layout per class of permutations that fix the
 initial marked vertex. The original copy coordinates absorb the relabeling. -/
 private theorem compatible_decomposition_of_order_le_four_of_layout_coordinates
@@ -126,7 +187,8 @@ private theorem compatible_decomposition_of_order_le_four_of_layout_coordinates
       ∀ i, let pair := R.get i
         P.get (τ i) = (σ.symm pair.1, σ.symm pair.2) ∨
           P.get (τ i) = (σ.symm pair.2, σ.symm pair.1))
-    (hCatalogue : ∀ P ∈ representatives, ∀ p ∈ candidatesOn P, p ∈ catalogueKeys)
+    (hCatalogue : ∀ P ∈ representatives, (∀ v, 4 ≤ layoutDegree P v) →
+      ∀ p ∈ candidatesOn P, p ∈ catalogueKeys)
     (ends : E → Q × Q) (label : Q → E → L) (F : Finset E)
     (hOrder : Fintype.card Q ≤ 4)
     (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
@@ -184,17 +246,26 @@ private theorem compatible_decomposition_of_order_le_four_of_layout_coordinates
     (fun u => ⟨(hM u).1,hM' u⟩) (hθ0 ▸ hz0M)
     hCenters (fun X u => by simpa only [inter_comm] using hCuts X u) hEq hShape
   rw [profileOfMasks_eq_ofLayout] at hRmem
-  have hKey := hCatalogue R hRepP _ hRmem
+  have hRDegree (u : Fin 4) : 4 ≤ layoutDegree R u := by
+    have hU : indexedCopies χ A = univ := by
+      ext e
+      simp [mem_indexedCopies, (χ e).property]
+    have hSub : quotientIncidences ends A (θ u) ⊆ A := filter_subset _ _
+    rw [layoutDegree_eq_card, ← hU, indexed_incidence ends A R θ χ hNew,
+      card_indexedCopies χ hSub]
+    exact four_le_copy_degree_of_obstruction ends c A hFour hALoop hMin.1 hMin.2.1 hMin.2.2.1 _
+  have hKey := hCatalogue R hRepP hRDegree _ hRmem
   exact hMin.2.2.1 (decomposition_of_layout ends c A M R (fun u => indexedCopies χ (M (θ u)))
     θ χ hNew (fun u a => mem_indexedCopies χ (M (θ u)) a)
     (fun u a b ha hb => (hLabel u a b ha hb).mp) (decomposition_of_mem_catalogueKeys _ hKey))
 
 /-- Check only representative layouts under permutations fixing vertex zero. -/
-theorem compatible_decomposition_of_order_le_four_of_rooted_layouts
+theorem compatible_decomposition_of_order_le_four_of_rooted_layouts_minDegree
     (representatives : List Endpoints)
     (hRep : ∀ P ∈ layoutsForScan,
       ∃ σ : Equiv.Perm (Fin 4), σ 0 = 0 ∧ renameLayout σ P ∈ representatives)
-    (hCatalogue : ∀ P ∈ representatives, ∀ p ∈ candidatesOn P, p ∈ catalogueKeys)
+    (hCatalogue : ∀ P ∈ representatives, (∀ v, 4 ≤ layoutDegree P v) →
+      ∀ p ∈ candidatesOn P, p ∈ catalogueKeys)
     (ends : E → Q × Q) (label : Q → E → L) (F : Finset E)
     (hOrder : Fintype.card Q ≤ 4)
     (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
@@ -207,6 +278,20 @@ theorem compatible_decomposition_of_order_le_four_of_rooted_layouts
   obtain ⟨σ,hσ,hm⟩ := hRep P hP
   exact ⟨renameLayout σ P,hm,σ,hσ,renameLayout_coordinates σ P⟩
 
+theorem compatible_decomposition_of_order_le_four_of_rooted_layouts
+    (representatives : List Endpoints)
+    (hRep : ∀ P ∈ layoutsForScan,
+      ∃ σ : Equiv.Perm (Fin 4), σ 0 = 0 ∧ renameLayout σ P ∈ representatives)
+    (hCatalogue : ∀ P ∈ representatives, ∀ p ∈ candidatesOn P, p ∈ catalogueKeys)
+    (ends : E → Q × Q) (label : Q → E → L) (F : Finset E)
+    (hOrder : Fintype.card Q ≤ 4)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
+    (hEven : ∀ v, Even (quotientIncidences ends F v).card)
+    (hAdm : CutAdmissible ends label F) :
+    HasCompatibleCircuitDecomposition ends label F :=
+  compatible_decomposition_of_order_le_four_of_rooted_layouts_minDegree representatives hRep
+    (fun P hP _ => hCatalogue P hP) ends label F hOrder hLoop hEven hAdm
+
 /-- The full scan is the special case using the original coordinates. -/
 theorem compatible_decomposition_of_order_le_four_of_catalogue
     (hCatalogue : ∀ p ∈ scanCandidates, p ∈ catalogueKeys)
@@ -218,7 +303,7 @@ theorem compatible_decomposition_of_order_le_four_of_catalogue
     HasCompatibleCircuitDecomposition ends label F :=
   compatible_decomposition_of_order_le_four_of_layout_coordinates layoutsForScan
     (fun P hP => ⟨P,hP,Equiv.refl _,rfl,Equiv.refl _,fun _ => Or.inl Prod.mk.eta.symm⟩)
-    (fun P hP p hp => hCatalogue p (List.mem_eraseDups.mpr (List.mem_flatMap.mpr ⟨P,hP,hp⟩)))
+    (fun P hP _ p hp => hCatalogue p (List.mem_eraseDups.mpr (List.mem_flatMap.mpr ⟨P,hP,hp⟩)))
     ends label F hOrder hLoop hEven hAdm
 
 end OverfullWork.ChenShan.ThreeClassCertificate
