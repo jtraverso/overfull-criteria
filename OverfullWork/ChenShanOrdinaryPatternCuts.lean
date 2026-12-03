@@ -54,7 +54,7 @@ theorem ordinary_cut_label_of_exception (U : I → Finset V) {v : V}
     ordinaryCutLabel U v = Sum.inr ⟨v,hv⟩ :=
   dite_eq_left hv
 
-private theorem boundary_crosses_mk {W : Type*} (S : Finset W) (x y : W) :
+theorem boundary_crosses_mk {W : Type*} (S : Finset W) (x y : W) :
     boundaryCrosses S s(x,y) ↔ CopyCrosses S (x,y) := by
   simp only [boundaryCrosses,CopyCrosses,Sym2.mem_iff]
   have he (P : W → Prop) : (∃ v, (v = x ∨ v = y) ∧ P v) ↔ P x ∨ P y := by
