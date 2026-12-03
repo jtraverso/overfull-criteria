@@ -107,15 +107,14 @@ theorem exists_surplus_palette_assignment {T C : Type*}
         exact (card_insert_le _ _).trans (Nat.succ_le_of_lt hcSat)
       · exact hCap b hb
 
-/-- In the application in Lemma 5.18, each surplus circuit lifts to
-a two-edge matching whose at most four endpoints forbid colors. -/
-theorem exists_surplus_palette_assignment_of_incidence_budget {T C V : Type*}
+/-- Assign surplus matchings with a uniform bound on their vertex sets. -/
+theorem exists_surplus_palette_assignment_of_vertex_budget {T C V : Type*}
     (items : Finset T) (palette : Finset C) (vertices : T → Finset V)
-    (occupied : C → Finset V) (a cap : ℕ)
-    (hSmall : ∀ i ∈ items, (vertices i).card ≤ 4)
+    (occupied : C → Finset V) (b a cap : ℕ)
+    (hSmall : ∀ i ∈ items, (vertices i).card ≤ b)
     (hUse : ∀ v, (items.filter (fun i => v ∈ vertices i)).card +
       (palette.filter (fun c => v ∈ occupied c)).card ≤ a)
-    (hRoom : 4 * a * cap + items.card < palette.card * cap) :
+    (hRoom : b * a * cap + items.card < palette.card * cap) :
     ∃ f : T → C,
       (∀ i ∈ items, f i ∈ palette ∧ Disjoint (vertices i) (occupied (f i))) ∧
       (∀ i ∈ items, ∀ j ∈ items, i ≠ j → f i = f j → Disjoint (vertices i) (vertices j)) ∧
@@ -124,7 +123,7 @@ theorem exists_surplus_palette_assignment_of_incidence_budget {T C V : Type*}
   let conflict (i j : T) := ¬ Disjoint (vertices i) (vertices j)
   have hSymm : Std.Symm conflict := ⟨fun _ _ h hDis => h hDis.symm⟩
   have hBad (i : T) (hi : i ∈ items) : (blocked i).card +
-      ((items.erase i).filter (conflict i)).card ≤ 4 * a := by
+      ((items.erase i).filter (conflict i)).card ≤ b * a := by
     let U (v : V) := items.filter (fun j => v ∈ vertices j)
     let W (v : V) := palette.filter (fun c => v ∈ occupied c)
     have hB : blocked i ⊆ (vertices i).biUnion W := by
@@ -144,14 +143,14 @@ theorem exists_surplus_palette_assignment_of_incidence_budget {T C V : Type*}
       _ ≤ ∑ _v ∈ vertices i, a := by
         rw [← sum_add_distrib]
         exact sum_le_sum (fun v _ => by simpa only [Nat.add_comm] using hUse v)
-      _ ≤ 4 * a := by
+      _ ≤ b * a := by
         simpa using Nat.mul_le_mul_right a (hSmall i hi)
   have hBad' (i : T) (hi : i ∈ items) : (blocked i).card +
       (@Finset.filter T (conflict i) (fun j => Classical.propDecidable (conflict i j))
-        (items.erase i)).card ≤ 4 * a := by
+        (items.erase i)).card ≤ b * a := by
     convert hBad i hi using 2 <;> congr!
   obtain ⟨f,hF,hProper,hCap⟩ :=
-    exists_surplus_palette_assignment items palette conflict blocked cap (4 * a) hSymm hBad' hRoom
+    exists_surplus_palette_assignment items palette conflict blocked cap (b * a) hSymm hBad' hRoom
   refine ⟨f,?_,?_,hCap⟩
   · intro i hi
     obtain ⟨hp,hn⟩ := hF i hi
@@ -159,10 +158,26 @@ theorem exists_surplus_palette_assignment_of_incidence_budget {T C V : Type*}
   · intro i hi j hj hne hEq
     exact not_not.mp (fun h => hProper i hi j hj hne h hEq)
 
-/-- The extra colors can use an integer cap of twice the quotient
-plus two when their number exceeds eight times the local degree bound. -/
-theorem surplus_palette_room (a n r : ℕ) (hr : 8 * a < r) :
-    4 * a * (2 * (n / r + 1)) + n < r * (2 * (n / r + 1)) := by
+/-- In the application in Lemma 5.18, each surplus circuit lifts to
+a two-edge matching whose at most four endpoints forbid colors. -/
+theorem exists_surplus_palette_assignment_of_incidence_budget {T C V : Type*}
+    (items : Finset T) (palette : Finset C) (vertices : T → Finset V)
+    (occupied : C → Finset V) (a cap : ℕ)
+    (hSmall : ∀ i ∈ items, (vertices i).card ≤ 4)
+    (hUse : ∀ v, (items.filter (fun i => v ∈ vertices i)).card +
+      (palette.filter (fun c => v ∈ occupied c)).card ≤ a)
+    (hRoom : 4 * a * cap + items.card < palette.card * cap) :
+    ∃ f : T → C,
+      (∀ i ∈ items, f i ∈ palette ∧ Disjoint (vertices i) (occupied (f i))) ∧
+      (∀ i ∈ items, ∀ j ∈ items, i ≠ j → f i = f j → Disjoint (vertices i) (vertices j)) ∧
+      ∀ c ∈ palette, (items.filter (fun i => f i = c)).card ≤ cap :=
+  exists_surplus_palette_assignment_of_vertex_budget items palette vertices occupied 4 a cap
+    hSmall hUse hRoom
+
+/-- A cap of twice the quotient plus two suffices when fewer than half
+the colors can be forbidden by incidence. -/
+theorem surplus_palette_room_of_vertex_budget (b a n r : ℕ) (hr : 2 * (b * a) < r) :
+    b * a * (2 * (n / r + 1)) + n < r * (2 * (n / r + 1)) := by
   have hrPos : 0 < r := by omega
   have hItems : n < r * (n / r + 1) := by
     have hDecomp := Nat.mod_add_div n r
@@ -171,5 +186,11 @@ theorem surplus_palette_room (a n r : ℕ) (hr : 8 * a < r) :
     omega
   have hForbid := Nat.mul_lt_mul_of_pos_right hr (Nat.succ_pos (n / r))
   nlinarith only [hItems, hForbid]
+
+/-- The extra colors can use an integer cap of twice the quotient
+plus two when their number exceeds eight times the local degree bound. -/
+theorem surplus_palette_room (a n r : ℕ) (hr : 8 * a < r) :
+    4 * a * (2 * (n / r + 1)) + n < r * (2 * (n / r + 1)) :=
+  surplus_palette_room_of_vertex_budget 4 a n r (by omega)
 
 end OverfullWork.ChenShan

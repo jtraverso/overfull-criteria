@@ -100,14 +100,14 @@ set_option maxHeartbeats 700000 in
 /-- Install all assigned surplus matchings. Each selected color
 stays a matching, and its quotient parity is preserved because
 each added class has even incidence at every quotient label. -/
-theorem boundary_install_surplus_colors {Q C D : Type*}
+theorem boundary_install_surplus_colors_of_size {Q C D : Type*}
     (P : QuotientParts V Q) (G : MultiGraph V)
     (items : Finset D) (selected palette : Finset C)
-    (U : D → Finset (Copies G)) (F : C → Finset (Copies G)) (f : D → C) (cap : ℕ)
+    (U : D → Finset (Copies G)) (F : C → Finset (Copies G)) (f : D → C) (b cap : ℕ)
     (hPalette : palette ⊆ selected)
     (hMatchU : ∀ i ∈ items, ∀ v, (quotientIncidences (ends G) (U i) v).card ≤ 1)
     (hMatchF : ∀ c ∈ selected, ∀ v, (quotientIncidences (ends G) (F c) v).card ≤ 1)
-    (hSmall : ∀ i ∈ items, (U i).card ≤ 2)
+    (hSmall : ∀ i ∈ items, (U i).card ≤ b)
     (hRealU : ∀ i ∈ items, U i ⊆ P.real G)
     (hEven : ∀ i ∈ items, ∀ q, (quotientIncidences
       (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (U i) q).card % 2 = 0)
@@ -123,7 +123,7 @@ theorem boundary_install_surplus_colors {Q C D : Type*}
     let H (c : C) := F c ∪ added c
     (∀ c ∈ selected, ∀ v, (quotientIncidences (ends G) (H c) v).card ≤ 1) ∧
     (∀ c ∈ selected, ∀ d ∈ selected, c ≠ d → Disjoint (H c) (H d)) ∧
-    (∀ c, (boundaryColorVertices G (H c)).card ≤ (boundaryColorVertices G (F c)).card + 4 * cap) ∧
+    (∀ c, (boundaryColorVertices G (H c)).card ≤ (boundaryColorVertices G (F c)).card + (2 * b) * cap) ∧
     (∀ c ∈ selected, ∀ q, (quotientIncidences
       (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (H c ∩ P.real G) q).card % 2 =
       (quotientIncidences (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (F c ∩ P.real G) q).card % 2) ∧
@@ -188,13 +188,14 @@ theorem boundary_install_surplus_colors {Q C D : Type*}
       rcases (hMem c e).mp heH with hf | ⟨i,hitem,hic,hu⟩
       · exact mem_union_left _ (hV _ _ _ hf hi)
       · exact mem_union_right _ (mem_biUnion.mpr ⟨i,mem_filter.mpr ⟨hitem,hic⟩,hV _ _ _ hu hi⟩)
-    have hb : ((fibers c).biUnion (fun i => boundaryColorVertices G (U i))).card ≤ 4 * cap := by
+    have hb : ((fibers c).biUnion (fun i => boundaryColorVertices G (U i))).card ≤ (2 * b) * cap := by
       calc
-        _ ≤ (fibers c).card * 4 := card_biUnion_le_card_mul _ _ _
+        _ ≤ (fibers c).card * (2 * b) := card_biUnion_le_card_mul _ _ _
           (fun i hi => (boundaryColorVertices_card_le G (U i)).trans (by
             have := hSmall i (mem_filter.mp hi).1
             omega))
-        _ ≤ _ := by omega
+        _ ≤ _ := by
+          simpa [Nat.mul_comm] using Nat.mul_le_mul_right (2 * b) hf
     exact (card_le_card hSub).trans ((card_union_le _ _).trans (Nat.add_le_add_left hb _))
   · intro c hc q
     let endsQ : Copies G → Q × Q := fun e => (P.part (ends G e).1,P.part (ends G e).2)
@@ -245,6 +246,41 @@ theorem boundary_install_surplus_colors {Q C D : Type*}
         exact mem_biUnion.mpr ⟨c,hc,(hMem c e).mpr (Or.inl he)⟩
       · obtain ⟨i,hi,he⟩ := mem_biUnion.mp he
         exact mem_biUnion.mpr ⟨f i,hPalette (hAssign i hi).1,(hMem (f i) e).mpr (Or.inr ⟨i,hi,rfl,he⟩)⟩
+
+/-- Install all assigned surplus matchings. Each selected color
+stays a matching, and its quotient parity is preserved because
+each added class has even incidence at every quotient label. -/
+theorem boundary_install_surplus_colors {Q C D : Type*}
+    (P : QuotientParts V Q) (G : MultiGraph V)
+    (items : Finset D) (selected palette : Finset C)
+    (U : D → Finset (Copies G)) (F : C → Finset (Copies G)) (f : D → C) (cap : ℕ)
+    (hPalette : palette ⊆ selected)
+    (hMatchU : ∀ i ∈ items, ∀ v, (quotientIncidences (ends G) (U i) v).card ≤ 1)
+    (hMatchF : ∀ c ∈ selected, ∀ v, (quotientIncidences (ends G) (F c) v).card ≤ 1)
+    (hSmall : ∀ i ∈ items, (U i).card ≤ 2)
+    (hRealU : ∀ i ∈ items, U i ⊆ P.real G)
+    (hEven : ∀ i ∈ items, ∀ q, (quotientIncidences
+      (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (U i) q).card % 2 = 0)
+    (hDisU : ∀ i ∈ items, ∀ j ∈ items, i ≠ j → Disjoint (U i) (U j))
+    (hDisF : ∀ c ∈ selected, ∀ d ∈ selected, c ≠ d → Disjoint (F c) (F d))
+    (hDisUF : ∀ i ∈ items, ∀ c ∈ selected, Disjoint (U i) (F c))
+    (hAssign : ∀ i ∈ items, f i ∈ palette ∧
+      Disjoint (boundaryColorVertices G (U i)) (boundaryColorVertices G (F (f i))))
+    (hSeparate : ∀ i ∈ items, ∀ j ∈ items, i ≠ j → f i = f j →
+      Disjoint (boundaryColorVertices G (U i)) (boundaryColorVertices G (U j)))
+    (hCap : ∀ c ∈ palette, (items.filter (fun i => f i = c)).card ≤ cap) :
+    let added (c : C) := (items.filter (fun i => f i = c)).biUnion U
+    let H (c : C) := F c ∪ added c
+    (∀ c ∈ selected, ∀ v, (quotientIncidences (ends G) (H c) v).card ≤ 1) ∧
+    (∀ c ∈ selected, ∀ d ∈ selected, c ≠ d → Disjoint (H c) (H d)) ∧
+    (∀ c, (boundaryColorVertices G (H c)).card ≤ (boundaryColorVertices G (F c)).card + 4 * cap) ∧
+    (∀ c ∈ selected, ∀ q, (quotientIncidences
+      (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (H c ∩ P.real G) q).card % 2 =
+      (quotientIncidences (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (F c ∩ P.real G) q).card % 2) ∧
+    selected.biUnion H = selected.biUnion F ∪ items.biUnion U := by
+  simpa only [show 2 * 2 = 4 by decide] using
+    boundary_install_surplus_colors_of_size P G items selected palette U F f 2 cap
+      hPalette hMatchU hMatchF hSmall hRealU hEven hDisU hDisF hDisUF hAssign hSeparate hCap
 
 /-- Distribute the remaining two-edge circuits over the extra colors,
 then add them to the partial matchings covering the exceptional
