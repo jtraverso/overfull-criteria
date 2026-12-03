@@ -15,7 +15,7 @@ variable {V : Type*} [Fintype V]
 /-- Merge the selected surplus circuits with their path partners.
 The selected classes and the unused original classes partition the
 crossing copies, with every exceptional vertex absent from the unused classes. -/
-theorem boundary_odd_assemble_selected_colors {Q C : Type*} [Fintype C]
+theorem boundary_odd_assemble_selected_colors {Q C : Type*} [Fintype C] [DecidableEq C]
     (P : QuotientParts V Q) (G : MultiGraph V) (F : C → Finset (Copies G))
     (t : C → ℕ) (Z : Finset V) (f : C → C) (extra : Finset C)
     (hSub : ∀ c, F c ⊆ P.real G)
@@ -175,7 +175,7 @@ theorem boundary_odd_assemble_selected_colors {Q C : Type*} [Fintype C]
 
 /-- With even parts, keep the colors meeting exceptional vertices
 and add one empty color for each position in the extra palette. -/
-theorem boundary_even_assemble_selected_colors {Q C : Type*} [Fintype C]
+theorem boundary_even_assemble_selected_colors {Q C : Type*} [Fintype C] [DecidableEq C]
     (P : QuotientParts V Q) (G : MultiGraph V) (F : C → Finset (Copies G))
     (Z : Finset V) (r b : ℕ)
     (hSub : ∀ c, F c ⊆ P.real G)

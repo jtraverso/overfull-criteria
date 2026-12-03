@@ -40,7 +40,7 @@ theorem boundaryColorVertices_card_le (G : MultiGraph V) (F : Finset (Copies G))
 /-- In the odd case, retain every color meeting an exceptional vertex.
 Pair each affected non-path color with a different unaffected path
 color having disjoint endpoints, and set aside another `r` paths. -/
-theorem exists_boundary_selected_colors {Q C : Type*} [Fintype C]
+theorem exists_boundary_selected_colors {Q C : Type*} [Fintype C] [DecidableEq C]
     (P : QuotientParts V Q) (G : MultiGraph V) (F : C → Finset (Copies G))
     (hSub : ∀ c, F c ⊆ P.real G)
     (hCover : ∀ e, e ∈ P.real G ↔ ∃! c, e ∈ F c)

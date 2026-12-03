@@ -13,7 +13,7 @@ open scoped Classical
 matchings that avoid their endpoints, and reserve further unused
 paths. The uniform incidence cap bounds how many path choices one
 surplus matching can forbid. -/
-theorem exists_boundary_path_partners {T C V : Type*}
+theorem exists_boundary_path_partners {T C V : Type*} [DecidableEq C]
     (items : Finset T) (paths used : Finset C) (hUsed : used ⊆ paths)
     (surplus : T → Finset V) (vertices : C → Finset V) (b a r : ℕ)
     (hSmall : ∀ i ∈ items, (surplus i).card ≤ b)
@@ -44,6 +44,7 @@ theorem exists_boundary_path_partners {T C V : Type*}
     blocked 1 (b * a) ⟨fun _ _ h => h⟩
     (fun i hi => by simpa using hBad i hi) hAssign
   have hInj : Set.InjOn f items := by
+    letI : DecidableEq C := Classical.decEq _
     intro i hi j hj hf
     have h := hCap (f i) (hF i hi).1
     apply card_le_one.mp h i (mem_filter.mpr ⟨hi,rfl⟩) j (mem_filter.mpr ⟨hj,hf.symm⟩)
