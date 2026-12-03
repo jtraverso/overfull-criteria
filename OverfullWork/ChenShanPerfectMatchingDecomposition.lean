@@ -20,7 +20,7 @@ private theorem adjacency_unique_of_degree_one {V : Type*} [Fintype V]
     rw [← mem_neighborFinset,hv,mem_singleton]
   exact ⟨v,(hAdj v).mpr rfl,fun w hw => (hAdj w).mp hw⟩
 
-private theorem degree_one_of_unique_adjacency {V : Type*} [Fintype V] (M : SimpleGraph V)
+theorem degree_one_of_unique_adjacency {V : Type*} [Fintype V] (M : SimpleGraph V)
     (h : ∀ u, ∃! v, M.Adj u v) (u : V) : M.degree u = 1 := by
   obtain ⟨v,hv,huniq⟩ := h u
   rw [← card_neighborFinset_eq_degree,card_eq_one]

@@ -64,7 +64,8 @@ private theorem edgeFinset_between_eq_filter (M : SimpleGraph V) (A B : Finset V
       · exact Or.inl ⟨h.1 ▸ hu,h.2 ▸ hv⟩
       · exact Or.inr ⟨h.2 ▸ hv,h.1 ▸ hu⟩
 
-private theorem weighted_edge_count (M : I → SimpleGraph V) (weight : I → ℝ)
+/-- Sum a scaled matching law over any family of edges. -/
+theorem weighted_edge_count (M : I → SimpleGraph V) (weight : I → ℝ)
     (G : MultiGraph V)
     (hMarg : ∀ e : Sym2 V, (∑ i, if e ∈ (M i).edgeFinset then weight i else 0) = G.mult e)
     (P : Sym2 V → Prop) :
