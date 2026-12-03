@@ -243,10 +243,10 @@ theorem coordinates_of_copyCounts_eq (p q : Profile)
   refine ⟨φ,fun e => CopySpec.eq_or_eq_swap_of_normalize_eq ?_⟩
   exact ((fiber (a e)) ⟨e,rfl⟩).property.symm
 
-theorem decomposition_of_catalogue_counts (q : Profile) (i : Fin catalogue.length)
-    (h : ∀ s, copyCounts (catalogue.get i).profile s = copyCounts q s) :
+theorem decomposition_of_copyCounts_eq (p q : Profile)
+    (h : ∀ s, copyCounts p s = copyCounts q s)
+    (hD : HasCompatibleCircuitDecomposition (ends p) (label p) univ) :
     HasCompatibleCircuitDecomposition (ends q) (label q) univ := by
-  let p := (catalogue.get i).profile
   obtain ⟨φ,hφ⟩ := coordinates_of_copyCounts_eq p q h
   let ψ : Fin p.length ≃ ↥(univ : Finset (Fin q.length)) :=
     ⟨fun e => ⟨φ e,mem_univ _⟩,fun e => φ.symm e.val,
@@ -256,7 +256,7 @@ theorem decomposition_of_catalogue_counts (q : Profile) (i : Fin catalogue.lengt
     · simp only [marked,he]
     · simp only [marked,he,CopySpec.swap,Bool.or_comm]
   apply compatible_decomposition_of_copy_coordinates (ends p) (label p)
-    (ends q) (label q) univ (Equiv.refl _) ψ ?_ ?_ (catalogue_decomposition i)
+    (ends q) (label q) univ (Equiv.refl _) ψ ?_ ?_ hD
   · intro e
     rcases hφ e with he | he
     · apply Or.inl
@@ -277,6 +277,11 @@ theorem decomposition_of_catalogue_counts (q : Profile) (i : Fin catalogue.lengt
     · have hCopies := φ.injective (Option.some.inj (by simpa only [ite_eq_right hm,ite_eq_right hn] using he))
       subst f
       rfl
+
+theorem decomposition_of_catalogue_counts (q : Profile) (i : Fin catalogue.length)
+    (h : ∀ s, copyCounts (catalogue.get i).profile s = copyCounts q s) :
+    HasCompatibleCircuitDecomposition (ends q) (label q) univ :=
+  decomposition_of_copyCounts_eq _ _ h (catalogue_decomposition i)
 
 /-- Assemble the profile of an endpoint layout and its four marking sets. -/
 def ofLayout (P : List (Fin 4 × Fin 4)) (codes : Fin 4 → Finset (Fin P.length)) : Profile :=
