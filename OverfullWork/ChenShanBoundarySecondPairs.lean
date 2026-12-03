@@ -1,0 +1,188 @@
+module
+
+public import OverfullWork.ChenShanBoundaryAssemblySecond
+public import Mathlib.Data.Fintype.EquivFin
+
+@[expose] public section
+
+namespace OverfullWork.ChenShan
+
+open Finset SimpleGraph MultiGraph.GeneralCopies ShannonColouring
+open scoped Classical
+
+variable {V : Type*} [Fintype V]
+
+set_option maxHeartbeats 600000 in
+/-- At a part of size two, the selected crossing colors cover both
+vertices or neither. The colors missing the pair can be injected into
+its internal copies, using the exact residual degree count. -/
+theorem exists_boundary_pair_copy_assignment {Q C : Type*}
+    (P : QuotientParts V Q) (G : MultiGraph V) (h : ℕ) (hReg : G.IsRegularOfDegree h)
+    (x y : V) (hxy : x ≠ y) (q : Q) (hPart : ∀ v, P.part v = q ↔ v = x ∨ v = y)
+    (selected : Finset C) (F : C → Finset (Copies G)) (hColors : selected.card ≤ h)
+    (hSub : ∀ c ∈ selected, F c ⊆ P.real G)
+    (hMatch : ∀ c ∈ selected, ∀ v, (quotientIncidences (ends G) (F c) v).card ≤ 1)
+    (hEven : ∀ c ∈ selected,
+      (quotientIncidences (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (F c) q).card % 2 = 0)
+    (hDis : ∀ c ∈ selected, ∀ d ∈ selected, c ≠ d → Disjoint (F c) (F d))
+    (hCover : ∀ e ∈ P.real G, Incident (ends G) e x → ∃ c ∈ selected, e ∈ F c) :
+    let visits := selected.filter (fun c => x ∈ boundaryColorVertices G (F c))
+    let exterior := quotientIncidences (ends G) (P.real G) x
+    let interior := quotientIncidences (ends G) univ x \ exterior
+    (∀ c ∈ selected, x ∈ boundaryColorVertices G (F c) ↔ y ∈ boundaryColorVertices G (F c)) ∧
+    visits.card = exterior.card ∧ interior.card = h - exterior.card ∧
+    ∃ assign : ↥(selected \ visits) ↪ ↥interior,
+      (∀ c, ends G (assign c).val = (x,y) ∨ ends G (assign c).val = (y,x)) ∧
+      (interior \ univ.map (assign.trans (Function.Embedding.subtype _))).card =
+        h - selected.card := by
+  intro visits exterior interior
+  let localCopies (c : C) (v : V) := quotientIncidences (ends G) (F c) v
+  have hReal (e : Copies G) (he : e ∈ P.real G) :
+      P.part (ends G e).1 ≠ P.part (ends G e).2 := (mem_filter.mp he).2
+  have hX : P.part x = q := (hPart x).mpr (Or.inl rfl)
+  have hY : P.part y = q := (hPart y).mpr (Or.inr rfl)
+  have hVisit (c : C) (hc : c ∈ selected) :
+      x ∈ boundaryColorVertices G (F c) ↔ y ∈ boundaryColorVertices G (F c) := by
+    have hEq : quotientIncidences (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (F c) q =
+        localCopies c x ∪ localCopies c y := by
+      ext e
+      have hInc : Incident (fun e => (P.part (ends G e).1,P.part (ends G e).2)) e q ↔
+          Incident (ends G) e x ∨ Incident (ends G) e y := by
+        simp only [Incident, hPart]
+        tauto
+      simp only [mem_union]
+      constructor
+      · intro he
+        obtain ⟨heF,heQ⟩ := mem_filter.mp he
+        exact ((hInc.mp heQ).imp (fun hx => mem_filter.mpr ⟨heF,hx⟩)
+          (fun hy => mem_filter.mpr ⟨heF,hy⟩))
+      · intro he
+        rcases he with he | he
+        · exact mem_filter.mpr ⟨(mem_filter.mp he).1,hInc.mpr (Or.inl (mem_filter.mp he).2)⟩
+        · exact mem_filter.mpr ⟨(mem_filter.mp he).1,hInc.mpr (Or.inr (mem_filter.mp he).2)⟩
+    have hD : Disjoint (localCopies c x) (localCopies c y) := by
+      apply Finset.disjoint_left.mpr
+      intro e hex hey
+      have hn := hReal e (hSub c hc (mem_filter.mp hex).1)
+      have hx := (mem_filter.mp hex).2
+      have hy := (mem_filter.mp hey).2
+      unfold Incident at hx hy
+      rcases hx with hx | hx <;> rcases hy with hy | hy
+      · exact hxy (hx.symm.trans hy)
+      · exact hn (by rw [hx,hy,hX,hY])
+      · exact hn (by rw [hx,hy,hX,hY])
+      · exact hxy (hx.symm.trans hy)
+    have hE := hEven c hc
+    rw [hEq,card_union_of_disjoint hD] at hE
+    have hx : (localCopies c x).card ≤ 1 := hMatch c hc x
+    have hy : (localCopies c y).card ≤ 1 := hMatch c hc y
+    rw [mem_boundaryColorVertices,mem_boundaryColorVertices,← card_pos,← card_pos]
+    change 0 < (localCopies c x).card ↔ 0 < (localCopies c y).card
+    omega
+  have hUnion : visits.biUnion (fun c => localCopies c x) = exterior := by
+    ext e
+    constructor
+    · intro he
+      obtain ⟨c,hc,he⟩ := mem_biUnion.mp he
+      obtain ⟨heF,heX⟩ := mem_filter.mp he
+      exact mem_filter.mpr ⟨hSub c (mem_filter.mp hc).1 heF,heX⟩
+    · intro he
+      obtain ⟨heR,heX⟩ := mem_filter.mp he
+      obtain ⟨c,hc,heF⟩ := hCover e heR heX
+      have heL : e ∈ localCopies c x := mem_filter.mpr ⟨heF,heX⟩
+      exact mem_biUnion.mpr ⟨c,mem_filter.mpr ⟨hc,
+        (mem_boundaryColorVertices G (F c) x).mpr ⟨e,heL⟩⟩,heL⟩
+  have hVisits : visits.card = exterior.card := by
+    have hPairwise : (visits : Set C).PairwiseDisjoint (fun c => localCopies c x) := by
+      intro c hc d hd hcd
+      exact (hDis c (mem_filter.mp hc).1 d (mem_filter.mp hd).1 hcd).mono
+        (filter_subset _ _) (filter_subset _ _)
+    rw [← hUnion,card_biUnion hPairwise]
+    have hOne : ∀ c ∈ visits, (localCopies c x).card = 1 := by
+      intro c hc
+      have hp := card_pos.mpr ((mem_boundaryColorVertices G (F c) x).mp (mem_filter.mp hc).2)
+      have hm : (localCopies c x).card ≤ 1 := hMatch c (mem_filter.mp hc).1 x
+      change 0 < (localCopies c x).card at hp
+      omega
+    rw [sum_congr rfl hOne]
+    simp
+  have hDegree : (quotientIncidences (ends G) univ x).card = h := by
+    have heq : boundaryGraphOfCopies G univ = G :=
+      MultiGraph.ext_mult (fun e => edge_fibre_card G e)
+    rw [← boundary_graph_of_copies_degree G univ x,heq,hReg]
+  have hInterior : interior.card = h - exterior.card := by
+    change (quotientIncidences (ends G) univ x \ exterior).card = _
+    rw [card_sdiff_of_subset, hDegree]
+    intro e he
+    exact mem_filter.mpr ⟨mem_univ _,(mem_filter.mp he).2⟩
+  refine ⟨hVisit,hVisits,hInterior,?_⟩
+  have hRoom : (selected \ visits).card ≤ interior.card := by
+    rw [card_sdiff_of_subset (filter_subset _ _),hInterior,hVisits]
+    omega
+  obtain ⟨assign⟩ := Function.Embedding.nonempty_of_card_le
+    (show Fintype.card ↥(selected \ visits) ≤ Fintype.card ↥interior by simpa only [Fintype.card_coe] using hRoom)
+  have hAssignedSub : univ.map (assign.trans (Function.Embedding.subtype _)) ⊆ interior := by
+    intro e he
+    obtain ⟨c,_,rfl⟩ := mem_map.mp he
+    exact (assign c).property
+  refine ⟨assign,?_,?_⟩
+  · intro c
+    let e := (assign c).val
+    have he := mem_sdiff.mp (assign c).property
+    have hx := (mem_filter.mp he.1).2
+    have hS : P.part (ends G e).1 = P.part (ends G e).2 := by
+      by_contra hne
+      exact he.2 (mem_filter.mpr ⟨mem_filter.mpr ⟨mem_univ _,hne⟩,hx⟩)
+    have hLoop := MultiGraph.GeneralCopies.loopless G e
+    change ends G e = (x,y) ∨ ends G e = (y,x)
+    unfold Incident at hx
+    rcases hx with hx | hx
+    · have hy := (hPart (ends G e).2).mp (hS.symm.trans ((congrArg P.part hx).trans hX))
+      exact Or.inl (Prod.ext hx (hy.resolve_left (fun hh => hLoop (hx.trans hh.symm))))
+    · have hy := (hPart (ends G e).1).mp (hS.trans ((congrArg P.part hx).trans hX))
+      exact Or.inr (Prod.ext (hy.resolve_left (fun hh => hLoop (hh.trans hx.symm))) hx)
+  · rw [card_sdiff_of_subset hAssignedSub,card_map,card_univ,Fintype.card_coe,hInterior,
+      card_sdiff_of_subset (filter_subset _ _),hVisits]
+    have hVE : exterior.card ≤ selected.card := hVisits ▸ card_le_card (filter_subset _ _)
+    omega
+
+/-- Apply the pair count to any two-vertex part of the crossing
+partition whose vertices are exceptional. All its external copies
+must already be in the selected colors. -/
+theorem exists_boundary_pair_copy_assignment_of_partition {Q C : Type*}
+    (P : QuotientParts V Q) (G : MultiGraph V) (h : ℕ) (hReg : G.IsRegularOfDegree h)
+    (q : Q) (hPair : (P.shore {q}).card = 2) (Z : Finset V) (hZ : P.shore {q} ⊆ Z)
+    (selected unused : Finset C) (F H : C → Finset (Copies G)) (hColors : selected.card ≤ h)
+    (hSub : ∀ c ∈ selected, H c ⊆ P.real G)
+    (hMatch : ∀ c ∈ selected, ∀ v, (quotientIncidences (ends G) (H c) v).card ≤ 1)
+    (hEven : ∀ c ∈ selected,
+      (quotientIncidences (fun e => (P.part (ends G e).1,P.part (ends G e).2)) (H c) q).card % 2 = 0)
+    (hDis : ∀ c ∈ selected, ∀ d ∈ selected, c ≠ d → Disjoint (H c) (H d))
+    (hAvoid : ∀ c ∈ unused, ∀ v ∈ Z, v ∉ boundaryColorVertices G (F c))
+    (hCover : selected.biUnion H ∪ unused.biUnion F = P.real G) :
+    ∃ x y, x ≠ y ∧ P.shore {q} = {x,y} ∧
+      let visits := selected.filter (fun c => x ∈ boundaryColorVertices G (H c))
+      let exterior := quotientIncidences (ends G) (P.real G) x
+      let interior := quotientIncidences (ends G) univ x \ exterior
+      (∀ c ∈ selected, x ∈ boundaryColorVertices G (H c) ↔ y ∈ boundaryColorVertices G (H c)) ∧
+      visits.card = exterior.card ∧ interior.card = h - exterior.card ∧
+      ∃ assign : ↥(selected \ visits) ↪ ↥interior,
+        (∀ c, ends G (assign c).val = (x,y) ∨ ends G (assign c).val = (y,x)) ∧
+        (interior \ univ.map (assign.trans (Function.Embedding.subtype _))).card =
+          h - selected.card := by
+  obtain ⟨x,y,hxy,hEq⟩ := card_eq_two.mp hPair
+  have hPart (v : V) : P.part v = q ↔ v = x ∨ v = y := by
+    have hh : v ∈ P.shore {q} ↔ P.part v = q := by simp [QuotientParts.shore]
+    rw [← hh,hEq,mem_insert,mem_singleton]
+  refine ⟨x,y,hxy,hEq,exists_boundary_pair_copy_assignment P G h hReg x y hxy q hPart
+    selected H hColors hSub hMatch hEven hDis ?_⟩
+  intro e he hx
+  rw [← hCover] at he
+  rcases mem_union.mp he with he | he
+  · exact mem_biUnion.mp he
+  · obtain ⟨c,hc,he⟩ := mem_biUnion.mp he
+    have hxZ : x ∈ Z := hZ (by simp [hEq])
+    exact (hAvoid c hc x hxZ ((mem_boundaryColorVertices G (F c) x).mpr
+      ⟨e,mem_filter.mpr ⟨he,hx⟩⟩)).elim
+
+end OverfullWork.ChenShan
