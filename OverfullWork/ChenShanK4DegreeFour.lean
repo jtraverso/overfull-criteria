@@ -1,6 +1,7 @@
 module
 
 public import OverfullWork.ChenShanDiamondConstantHub
+public import OverfullWork.ChenShanQuotientRelabel
 
 @[expose] public section
 
@@ -353,52 +354,8 @@ theorem exists_compatible_decomposition_of_k4_degree_four_coordinates
     have := hFour (π v)
     omega
   obtain ⟨k,C,hC,hCover⟩ := K4DegreeFour.exists_compatible_decomposition ℓ hNoTriple
-  have hMap (A : Finset (Fin 8)) (v : Fin 4) :
-      quotientIncidences ends (A.map γ) (π v) = (quotientIncidences K A v).map γ := by
-    unfold quotientIncidences
-    rw [filter_map]
-    exact congrArg (fun B : Finset (Fin 8) => B.map γ)
-      (filter_congr (fun e _ => hIncident e v))
-  let hHom (A : Finset (Fin 8)) :
-      quotientCopySupport K A →g quotientCopySupport ends (A.map γ) := by
-    refine ⟨π, ?_⟩
-    intro a b hab
-    rw [quotientCopySupport,fromEdgeSet_adj] at hab ⊢
-    obtain ⟨⟨e,he,hEq⟩,hne⟩ := hab
-    have hPair : K e = (a,b) ∨ K e = (b,a) :=
-      (Sym2.mk_eq_mk_iff (p := K e) (q := (a,b))).mp hEq
-    refine ⟨⟨γ e,mem_map.mpr ⟨e,he,rfl⟩,?_⟩,fun h => hne (π.injective h)⟩
-    rcases hPair with hh | hh <;> rcases hEnds' e with h | h <;> rw [h,hh] <;>
-      first | rfl | exact Sym2.eq_swap
-  refine ⟨k,fun i => (C i).map γ,?_,?_⟩
-  · intro i
-    refine ⟨?_,?_,?_⟩
-    · intro e he
-      obtain ⟨c,_,rfl⟩ := mem_map.mp he
-      exact (φ c).property
-    · obtain ⟨hNon,hDegree,hReach⟩ := (hC i).1
-      refine ⟨hNon.map,?_,?_⟩
-      · intro v hv
-        obtain ⟨w,rfl⟩ := π.surjective v
-        rw [hMap] at hv ⊢
-        rw [card_map]
-        exact hDegree w (by simpa using hv)
-      · intro v w hv hw
-        obtain ⟨a,rfl⟩ := π.surjective v
-        obtain ⟨b,rfl⟩ := π.surjective w
-        rw [hMap] at hv hw
-        exact (hReach _ _ (by simpa using hv) (by simpa using hw)).map (hHom _)
-    · intro v e f he hf hEq
-      obtain ⟨w,rfl⟩ := π.surjective v
-      rw [hMap] at he hf
-      obtain ⟨e',he',rfl⟩ := mem_map.mp he
-      obtain ⟨f',hf',rfl⟩ := mem_map.mp hf
-      exact congrArg γ ((hC i).2 _ _ _ he' hf' hEq)
-  · intro e he
-    obtain ⟨c,hc⟩ := φ.surjective ⟨e,he⟩
-    have hγ : γ c = e := congrArg Subtype.val hc
-    rw [← hγ]
-    simpa only [mem_map,γ.injective.eq_iff,exists_eq_right] using hCover c
+  exact compatible_decomposition_of_copy_coordinates K ℓ ends label F π φ hEnds
+    (fun _ _ _ _ _ h => h) ⟨k,C,fun i => ⟨subset_univ _,hC i⟩,fun e _ => hCover e⟩
 
 private def completeFourPair (i : Fin 6) : Fin 4 × Fin 4 :=
   ![(0,1),(2,3),(0,2),(0,3),(1,2),(1,3)] i

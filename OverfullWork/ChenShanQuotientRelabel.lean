@@ -67,6 +67,67 @@ theorem decomposition_of_rename (ends : E → Q × Q) (label : Q → E → L)
 
 end Relabel
 
+/-- Transport a decomposition on indexed copies to a prescribed family.
+The coordinate map can reverse any individual edge. Only label equality
+on incident copies is needed. -/
+theorem compatible_decomposition_of_copy_coordinates
+    {I K : Type*} [Fintype I]
+    (modelEnds : I → Q' × Q') (modelLabel : Q' → I → K)
+    (ends : E → Q × Q) (label : Q → E → L) (F : Finset E)
+    (π : Q' ≃ Q) (φ : I ≃ ↥F)
+    (hEnds : ∀ e, ends (φ e).val = (π (modelEnds e).1,π (modelEnds e).2) ∨
+      ends (φ e).val = (π (modelEnds e).2,π (modelEnds e).1))
+    (hLabel : ∀ v e f, Incident modelEnds e v → Incident modelEnds f v →
+      label (π v) (φ e).val = label (π v) (φ f).val → modelLabel v e = modelLabel v f)
+    (hD : HasCompatibleCircuitDecomposition modelEnds modelLabel univ) :
+    HasCompatibleCircuitDecomposition ends label F := by
+  let γ : I ↪ E := φ.toEmbedding.trans (Function.Embedding.subtype (· ∈ F))
+  have hEnds' (e : I) : ends (γ e) = (π (modelEnds e).1,π (modelEnds e).2) ∨
+      ends (γ e) = (π (modelEnds e).2,π (modelEnds e).1) := hEnds e
+  have hIncident (e : I) (v : Q') : Incident ends (γ e) (π v) ↔ Incident modelEnds e v := by
+    rcases hEnds' e with h | h <;> simp [Incident,h,π.injective.eq_iff,or_comm]
+  have hMap (A : Finset I) (v : Q') :
+      quotientIncidences ends (A.map γ) (π v) = (quotientIncidences modelEnds A v).map γ := by
+    unfold quotientIncidences
+    rw [filter_map]
+    exact congrArg (fun B : Finset I => B.map γ) (filter_congr (fun e _ => hIncident e v))
+  let hom (A : Finset I) : quotientCopySupport modelEnds A →g quotientCopySupport ends (A.map γ) := by
+    refine ⟨π,?_⟩
+    intro a b hab
+    obtain ⟨hne,e,he,hp⟩ := (support_adj_iff_copy _ _ _ _).mp hab
+    refine (support_adj_iff_copy _ _ _ _).mpr
+      ⟨fun hn => hne (π.injective hn),γ e,mem_map.mpr ⟨e,he,rfl⟩,?_⟩
+    rcases hp with hp | hp <;> rcases hEnds' e with he | he <;> simp [hp,he]
+  obtain ⟨k,C,hC,hCover⟩ := hD
+  refine ⟨k,fun i => (C i).map γ,?_,?_⟩
+  · intro i
+    obtain ⟨_,⟨hNon,hDegree,hReach⟩,hComp⟩ := hC i
+    refine ⟨?_,⟨hNon.map,?_,?_⟩,?_⟩
+    · intro e he
+      obtain ⟨c,_,rfl⟩ := mem_map.mp he
+      exact (φ c).property
+    · intro v hv
+      obtain ⟨w,rfl⟩ := π.surjective v
+      rw [hMap] at hv ⊢
+      rw [card_map]
+      exact hDegree w (by simpa using hv)
+    · intro v w hv hw
+      obtain ⟨a,rfl⟩ := π.surjective v
+      obtain ⟨b,rfl⟩ := π.surjective w
+      rw [hMap] at hv hw
+      exact (hReach _ _ (by simpa using hv) (by simpa using hw)).map (hom _)
+    · intro v e f he hf hEq
+      obtain ⟨w,rfl⟩ := π.surjective v
+      rw [hMap] at he hf
+      obtain ⟨a,ha,rfl⟩ := mem_map.mp he
+      obtain ⟨b,hb,rfl⟩ := mem_map.mp hf
+      exact congrArg γ (hComp w a b ha hb (hLabel w a b (mem_filter.mp ha).2 (mem_filter.mp hb).2 hEq))
+  · intro e he
+    obtain ⟨c,hc⟩ := φ.surjective ⟨e,he⟩
+    have hγ : γ c = e := congrArg Subtype.val hc
+    rw [← hγ]
+    simpa only [mem_map,γ.injective.eq_iff,exists_eq_right] using hCover c (mem_univ c)
+
 /-- Recode the labels of the given copies into a finite type, preserving
 equality of labels on incidences in both directions. -/
 theorem exists_finite_incidence_labels [Fintype Q]

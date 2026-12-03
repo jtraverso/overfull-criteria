@@ -273,7 +273,7 @@ theorem exists_rooted_circuit_order [Fintype Q]
   have hCovers := closed_route_covers_circuit ends C hC hLoop v w e f P hRoute hNodup hSub
   exact ⟨⟨w,P,f,hRoute,hNodup,by simpa only [List.map_append,List.map_singleton] using hVerts,hCovers⟩⟩
 
-private theorem CopyRoute.endpoints_mem {ends : E → Q × Q} {a b : Q} {W : List (E × Q)}
+theorem CopyRoute.endpoints_mem {ends : E → Q × Q} {a b : Q} {W : List (E × Q)}
     (h : CopyRoute ends a W b) (f : E) (hf : f ∈ W.map Prod.fst) :
     (ends f).1 ∈ a :: W.map Prod.snd ∧ (ends f).2 ∈ a :: W.map Prod.snd := by
   induction h with
