@@ -185,6 +185,50 @@ theorem cutAdmissible_sdiff_circuit_iff_of_order_le_four
     · have hz := card_eq_zero.mpr (not_nonempty_iff_eq_empty.mp hCross)
       omega
 
+/-- A three-copy circuit can be removed exactly when it hits every
+tight class on each cut it crosses. A nonempty crossing removes two
+copies, so no further slack condition is needed. -/
+theorem cutAdmissible_sdiff_triangle_iff [DecidableEq Q]
+    (ends : E → Q × Q) (label : Q → E → L) (F C : Finset E)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
+    (hC : C ⊆ F) (hCirc : IsQuotientCircuit ends C) (hThree : C.card = 3)
+    (hEven : ∀ q, Even (quotientIncidences ends F q).card) (hAdm : CutAdmissible ends label F) :
+    CutAdmissible ends label (F \ C) ↔
+      ∀ X : Finset Q, (crossingCopies ends C X).Nonempty → ∀ v l,
+        2 * (classCutCopies ends label F X v l).card = (crossingCopies ends F X).card →
+        (classCutCopies ends label C X v l).Nonempty := by
+  have hEvenC (q : Q) : Even (quotientIncidences ends C q).card := by
+    by_cases he : (quotientIncidences ends C q).Nonempty
+    · rw [hCirc.2.1 q he]
+      decide
+    · rw [not_nonempty_iff_eq_empty.mp he,card_empty]
+      decide
+  have hLoss (X : Finset Q) (hPos : (crossingCopies ends C X).Nonempty) :
+      (crossingCopies ends C X).card = 2 := by
+    have hBound : (crossingCopies ends C X).card ≤ C.card := card_le_card (filter_subset _ _)
+    have hParity := Nat.even_iff.mp (even_crossingCopies ends C X
+      (fun e he => hLoop e (hC he)) hEvenC)
+    have hp := card_pos.mpr hPos
+    omega
+  constructor
+  · intro h X hCross v l hTight
+    obtain ⟨hCut,hClass⟩ := cut_copy_counts_sdiff ends label F C hC X v l
+    have hAfter := h X v l
+    have hTwo := hLoss X hCross
+    exact card_pos.mp (by omega)
+  · intro h X v l
+    obtain ⟨hCut,hClass⟩ := cut_copy_counts_sdiff ends label F C hC X v l
+    have hBefore := hAdm X v l
+    by_cases hCross : (crossingCopies ends C X).Nonempty
+    · have hTwo := hLoss X hCross
+      by_cases hTight : 2 * (classCutCopies ends label F X v l).card = (crossingCopies ends F X).card
+      · have hHit := card_pos.mpr (h X hCross v l hTight)
+        omega
+      · have hParity := Nat.even_iff.mp (even_crossingCopies ends F X hLoop hEven)
+        omega
+    · simp only [not_nonempty_iff_eq_empty.mp hCross,card_empty,add_zero] at hCut
+      omega
+
 /-- A four-copy loss can occur only across a balanced cut. The
 entire circuit is then made up of crossing copies. -/
 theorem four_copy_loss_is_balanced
