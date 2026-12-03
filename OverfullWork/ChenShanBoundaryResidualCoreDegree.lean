@@ -15,18 +15,14 @@ variable {V : Type*} [Fintype V]
 noncomputable local instance boundaryResidualCoreDegreeCopyDecidableEq (G : MultiGraph V) :
     DecidableEq (Copies G) := Classical.decEq _
 
-/-- At most one support edge at a vertex can disappear per removed
-perfect matching. This keeps a high minimum degree in the entire
-simple residual support, in addition to the separate robust reserve. -/
-theorem boundary_residual_core_support_degree {C : Type*} [Fintype C]
-    (G : MultiGraph V) (S : Finset V) (H : C → Finset (Copies G))
-    (hDegree : ∀ c v, (quotientIncidences (ends G) (H c) v).card = 1)
-    (hDis : ∀ c c', c ≠ c' → Disjoint (H c) (H c')) (v : ↥S) :
-    let R := boundaryGraphOfCopies G (univ \ univ.biUnion H)
-    (G.supportGraph.induce (S : Set V)).degree v ≤
-      (R.supportGraph.induce (S : Set V)).degree v + Fintype.card C := by
+/-- Every lost support edge through a vertex uses a removed incidence
+there, even if the removed colors only cover a subset of vertices. -/
+theorem boundary_residual_core_support_degree_le_removed
+    (G : MultiGraph V) (S : Finset V) (gone : Finset (Copies G)) (v : ↥S) :
+    let R := boundaryGraphOfCopies G (univ \ gone)
+    (G.supportGraph.induce (S : Set V)).degree v ≤ (R.supportGraph.induce (S : Set V)).degree v +
+      (quotientIncidences (ends G) gone v.val).card := by
   intro R
-  let gone := univ.biUnion H
   let left : Finset (Copies G) := univ \ gone
   let P := G.supportGraph.induce (S : Set V)
   let Q := R.supportGraph.induce (S : Set V)
@@ -63,12 +59,25 @@ theorem boundary_residual_core_support_degree {C : Type*} [Fintype C]
     rw [ordinary_core_copy_incidence_card]
     rw [← card_neighborFinset_eq_degree,neighborFinset,Set.toFinset_card]
     exact Nat.card_eq_fintype_card
-  have hRemoved := boundary_removed_vertex_incidence_card (ends G) H hDegree hDis v.val
   calc
     P.degree v = orig.card := (hN P le_rfl).symm
     _ ≤ (orig ∩ left).card + (orig ∩ gone).card :=
       (card_le_card hBoth).trans (card_union_le _ _)
-    _ ≤ Q.degree v + Fintype.card C :=
-      add_le_add ((card_le_card hKept).trans_eq (hN Q hQP)) ((card_le_card hLost).trans_eq hRemoved)
+    _ ≤ Q.degree v + (quotientIncidences (ends G) gone v.val).card :=
+      add_le_add ((card_le_card hKept).trans_eq (hN Q hQP)) (card_le_card hLost)
+
+/-- At most one support edge at a vertex can disappear per removed
+perfect matching. -/
+theorem boundary_residual_core_support_degree {C : Type*} [Fintype C]
+    (G : MultiGraph V) (S : Finset V) (H : C → Finset (Copies G))
+    (hDegree : ∀ c v, (quotientIncidences (ends G) (H c) v).card = 1)
+    (hDis : ∀ c c', c ≠ c' → Disjoint (H c) (H c')) (v : ↥S) :
+    let R := boundaryGraphOfCopies G (univ \ univ.biUnion H)
+    (G.supportGraph.induce (S : Set V)).degree v ≤
+      (R.supportGraph.induce (S : Set V)).degree v + Fintype.card C := by
+  intro R
+  have he := boundary_residual_core_support_degree_le_removed G S (univ.biUnion H) v
+  rw [boundary_removed_vertex_incidence_card (ends G) H hDegree hDis v.val] at he
+  exact he
 
 end OverfullWork.ChenShan
