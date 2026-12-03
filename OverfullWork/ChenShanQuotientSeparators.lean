@@ -222,6 +222,20 @@ theorem combine_disjoint_compatible_decompositions
       | inl i => exact (Finset.disjoint_left.mp hDis ((hC i).1 hi) heB).elim
       | inr i => exact congrArg Sum.inr (hUnique i hi)
 
+/-- Append one compatible circuit to a decomposition of its complement. -/
+theorem prepend_compatible_circuit
+    (ends : E → Q × Q) (label : Q → E → L) (F D : Finset E) (hD : D ⊆ F)
+    (hCirc : IsQuotientCircuit ends D) (hCompat : RespectsIncidenceClasses ends label D)
+    (k : ℕ) (C : Fin k → Finset E)
+    (hC : ∀ j, C j ⊆ F \ D ∧ IsQuotientCircuit ends (C j) ∧ RespectsIncidenceClasses ends label (C j))
+    (hCover : ∀ e ∈ F \ D, ∃! j, e ∈ C j) :
+    ∃ (k : ℕ) (C : Fin k → Finset E),
+      (∀ j, C j ⊆ F ∧ IsQuotientCircuit ends (C j) ∧ RespectsIncidenceClasses ends label (C j)) ∧
+      (∀ e ∈ F, ∃! j, e ∈ C j) := by
+  simpa only [union_sdiff_of_subset hD] using combine_disjoint_compatible_decompositions ends label D
+    (F \ D) disjoint_sdiff 1 k (fun _ => D) C (fun _ => ⟨Subset.rfl,hCirc,hCompat⟩) hC
+    (fun e he => ⟨0,he,fun j _ => Subsingleton.elim j 0⟩) hCover
+
 /-- Decompose two small supports separated by at most one common
 vertex. The result works on the original edge copies and labels. -/
 theorem exists_compatible_decomposition_of_small_separator [DecidableEq Q] [Fintype L]

@@ -240,19 +240,6 @@ theorem exists_opposite_square_digon_pair
     · exact fun e he => mem_sdiff.mpr ⟨hSubD he,fun hc => Finset.disjoint_left.mp hDis hc he⟩
     · simp [crossingCopies_of_subset_cycleFourBundle ends F D (i+2) hD,hNoD]
 
-private theorem prepend_square_circuit
-    (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F D : Finset E) (hD : D ⊆ F)
-    (hCirc : IsQuotientCircuit ends D) (hCompat : RespectsIncidenceClasses ends label D)
-    (k : ℕ) (C : Fin k → Finset E)
-    (hC : ∀ j, C j ⊆ F \ D ∧ IsQuotientCircuit ends (C j) ∧ RespectsIncidenceClasses ends label (C j))
-    (hCover : ∀ e ∈ F \ D, ∃! j, e ∈ C j) :
-    ∃ (k : ℕ) (C : Fin k → Finset E),
-      (∀ j, C j ⊆ F ∧ IsQuotientCircuit ends (C j) ∧ RespectsIncidenceClasses ends label (C j)) ∧
-      (∀ e ∈ F, ∃! j, e ∈ C j) := by
-  simpa only [union_sdiff_of_subset hD] using combine_disjoint_compatible_decompositions ends label D
-    (F \ D) disjoint_sdiff 1 k (fun _ => D) C (fun _ => ⟨Subset.rfl,hCirc,hCompat⟩) hC
-    (fun e he => ⟨0,he,fun j _ => Subsingleton.elim j 0⟩) hCover
-
 private theorem exists_compatible_decomposition_of_cycleFour_even_opposite_surplus
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
     (hSupport : IsCycleFourSupport ends F) (hAdm : CutAdmissible ends label F)
@@ -289,9 +276,9 @@ private theorem exists_compatible_decomposition_of_cycleFour_even_opposite_surpl
       (fun e he => hSupport e (mem_sdiff.mp he).1) hAdm' hEven'
       (fun j => by rw [hSizes']; split <;> omega)
     rw [hDiff] at hG hCover
-    obtain ⟨k',G',hG',hCover'⟩ := prepend_square_circuit ends label (F \ C) D hSubD
+    obtain ⟨k',G',hG',hCover'⟩ := prepend_compatible_circuit ends label (F \ C) D hSubD
       hCircD hCompD k G hG hCover
-    exact prepend_square_circuit ends label F C hSubC hCircC hCompC k' G' hG' hCover'
+    exact prepend_compatible_circuit ends label F C hSubC hCircC hCompC k' G' hG' hCover'
 
 /-- An even cut-admissible square with equal sizes on opposite bundles
 admits a compatible circuit decomposition. -/
