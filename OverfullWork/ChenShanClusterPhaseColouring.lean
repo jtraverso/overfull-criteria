@@ -199,6 +199,7 @@ theorem cluster_palette_matching_classes (R : SimpleGraph V) (d : ℕ)
       Nat.eq_zero_of_not_pos (hNone i))
     omega
 
+omit [Fintype I] in
 /-- A processed colour contributes at most the loss allowed by
 Lemma 5.23. Later deletions can only reduce that contribution. -/
 theorem cluster_processed_colours_remaining_le
@@ -222,5 +223,38 @@ theorem cluster_processed_colours_remaining_le
     _ ≤ ∑ i ∈ P, (A i).card := card_biUnion_le
     _ ≤ ∑ _i ∈ P, c₁ := sum_le_sum hLoss
     _ = _ := by simp
+
+/-- Number the actual matching classes of a phase by the initial
+segment below ⌊3h/4⌋. These are the two palette hypotheses used
+by the phase iteration and its final incidence count. -/
+theorem exists_numbered_cluster_phase_classes
+    (G : SimpleGraph V) (U : I → Finset V) (index : I → J) (E : Finset V) (label : V → Option J)
+    (hNonempty : ∀ v ∈ E, ∃ i, label v = some (index i))
+    (hI : Fintype.card I ≤ 4) (h : ℕ) (hG : ∀ v, G.degree v ≤ h)
+    (hDis : ∀ i, Disjoint E (U i)) (hCorePair : Pairwise fun i j => Disjoint (U i) (U j))
+    (hCores : ∀ i v, v ∈ U i → h - 3 * h / 4 ≤ (G.neighborFinset v ∩ U i).card) :
+    ∃ chosen : E → I, ∃ M : ℕ → SimpleGraph V,
+      (∀ v : E, label v.val = some (index (chosen v))) ∧
+      (∀ i < 3 * h / 4, M i ≤ clusterPhaseGraph G U index E label chosen ∧ ∀ v, (M i).degree v ≤ 1) ∧
+      ∀ x y, (clusterPhaseGraph G U index E label chosen).Adj x y → ∃ i < 3 * h / 4, (M i).Adj x y := by
+  obtain ⟨chosen,hChoice,⟨C⟩⟩ :=
+    exists_cluster_phase_palette G U index E label hNonempty hI h hG hDis hCorePair hCores
+  let d := 3 * h / 4
+  obtain ⟨M,_,hSub,hDegree,hCover⟩ :=
+    cluster_palette_matching_classes (clusterPhaseGraph G U index E label chosen) d C
+  let out (i : ℕ) := if hi : i < d then M ⟨i,hi⟩ else ⊥
+  refine ⟨chosen,out,hChoice,?_,?_⟩
+  · intro i hi
+    have he : out i = M ⟨i,hi⟩ := dite_eq_left hi
+    refine ⟨?_,fun v => ?_⟩
+    · rw [he]
+      exact hSub ⟨i,hi⟩
+    · have hg := hDegree ⟨i,hi⟩ v
+      convert hg using 2
+  · intro x y he
+    obtain ⟨i,hi⟩ := hCover x y he
+    refine ⟨i.val,i.isLt,?_⟩
+    rw [show out i.val = M i from dite_eq_left i.isLt]
+    exact hi
 
 end OverfullWork.ChenShan
