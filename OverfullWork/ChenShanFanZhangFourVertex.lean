@@ -69,7 +69,7 @@ theorem compatible_decomposition_of_order_le_four {Q E L : Type*} [Fintype Q]
 
 /-- Complete the circuit step of Lemma 5.18 when the actual quotient
 has at most four parts, including the augmented odd case. -/
-theorem QuotientParts.exists_crossing_matchings_of_order_le_four
+theorem QuotientParts.exists_crossing_matchings_with_support_of_order_le_four
     {V Q : Type*} [Fintype V] [DecidableEq V] [Fintype Q]
     (P : QuotientParts V Q) (M : MultiGraph V) {k : ℕ}
     (hReg : M.IsRegularOfDegree k)
@@ -79,6 +79,10 @@ theorem QuotientParts.exists_crossing_matchings_of_order_le_four
     ∃ (n : ℕ) (A : Fin n → Finset (MultiGraph.GeneralCopies.Copies M)) (t : Fin n → ℕ),
       (∀ i v, ((A i).filter (fun e => Incident (MultiGraph.GeneralCopies.ends M) e v)).card ≤ 1) ∧
       (∀ i, (A i).card ≤ 4 ∧ t i ≤ 1) ∧
+      (∀ i, A i ⊆ P.real M) ∧
+      (∀ i q, (quotientIncidences (fun e =>
+        let p := MultiGraph.GeneralCopies.ends M e
+        (P.part p.1,P.part p.2)) (A i) q).card ≤ 2) ∧
       (∀ e, e ∈ P.real M ↔ ∃! i, e ∈ A i) ∧
       ((univ : Finset (Fin n)).filter (fun i => t i = 1)).card =
         (if P.oddCase then k else 0) ∧
@@ -112,8 +116,46 @@ theorem QuotientParts.exists_crossing_matchings_of_order_le_four
       exact ⟨e,Subtype.ext ((hUnique _ (hPlace e)).trans (hUnique _ he).symm)⟩
   have hPathCount : paths.card = (if P.oddCase then k else 0) := by
     simpa using (Fintype.card_congr (Equiv.ofBijective f hf)).symm
-  exact ⟨n,fun i => (C i).toLeft,fun i => (C i).toRight.card,hMatch,
+  refine ⟨n,fun i => (C i).toLeft,fun i => (C i).toRight.card,hMatch,
     fun i => ⟨(hSize i).trans hOrder,(P.circuit_original_matching M k (C i)
-      (hC i).1 (hC i).2.2).2⟩,hCover,hPathCount,hParts⟩
+      (hC i).1 (hC i).2.2).2⟩,?_,?_,hCover,hPathCount,hParts⟩
+  · intro i e he
+    have hh : (Sum.inl e : P.Edge M k) ∈ P.edges M k := (hC i).1 (mem_toLeft.mp he)
+    exact inl_mem_disjSum.mp hh
+  · intro i q
+    let inc := quotientIncidences (P.quotientEnds M) (C i) q
+    have hBound : inc.card ≤ 2 := by
+      by_cases h : inc.Nonempty
+      · exact ((hC i).2.1.2.1 q h).le
+      · simp [not_nonempty_iff_eq_empty.mp h]
+    apply le_trans _ hBound
+    apply card_le_card_of_injOn (Sum.inl : MultiGraph.GeneralCopies.Copies M → P.Edge M k)
+    · intro e he
+      obtain ⟨hc,hv⟩ := mem_filter.mp he
+      exact mem_filter.mpr ⟨mem_toLeft.mp hc,hv⟩
+    · intro _ _ _ _ h
+      exact Sum.inl_injective h
+
+
+theorem QuotientParts.exists_crossing_matchings_of_order_le_four
+    {V Q : Type*} [Fintype V] [DecidableEq V] [Fintype Q]
+    (P : QuotientParts V Q) (M : MultiGraph V) {k : ℕ}
+    (hReg : M.IsRegularOfDegree k)
+    (hOdd : ∀ S : Finset V, Odd S.card → k ≤ M.cutSize S)
+    (hParity : P.HasPartParity) (hJoin : P.oddCase = true → P.join.1 ≠ P.join.2)
+    (hOrder : Fintype.card Q ≤ 4) :
+    ∃ (n : ℕ) (A : Fin n → Finset (MultiGraph.GeneralCopies.Copies M)) (t : Fin n → ℕ),
+      (∀ i v, ((A i).filter (fun e => Incident (MultiGraph.GeneralCopies.ends M) e v)).card ≤ 1) ∧
+      (∀ i, (A i).card ≤ 4 ∧ t i ≤ 1) ∧
+      (∀ e, e ∈ P.real M ↔ ∃! i, e ∈ A i) ∧
+      ((univ : Finset (Fin n)).filter (fun i => t i = 1)).card =
+        (if P.oddCase then k else 0) ∧
+      (∀ i q, (quotientIncidences (fun e =>
+        let p := MultiGraph.GeneralCopies.ends M e
+        (P.part p.1,P.part p.2)) (A i) q).card % 2 =
+          if q = P.join.1 ∨ q = P.join.2 then t i else 0) := by
+  obtain ⟨n,A,t,hMatch,hSize,_,_,hCover,hVirtual,hParity'⟩ :=
+    P.exists_crossing_matchings_with_support_of_order_le_four M hReg hOdd hParity hJoin hOrder
+  exact ⟨n,A,t,hMatch,hSize,hCover,hVirtual,hParity'⟩
 
 end OverfullWork.ChenShan

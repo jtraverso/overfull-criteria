@@ -27,7 +27,7 @@ theorem boundary_pair_copy_membership (G : MultiGraph V) (A B : Finset V)
   have heq : e.1 = Sym2.map Subtype.val p.val := mem_singleton.mp (mem_filter.mp he).2
   exact Sym2.mem_map.mp (heq ▸ (incident_iff G e v).mp hv)
 
-private theorem matching_internal_edges_disjoint (M : SimpleGraph V) (A B Z : Finset V)
+theorem matching_internal_edges_disjoint (M : SimpleGraph V) (A B Z : Finset V)
     (hPerfect : ∀ v, ∃! w, M.Adj v w)
     {p q : {p : Sym2 ↥Z // ¬ p.IsDiag}}
     (hp : p ∈ (boundaryPatternOfMatching M A B Z).internalPairs)
