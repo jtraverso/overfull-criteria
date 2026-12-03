@@ -23,3 +23,21 @@ endpoints. Sources and parameter conventions are recorded in
 
 Build the solution with `lake build Solution`. Run
 `lake env lean Audit.lean` to inspect the solution axioms.
+
+## Version 2
+
+Version 2 keeps every statement and proof of version 1 and adds new modules with
+strengthened ("keep") forms of internal lemmas of the Kühn–Osthus robust decomposition,
+for reuse by other packages through a Lake `require`:
+
+| Module | New statements |
+|---|---|
+| `OverfullWork.KuhnOsthusLemma97Keep` | `kuhn_osthus_lemma_9_7_of_prepared_rounds_keep`, `kuhn_osthus_lemma_11_2_from_prepared_chord_rounds_keep`: the `i`-th Hamilton cycle contains every arc of the `i`-th prepared path system |
+| `OverfullWork.KuhnOsthusChordPreparationKeep` | `assemble_original_chord_round_keep`, `exists_prepared_chord_systems_keep`, `prepare_original_chord_round_keep`, `prepare_chord_systems_from_interval_cells_keep`, `prepare_chord_systems_from_wound_factors_keep`: each prepared system contains its original exceptional path system |
+| `OverfullWork.KuhnOsthusJointAbsorptionKeep` | `kuhn_osthus_joint_absorption_reserve_keep`: prepared systems as input, with containment conclusions |
+| `OverfullWork.KuhnOsthusParityPacketKeep` | `parityPieceOrder` and four `…_keep` parity-packet lemmas with block identities |
+| `OverfullWork.KuhnOsthusParityReserveKeep`, `OverfullWork.KuhnOsthusParityCommonKeep` | parity reserves whose absorption blocks are whole interval pieces |
+| `OverfullWork.KuhnOsthusPhysicalReservesKeep` | `kuhn_osthus_lemma_11_2_from_physical_reserves_keep`: injective piece assignment and parity blocks |
+| `OverfullWork.KuhnOsthusPrescribedEndpointInterval` | `…_of_endpoints` forms of the two original-interval lemmas, with prescribed exceptional endpoints |
+
+These lemmas are not compared statements; `Audit.lean` prints their axioms.

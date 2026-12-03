@@ -70,6 +70,13 @@ status:
     parameters. The layout theorem has a distinguished flexible occurrence in each
     layout and uses labelled copies for prescribed edges. The three decomposition
     statements concern existence. Polynomial running time is outside their scope.
+    Version 2 adds, without changing any compared statement, strengthened forms of
+    internal Kuhn-Osthus robust-decomposition lemmas (modules OverfullWork.KuhnOsthus*Keep
+    and OverfullWork.KuhnOsthusPrescribedEndpointInterval): full containment of the
+    prepared path systems in the Hamilton cycles of Lemmas 9.7 and 11.2, block identities
+    for the parity packets and reserves, an injective piece assignment for the robust
+    decomposition lemma, and interval lemmas with prescribed exceptional endpoints. They
+    are exported for reuse by other packages and are not compared statements.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms: []
