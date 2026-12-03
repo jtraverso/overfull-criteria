@@ -64,7 +64,7 @@ private theorem matching_event_or_mass (w : I → ℝ) (hw : ∀ i, 0 ≤ w i)
   intro i _
   by_cases he : E i <;> by_cases hf : F i <;> simp [he,hf,hw i]
 
-private theorem boundary_matching_cut_eq (M : SimpleGraph V) (S : Finset V) :
+theorem boundary_matching_cut_eq (M : SimpleGraph V) (S : Finset V) :
     ((M.edgeFinset.filter (boundaryCrosses S)).card) = (ofSimpleGraph M).cutSize S := by
   have hAt (e : Sym2 V) :
       (∑ _i : Unit, if e ∈ M.edgeFinset then (1 : ℝ) else 0) = (ofSimpleGraph M).mult e := by
@@ -85,7 +85,7 @@ private theorem crossing_incidence_sum (G : MultiGraph V) (S : Finset V) :
 noncomputable def toggleCutVertex (S : Finset V) (v : V) : Finset V :=
   if v ∈ S then S.erase v else insert v S
 
-private theorem toggle_cut_identity (G : MultiGraph V) {d : ℕ}
+theorem toggle_cut_identity (G : MultiGraph V) {d : ℕ}
     (hReg : G.IsRegularOfDegree d) (S : Finset V) (v : V) :
     G.cutSize (toggleCutVertex S v) + 2 * crossingIncidence G S v = d + G.cutSize S := by
   by_cases hv : v ∈ S
@@ -93,7 +93,7 @@ private theorem toggle_cut_identity (G : MultiGraph V) {d : ℕ}
   · simpa only [toggleCutVertex,ite_eq_right hv] using cut_insert_add_twice_crossing G hReg S v hv
 
 omit [Fintype V] in
-private theorem odd_toggle_cut (S : Finset V) (hEven : Even S.card) (v : V) :
+theorem odd_toggle_cut (S : Finset V) (hEven : Even S.card) (v : V) :
     Odd (toggleCutVertex S v).card := by
   obtain ⟨m,hm⟩ := hEven
   by_cases hv : v ∈ S

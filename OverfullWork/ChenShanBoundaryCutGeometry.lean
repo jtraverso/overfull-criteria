@@ -13,7 +13,7 @@ open scoped Classical symmDiff
 
 variable {V : Type*} [Fintype V]
 
-private theorem ordinary_core_shore_card (S X : Finset V) :
+theorem ordinary_core_shore_card (S X : Finset V) :
     (ordinaryCoreShore S X).card = (S ∩ X).card := by
   apply card_bij (fun v _ => v.val)
   · intro v hv
@@ -24,7 +24,7 @@ private theorem ordinary_core_shore_card (S X : Finset V) :
     obtain ⟨hvS,hvX⟩ := mem_inter.mp hv
     exact ⟨⟨v,hvS⟩,mem_filter.mpr ⟨mem_univ _,hvX⟩,rfl⟩
 
-private theorem ordinary_core_shore_compl_card (S X : Finset V) :
+theorem ordinary_core_shore_compl_card (S X : Finset V) :
     (ordinaryCoreShore S X)ᶜ.card = (S \ X).card := by
   have hEq : (ordinaryCoreShore S X)ᶜ = ordinaryCoreShore S Xᶜ := by
     ext v
