@@ -14,17 +14,13 @@ open scoped Classical
 /-- Realize one bundle after the preceding bundles have occupied
 endpoints in each color. Every color receives a distinct original copy,
 and its core endpoint avoids all previously occupied vertices. -/
-theorem exists_boundary_bundle_realization {C E V : Type*}
+theorem exists_boundary_bundle_realization_of_card {C E V : Type*}
     (colors : Finset C) (copies : Finset E) (endpoint : E → V) (occupied : C → Finset V)
-    (t a : ℕ) (η : ℝ)
+    (t a : ℕ)
     (hOccupied : ∀ c ∈ colors, (occupied c).card ≤ t)
     (hEndpoint : ∀ v, (copies.filter (fun e => endpoint e = v)).card ≤ a)
-    (hColors : (colors.card : ℝ) ≤ (1 - η) * copies.card)
-    (hMargin : ((t * a : ℕ) : ℝ) ≤ η * copies.card) :
+    (hRoom : colors.card + t * a ≤ copies.card) :
     ∃ assign : ↥colors ↪ ↥copies, ∀ c, endpoint (assign c).val ∉ occupied c.val := by
-  have hRoom : colors.card + t * a ≤ copies.card := by
-    have h : (colors.card : ℝ) + ((t * a : ℕ) : ℝ) ≤ copies.card := by linarith
-    exact_mod_cast h
   let allowed (c : ↥colors) (e : ↥copies) := endpoint e.val ∉ occupied c.val
   have hLocal (c : ↥colors) : colors.card ≤ ((univ : Finset ↥copies).filter (allowed c)).card := by
     let bad := copies.filter (fun e => endpoint e ∈ occupied c.val)
@@ -64,6 +60,20 @@ theorem exists_boundary_bundle_realization {C E V : Type*}
       exact hS.trans ((hLocal c).trans (card_le_card hSub))
   obtain ⟨f,hInj,hAllowed⟩ := (Fintype.all_card_le_filter_rel_iff_exists_injective allowed).mp hHall
   exact ⟨⟨f,hInj⟩,hAllowed⟩
+
+/-- A fractional budget implies the integer copy budget used for
+realizing the first deletion's bundles. -/
+theorem exists_boundary_bundle_realization {C E V : Type*}
+    (colors : Finset C) (copies : Finset E) (endpoint : E → V) (occupied : C → Finset V)
+    (t a : ℕ) (η : ℝ)
+    (hOccupied : ∀ c ∈ colors, (occupied c).card ≤ t)
+    (hEndpoint : ∀ v, (copies.filter (fun e => endpoint e = v)).card ≤ a)
+    (hColors : (colors.card : ℝ) ≤ (1 - η) * copies.card)
+    (hMargin : ((t * a : ℕ) : ℝ) ≤ η * copies.card) :
+    ∃ assign : ↥colors ↪ ↥copies, ∀ c, endpoint (assign c).val ∉ occupied c.val := by
+  apply exists_boundary_bundle_realization_of_card colors copies endpoint occupied t a hOccupied hEndpoint
+  have h : (colors.card : ℝ) + ((t * a : ℕ) : ℝ) ≤ copies.card := by linarith
+  exact_mod_cast h
 
 /-- In Step 2, toggling a core vertex across an even whole cut still
 leaves at least the residual degree across the resulting odd cut. -/
