@@ -74,41 +74,44 @@ theorem boundary_factor_second_residual (G : MultiGraph V)
 
 /-- Restore the colors deleted in either boundary stage, using
 the original copy labels and a palette disjoint from the residual. -/
-theorem boundary_restore_deleted_palette (G : MultiGraph V) (h ℓ : ℕ)
-    (hReg : G.IsRegularOfDegree h) (hLe : ℓ ≤ h)
-    (H : Fin ℓ → Finset (Copies G))
+theorem boundary_restore_deleted_palette (G : MultiGraph V) {I : Type*} [Fintype I] (h : ℕ)
+    (hReg : G.IsRegularOfDegree h) (hLe : Fintype.card I ≤ h)
+    (H : I → Finset (Copies G))
     (hHP : ∀ c v, (quotientIncidences (ends G) (H c) v).card = 1)
     (hHD : ∀ c c', c ≠ c' → Disjoint (H c) (H c'))
-    (hColor : Nonempty ((boundaryGraphOfCopies G (univ \ univ.biUnion H)).EdgeColoring (h - ℓ))) :
+    (hColor : Nonempty ((boundaryGraphOfCopies G (univ \ univ.biUnion H)).EdgeColoring (h - Fintype.card I))) :
     ∃ C : G.EdgeColoring h, C.IsFactorization := by
+  let ℓ := Fintype.card I
+  let eqv : I ≃ Fin ℓ := Fintype.equivFin I
   let gone := univ.biUnion H
   let left := (univ : Finset (Copies G)) \ gone
   have hMem (e : ↥gone) : ∃ c, e.val ∈ H c := by
     simpa only [gone,mem_biUnion,mem_univ,true_and] using e.property
-  let c (e : ↥gone) : Fin ℓ := (hMem e).choose
-  have hCol (e : ↥gone) (i : Fin ℓ) : c e = i ↔ e.val ∈ H i := by
+  let c (e : ↥gone) : Fin ℓ := eqv (hMem e).choose
+  have hCol (e : ↥gone) (i : I) : c e = eqv i ↔ e.val ∈ H i := by
     constructor
     · intro hi
-      exact hi ▸ (hMem e).choose_spec
+      exact (eqv.injective hi) ▸ (hMem e).choose_spec
     · intro hi
       by_contra hn
-      exact Finset.disjoint_left.mp (hHD (c e) i hn) (hMem e).choose_spec hi
+      exact Finset.disjoint_left.mp (hHD _ i (fun h => hn (congrArg eqv h))) (hMem e).choose_spec hi
   have hPerfect (v : V) (i : Fin ℓ) :
       ∃! e : ↥gone, Incident (ends G) e.val v ∧ c e = i := by
-    obtain ⟨e,he⟩ := card_eq_one.mp (hHP i v)
-    have hHit := mem_filter.mp (show e ∈ quotientIncidences (ends G) (H i) v from he.symm ▸ mem_singleton_self e)
-    have heGone : e ∈ gone := mem_biUnion.mpr ⟨i,mem_univ _,hHit.1⟩
-    refine ⟨⟨e,heGone⟩,⟨hHit.2,(hCol _ i).mpr hHit.1⟩,?_⟩
+    let j := eqv.symm i
+    have hj : eqv j = i := eqv.apply_symm_apply i
+    obtain ⟨e,he⟩ := card_eq_one.mp (hHP j v)
+    have hHit := mem_filter.mp (show e ∈ quotientIncidences (ends G) (H j) v from he.symm ▸ mem_singleton_self e)
+    have heGone : e ∈ gone := mem_biUnion.mpr ⟨j,mem_univ _,hHit.1⟩
+    refine ⟨⟨e,heGone⟩,⟨hHit.2,((hCol _ j).mpr hHit.1).trans hj⟩,?_⟩
     rintro e' ⟨hI,hColor'⟩
     apply Subtype.ext
-    have h : e'.val ∈ quotientIncidences (ends G) (H i) v :=
-      mem_filter.mpr ⟨(hCol e' i).mp hColor',hI⟩
+    have h : e'.val ∈ quotientIncidences (ends G) (H j) v :=
+      mem_filter.mpr ⟨(hCol e' j).mp (hColor'.trans hj.symm),hI⟩
     exact mem_singleton.mp (he ▸ h)
   have hRegGone : (boundaryGraphOfCopies G gone).IsRegularOfDegree ℓ := by
     intro v
     dsimp only [gone]
-    rw [boundary_graph_of_copies_degree,boundary_removed_vertex_incidence_card (ends G) H hHP hHD,
-      Fintype.card_fin]
+    rw [boundary_graph_of_copies_degree,boundary_removed_vertex_incidence_card (ends G) H hHP hHD]
   obtain ⟨C,_⟩ := boundary_factorization_of_perfect_palette G gone ℓ hRegGone c hPerfect
   obtain ⟨D⟩ := hColor
   have hEq : (boundaryGraphOfCopies G gone).addCopies (boundaryGraphOfCopies G left) = G := by

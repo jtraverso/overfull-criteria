@@ -340,8 +340,7 @@ theorem exists_boundary_second_deletion_of_first_bounds (α c δ κ ν τ σ₀ 
       (a : ℝ) + 1 ≤ ε * Fintype.card V → Z.card ≤ s →
       c * k / 3 ≤ (r₀ : ℝ) → r₀ ≤ h →
       (h : ℝ) ≤ r₀ + (η * k + boundaryPatternBound Z.card +
-        (((2 * Z.card : ℕ) : ℝ) *
-          (((s : ℝ) + 2) * a + (2 : ℝ) ^ (Z.card + 2) * (2 * a)) / η)) →
+        (((2 * Z.card : ℕ) : ℝ) * (((s : ℝ) + 2) * a) + (2 : ℝ) ^ (Z.card + 2) * (2 * a)) / η) →
       p.internalPairs.card + (if B.Nonempty then 2 else 1) ≤ 4 →
       (∀ j, boundaryResourceUsed j p = true → r₀ ≤ (boundaryResourceCopies G A B j).card) →
       (∀ d : Bool, let S := if d then B else A
@@ -349,7 +348,7 @@ theorem exists_boundary_second_deletion_of_first_bounds (α c δ κ ν τ σ₀ 
         S.Nonempty → α * (Fintype.card V : ℝ) ≤ S.card ∧
           (∀ v : ↥S, h - a ≤ R.degree v) ∧ ExpandsInside R ν τ univ) →
       ∃ (ℓ : ℕ) (H : Fin ℓ → Finset (Copies G)) (left : Finset (Copies G)),
-        2 * ℓ ≤ h ∧
+        2 * ℓ ≤ h ∧ 8 * (h - r₀ + a) ≤ h ∧
         (∀ c v, (quotientIncidences (ends G) (H c) v).card = 1) ∧
         (∀ c d, c ≠ d → Disjoint (H c) (H d)) ∧
         (P.real G \ univ.biUnion H = left) ∧
@@ -380,7 +379,10 @@ theorem exists_boundary_second_deletion_of_first_bounds (α c δ κ ν τ σ₀ 
     nlinarith only [hαk,hδn,hMass,hh]
   obtain ⟨h8,hRoom,hReserve,hHalf⟩ :=
     hNum (Fintype.card V) k h r₀ a Z.card hN₁' hk hMass hRh hZ hA₁ hUpper
-  exact hDel G A B hAB M hPerfect h a r₀ r hN₂' hD hReg hOdd hA₂ hZ hPairs hRes
-    (Nat.le_ceil _) h8 hRoom hReserve.le hHalf hCore
+  obtain ⟨ℓ,H,left,hℓ,hHP,hHD,hLeft,hCard,hBetween,hRetained⟩ :=
+    hDel G A B hAB M hPerfect h a r₀ r hN₂' hD hReg hOdd hA₂ hZ hPairs hRes
+      (Nat.le_ceil _) h8 hRoom hReserve.le hHalf hCore
+  have hMax : h - r₀ ≤ max a (h - r₀) := le_max_right _ _
+  exact ⟨ℓ,H,left,hℓ,by omega,hHP,hHD,hLeft,hCard,hBetween,hRetained⟩
 
 end OverfullWork.ChenShan

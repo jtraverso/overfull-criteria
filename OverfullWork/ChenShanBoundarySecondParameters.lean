@@ -20,14 +20,14 @@ theorem exists_boundary_second_deletion_parameters (α c κ : ℝ) (t : ℕ)
       ∀ (n k h r₀ a z : ℕ), N ≤ n → α * (n : ℝ) ≤ k →
         c * k / 3 ≤ (r₀ : ℝ) → r₀ ≤ h → z ≤ t → (a : ℝ) + 1 ≤ ε * n →
         (h : ℝ) ≤ r₀ + (η * k + boundaryPatternBound z +
-          (((2 * z : ℕ) : ℝ) * (((t : ℝ) + 2) * a + (2 : ℝ) ^ (z + 2) * (2 * a)) / η)) →
+          (((2 * z : ℕ) : ℝ) * (((t : ℝ) + 2) * a) + (2 : ℝ) ^ (z + 2) * (2 * a)) / η) →
         let r₁ := ⌈κ * (h : ℝ)⌉₊
         8 * a < r₁ ∧
         z * (h - r₀) + 8 * max a (h - r₀) + r₁ < h ∧
         z * (h - r₀) + r₁ + (t + 16) * a < r₀ ∧
         2 * (z * (h - r₀) + r₁) ≤ h := by
   let D : ℝ := boundaryPatternBound t
-  let L : ℝ := 2 * t * ((t : ℝ) + 2 + 2 ^ (t + 2) * 2)
+  let L : ℝ := 2 * t * ((t : ℝ) + 2) + 2 ^ (t + 2) * 2
   let δ : ℝ := κ / (32 * ((t : ℝ) + 16))
   have hδ : 0 < δ := by dsimp [δ]; positivity
   have hδscale : 32 * ((t : ℝ) + 16) * δ = κ := by
@@ -84,12 +84,12 @@ theorem exists_boundary_second_deletion_parameters (α c κ : ℝ) (t : ℕ)
     have h₃ := mul_le_mul_of_nonneg_left hLower (show 0 ≤ δ * η by positivity)
     nlinarith only [h₂,h₃,Nat.cast_nonneg (α := ℝ) a]
   have hZL :
-      (((2 * z : ℕ) : ℝ) * (((t : ℝ) + 2) * a + (2 : ℝ) ^ (z + 2) * (2 * a)) / η)
+      (((2 * z : ℕ) : ℝ) * (((t : ℝ) + 2) * a) + (2 : ℝ) ^ (z + 2) * (2 * a)) / η
         ≤ L * (a : ℝ) / η := by
     gcongr ?_ / η
     push_cast
     calc
-      _ ≤ 2 * (t : ℝ) * (((t : ℝ) + 2) * a + (2 : ℝ) ^ (t + 2) * (2 * a)) := by
+      _ ≤ 2 * (t : ℝ) * (((t : ℝ) + 2) * a) + (2 : ℝ) ^ (t + 2) * (2 * a) := by
         gcongr
         norm_num
       _ = _ := by dsimp [L]; ring
