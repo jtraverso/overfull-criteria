@@ -1,0 +1,16 @@
+{
+  "challenge_module": "ChenShanQuarterChallenge",
+  "solution_module": "ChenShanQuarterSolution",
+  "theorem_names": [
+    "OverfullWork.ChenShan.chen_shan_eventually_quarter_overfull",
+    "OverfullWork.ChenShan.PetersenSharpness.proposition61_sharpness",
+    "OverfullWork.ChenShan.PetersenSharpness.corollary62_sharpness"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "enable_nanoda": true
+}
