@@ -174,7 +174,20 @@ theorem exists_normalized_layout {E L : Type*} {ends : E → Fin 4 × Fin 4}
   · rw [he,Prod.swap_swap,or_comm]
     exact hEnds (ψ e)
 
-def maskCard (m : ℕ) : ℕ := m.bitIndices.length
+/-- Count set bits without building the list of their indices. -/
+def maskCard (m : ℕ) : ℕ :=
+  Nat.binaryRec (motive := fun _ => ℕ) 0 (fun b _ n => b.toNat + n) m
+
+theorem maskCard_eq_bitIndices_length (m : ℕ) : maskCard m = m.bitIndices.length := by
+  induction m using Nat.binaryRec with
+  | zero => simp [maskCard]
+  | bit b n ih =>
+    unfold maskCard at *
+    rw [Nat.binaryRec_eq _ _ (Or.inl rfl)]
+    cases b
+    · simpa [Nat.bitIndices_bit_false] using ih
+    · rw [Nat.bitIndices_bit_true, List.length_cons, List.length_map, ih]
+      simp [Nat.add_comm]
 
 def maskOfIndices : List ℕ → ℕ
   | [] => 0
@@ -192,16 +205,14 @@ theorem maskCard_maskOfIndices (W : List ℕ) :
   have hEq : (maskOfIndices W).bitIndices.toFinset = W.toFinset := by
     ext i
     simp [testBit_maskOfIndices]
-  unfold maskCard
-  rw [← List.toFinset_card_of_nodup Nat.bitIndices_nodup,hEq]
+  rw [maskCard_eq_bitIndices_length,← List.toFinset_card_of_nodup Nat.bitIndices_nodup,hEq]
 
 theorem maskCard_and (a b : ℕ) :
     maskCard (a &&& b) = (a.bitIndices.toFinset ∩ b.bitIndices.toFinset).card := by
   have hEq : (a &&& b).bitIndices.toFinset = a.bitIndices.toFinset ∩ b.bitIndices.toFinset := by
     ext i
     simp [Nat.testBit_land, Bool.and_eq_true]
-  unfold maskCard
-  rw [← List.toFinset_card_of_nodup Nat.bitIndices_nodup,hEq]
+  rw [maskCard_eq_bitIndices_length,← List.toFinset_card_of_nodup Nat.bitIndices_nodup,hEq]
 
 def edgeMask (P : Endpoints) (f : Fin 4 × Fin 4 → Bool) : ℕ :=
   maskOfIndices ((P.zipIdx.filter (fun x => f x.1)).map Prod.snd)
@@ -355,6 +366,22 @@ theorem mem_catalogueKeys_of_root_checks (P : Endpoints)
     (candidatesWithRootMark P (scanShapes P) (scanOptions P (scanShapes P))) at hp
   obtain ⟨a,ha,hp⟩ := List.mem_flatMap.mp hp
   exact h a ha p hp
+
+/-- Validate candidates using separately computed discharge lists, mark options,
+and a local list of indexed catalogue witnesses. -/
+theorem mem_catalogueKeys_of_staged_checks (P : Endpoints)
+    (shapes : Fin 4 → List DischargeMask) (options : Fin 4 → List ℕ)
+    (keys : List (Fin catalogue.length × Fin vertexPermutations.length))
+    (hShapes : scanShapes P = shapes) (hOptions : scanOptions P shapes = options)
+    (hChecks : ∀ a ∈ options 0, (candidatesWithRootMark P shapes options a).all
+      (fun p => keys.any (fun (i,j) => decide (p = catalogueKeyAt i j))) = true) :
+    ∀ p ∈ candidatesOn P, p ∈ catalogueKeys := by
+  apply mem_catalogueKeys_of_root_checks
+  rw [hShapes,hOptions]
+  intro a ha p hp
+  have hMatch := List.all_eq_true.mp (hChecks a ha) p hp
+  obtain ⟨⟨i,j⟩,_,hEq⟩ := List.any_eq_true.mp hMatch
+  exact of_decide_eq_true hEq ▸ catalogueKeyAt_mem i j
 
 def scanCandidates : List Profile :=
   (layoutsForScan.flatMap candidatesOn).eraseDups

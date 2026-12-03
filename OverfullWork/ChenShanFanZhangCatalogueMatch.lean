@@ -86,6 +86,24 @@ def vertexPermutations : List (Equiv.Perm (Fin 4)) := do
 def catalogueKeys : List (List CopySpec) :=
   catalogue.flatMap (fun t => vertexPermutations.map (fun π => sortedCopies (renameProfile π t.profile)))
 
+/-- The catalogue key at a specified witness and vertex permutation. -/
+def catalogueKeyAt (i : Fin catalogue.length) (j : Fin vertexPermutations.length) : Profile :=
+  sortedCopies (renameProfile (vertexPermutations.get j) (catalogue.get i).profile)
+
+theorem catalogueKeyAt_mem (i : Fin catalogue.length) (j : Fin vertexPermutations.length) :
+    catalogueKeyAt i j ∈ catalogueKeys := by
+  refine List.mem_flatMap.mpr ⟨catalogue.get i,List.get_mem _ _,?_⟩
+  exact List.mem_map.mpr ⟨vertexPermutations.get j,List.get_mem _ _,rfl⟩
+
+/-- A local list of witnesses can be used for a finite check. -/
+theorem mem_catalogueKeys_of_local_check (localKeys candidates : List Profile)
+    (hKeys : ∀ p ∈ localKeys, p ∈ catalogueKeys)
+    (hCheck : candidates.all (fun p => localKeys.any (fun q => decide (p = q))) = true) :
+    ∀ p ∈ candidates, p ∈ catalogueKeys := by
+  intro p hp
+  obtain ⟨q,hq,heq⟩ := List.any_eq_true.mp (List.all_eq_true.mp hCheck p hp)
+  exact of_decide_eq_true heq ▸ hKeys q hq
+
 def catalogueMatches (p : Profile) : Bool :=
   catalogueKeys.any (fun k => decide (k = sortedCopies p))
 

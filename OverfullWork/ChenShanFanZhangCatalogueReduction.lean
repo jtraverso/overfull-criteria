@@ -77,6 +77,31 @@ theorem exists_normalized_original_layout
   · exact Or.inl (by rw [h])
   · exact Or.inr (by rw [h]; rfl)
 
+/-- Relabel the vertices and normalize, retaining coordinates on each copy. -/
+def renameLayout (σ : Equiv.Perm (Fin 4)) (P : Endpoints) : Endpoints :=
+  normalizeEndpoints (P.map (Prod.map σ σ))
+
+theorem renameLayout_coordinates (σ : Equiv.Perm (Fin 4)) (P : Endpoints) :
+    ∃ τ : Fin (renameLayout σ P).length ≃ Fin P.length,
+      ∀ i, let pair := (renameLayout σ P).get i
+        P.get (τ i) = (σ.symm pair.1, σ.symm pair.2) ∨
+          P.get (τ i) = (σ.symm pair.2, σ.symm pair.1) := by
+  obtain ⟨τ,hτ⟩ := normalizeEndpoints_coordinates (P.map (Prod.map σ σ))
+  let ψ : Fin (P.map (Prod.map σ σ)).length ≃ Fin P.length := finCongr (by simp)
+  refine ⟨τ.trans ψ,?_⟩
+  intro i
+  change P.get (ψ (τ i)) = (σ.symm ((renameLayout σ P).get i).1, σ.symm ((renameLayout σ P).get i).2) ∨
+    P.get (ψ (τ i)) = (σ.symm ((renameLayout σ P).get i).2, σ.symm ((renameLayout σ P).get i).1)
+  have hGet : (P.map (Prod.map σ σ)).get (τ i) = Prod.map σ σ (P.get (ψ (τ i))) := by
+    change (P.map (Prod.map σ σ))[(τ i).val] = _
+    simp [ψ]
+  rcases hτ i with h | h
+  · rw [hGet] at h
+    exact Or.inl (by simpa [Prod.map_apply',renameLayout] using congrArg (Prod.map σ.symm σ.symm) h.symm)
+  · rw [hGet] at h
+    exact Or.inr (by
+      simpa [Prod.swap,Prod.map_apply',renameLayout] using congrArg (Prod.map σ.symm σ.symm) (congrArg Prod.swap h).symm)
+
 private theorem profileOfMasks_eq_ofLayout (P : Endpoints) (A : Fin 4 → Finset (Fin P.length)) :
     profileOfMasks P (fun v => indexMask (A v)) = ofLayout P A := by
   apply List.ext_getElem
@@ -92,10 +117,16 @@ private theorem decomposition_of_mem_catalogueKeys (p : Profile)
     HasCompatibleCircuitDecomposition (ThreeClassCertificate.ends p) (ThreeClassCertificate.label p) univ :=
   decomposition_of_catalogueMatches p (List.any_eq_true.mpr ⟨_,hp,by simp⟩)
 
-/-- The minimal obstruction is contradicted as soon as every candidate
-of the finite scan has a certified catalogue match. -/
-theorem compatible_decomposition_of_order_le_four_of_catalogue
-    (hCatalogue : ∀ p ∈ scanCandidates, p ∈ catalogueKeys)
+/-- It suffices to check one layout per class of permutations that fix the
+initial marked vertex. The original copy coordinates absorb the relabeling. -/
+private theorem compatible_decomposition_of_order_le_four_of_layout_coordinates
+    (representatives : List Endpoints)
+    (hRep : ∀ P ∈ layoutsForScan, ∃ R ∈ representatives,
+      ∃ σ : Equiv.Perm (Fin 4), σ 0 = 0 ∧ ∃ τ : Fin R.length ≃ Fin P.length,
+      ∀ i, let pair := R.get i
+        P.get (τ i) = (σ.symm pair.1, σ.symm pair.2) ∨
+          P.get (τ i) = (σ.symm pair.2, σ.symm pair.1))
+    (hCatalogue : ∀ P ∈ representatives, ∀ p ∈ candidatesOn P, p ∈ catalogueKeys)
     (ends : E → Q × Q) (label : Q → E → L) (F : Finset E)
     (hOrder : Fintype.card Q ≤ 4)
     (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
@@ -132,15 +163,62 @@ theorem compatible_decomposition_of_order_le_four_of_catalogue
   obtain ⟨P,hP,φ,hEnds⟩ := exists_normalized_original_layout ends c A (M (π 0)) π
     shape (hM _).1 hALoop ⟨hLower,hUpper⟩ (hM' _ hz0M).2 hDegree hMin.1
     ⟨z',by simpa only [hz0] using hzz'.symm,(hM' _ hz'M).2⟩
+  obtain ⟨R,hRepP,σ,hσ,τ,hτ⟩ := hRep P hP
+  let θ := σ.symm.trans π
+  have hθ0 : θ 0 = π 0 := by
+    change π (σ.symm 0) = π 0
+    rw [← hσ, σ.symm_apply_apply, hσ]
+  let χ : Fin R.length ≃ ↥A := τ.trans φ
+  have hNew (e : Fin R.length) : let pair := R.get e
+      ends (χ e).val = (θ pair.1, θ pair.2) ∨ ends (χ e).val = (θ pair.2, θ pair.1) := by
+    have hOld := hEnds (τ e)
+    dsimp only at hOld
+    rcases hτ e with h | h
+    · rw [h] at hOld
+      exact hOld
+    · rw [h, or_comm] at hOld
+      exact hOld
   have hEq (u : Q) (a b : E) (ha : a ∈ M u) (hb : b ∈ M u) : c u a = c u b :=
     (hLabel u a b ((hM u).1 ha) ((hM u).1 hb)).mpr (Or.inr ⟨ha,hb⟩)
-  have hPmem := candidatesOn_of_original_copies ends A P π φ hEnds c M hALoop
-    (fun u => ⟨(hM u).1,hM' u⟩) hz0M hCenters
-    (fun X u => by simpa only [inter_comm] using hCuts X u) hEq hShape
-  rw [profileOfMasks_eq_ofLayout] at hPmem
-  have hKey := hCatalogue _ (List.mem_eraseDups.mpr (List.mem_flatMap.mpr ⟨P,hP,hPmem⟩))
-  exact hMin.2.2.1 (decomposition_of_layout ends c A M P (fun u => indexedCopies φ (M (π u)))
-    π φ hEnds (fun u a => mem_indexedCopies φ (M (π u)) a)
+  have hRmem := candidatesOn_of_original_copies ends A R θ χ hNew c M hALoop
+    (fun u => ⟨(hM u).1,hM' u⟩) (hθ0 ▸ hz0M)
+    hCenters (fun X u => by simpa only [inter_comm] using hCuts X u) hEq hShape
+  rw [profileOfMasks_eq_ofLayout] at hRmem
+  have hKey := hCatalogue R hRepP _ hRmem
+  exact hMin.2.2.1 (decomposition_of_layout ends c A M R (fun u => indexedCopies χ (M (θ u)))
+    θ χ hNew (fun u a => mem_indexedCopies χ (M (θ u)) a)
     (fun u a b ha hb => (hLabel u a b ha hb).mp) (decomposition_of_mem_catalogueKeys _ hKey))
+
+/-- Check only representative layouts under permutations fixing vertex zero. -/
+theorem compatible_decomposition_of_order_le_four_of_rooted_layouts
+    (representatives : List Endpoints)
+    (hRep : ∀ P ∈ layoutsForScan,
+      ∃ σ : Equiv.Perm (Fin 4), σ 0 = 0 ∧ renameLayout σ P ∈ representatives)
+    (hCatalogue : ∀ P ∈ representatives, ∀ p ∈ candidatesOn P, p ∈ catalogueKeys)
+    (ends : E → Q × Q) (label : Q → E → L) (F : Finset E)
+    (hOrder : Fintype.card Q ≤ 4)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
+    (hEven : ∀ v, Even (quotientIncidences ends F v).card)
+    (hAdm : CutAdmissible ends label F) :
+    HasCompatibleCircuitDecomposition ends label F := by
+  apply compatible_decomposition_of_order_le_four_of_layout_coordinates representatives
+    _ hCatalogue ends label F hOrder hLoop hEven hAdm
+  intro P hP
+  obtain ⟨σ,hσ,hm⟩ := hRep P hP
+  exact ⟨renameLayout σ P,hm,σ,hσ,renameLayout_coordinates σ P⟩
+
+/-- The full scan is the special case using the original coordinates. -/
+theorem compatible_decomposition_of_order_le_four_of_catalogue
+    (hCatalogue : ∀ p ∈ scanCandidates, p ∈ catalogueKeys)
+    (ends : E → Q × Q) (label : Q → E → L) (F : Finset E)
+    (hOrder : Fintype.card Q ≤ 4)
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2)
+    (hEven : ∀ v, Even (quotientIncidences ends F v).card)
+    (hAdm : CutAdmissible ends label F) :
+    HasCompatibleCircuitDecomposition ends label F :=
+  compatible_decomposition_of_order_le_four_of_layout_coordinates layoutsForScan
+    (fun P hP => ⟨P,hP,Equiv.refl _,rfl,Equiv.refl _,fun _ => Or.inl Prod.mk.eta.symm⟩)
+    (fun P hP p hp => hCatalogue p (List.mem_eraseDups.mpr (List.mem_flatMap.mpr ⟨P,hP,hp⟩)))
+    ends label F hOrder hLoop hEven hAdm
 
 end OverfullWork.ChenShan.ThreeClassCertificate
