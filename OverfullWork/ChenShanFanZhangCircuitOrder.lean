@@ -430,6 +430,126 @@ theorem RootedCircuitOrder.marked_crossing_count {L : Type*} (label : Q → E �
 
 end RootedOrder
 
+/-- A block meets the incidence class being restored at the root. -/
+def meetsRestoredClass {L : Type*} (ends : E → Q × Q) (label : Q → E → L)
+    (v : Q) (e : E) (C : Finset E) : Prop :=
+  ((quotientIncidences ends C v).filter (fun x => label v x = label v e)).Nonempty
+
+/-- The circuits that touch the restored class have rooted copy
+orders. Each starts with a marked copy and only the distinguished
+one ends with a marked copy. Good blocks need no order. -/
+structure OrderedDischarge {I L : Type*} (ends : E → Q × Q) (label : Q → E → L)
+    (v : Q) (e : E) (C : I → Finset E) (special : I) where
+  firstCopy : ∀ i, i = special ∨ meetsRestoredClass ends label v e (C i) → E
+  order : ∀ i (hi : i = special ∨ meetsRestoredClass ends label v e (C i)),
+    RootedCircuitOrder ends (C i) v (firstCopy i hi)
+  first_marked : ∀ i hi, label v (firstCopy i hi) = label v e
+  last_marked : ∀ i hi, label v (order i hi).last = label v e ↔ i = special
+
+section OrderedDischarge
+
+variable {I L : Type*} {ends : E → Q × Q} {label : Q → E → L}
+variable {v : Q} {e : E} {C : I → Finset E} {special : I}
+
+noncomputable def OrderedDischarge.head (R : OrderedDischarge ends label v e C special) (i : I) : Q :=
+  if hi : i = special ∨ meetsRestoredClass ends label v e (C i) then (R.order i hi).first else v
+
+noncomputable def OrderedDischarge.tail (R : OrderedDischarge ends label v e C special) (i : I) : List Q :=
+  if hi : i = special ∨ meetsRestoredClass ends label v e (C i) then (R.order i hi).middle.map Prod.snd else []
+
+def OrderedDischarge.arc [Fintype Q] (R : OrderedDischarge ends label v e C special) : Q → Q → Prop :=
+  antiChainArc v special (fun i => meetsRestoredClass ends label v e (C i))
+    (fun i => circuitVertices ends (C i)) R.head R.tail
+
+def OrderedDischarge.start [Fintype Q] (_R : OrderedDischarge ends label v e C special) : Q → Prop :=
+  antiChainStart v special (fun i => meetsRestoredClass ends label v e (C i))
+    (fun i => circuitVertices ends (C i))
+
+def OrderedDischarge.finish [Fintype Q] (_R : OrderedDischarge ends label v e C special) : Q → Prop :=
+  fun x => x ≠ v ∧ x ∈ circuitVertices ends (C special)
+
+/-- Choose orders for the marked circuits of a special decomposition.
+The other blocks may be connected even subgraphs of arbitrary degree. -/
+theorem exists_ordered_discharge [Fintype Q]
+    (hCircuits : ∀ i, i = special ∨ meetsRestoredClass ends label v e (C i) → IsQuotientCircuit ends (C i))
+    (hLoop : ∀ i x, x ∈ C i → (ends x).1 ≠ (ends x).2)
+    (he : e ∈ quotientIncidences ends (C special) v)
+    (hSpecial : ∀ x ∈ quotientIncidences ends (C special) v, label v x = label v e)
+    (hOrdinary : ∀ i, i ≠ special → RespectsIncidenceClasses ends label (C i)) :
+    Nonempty (OrderedDischarge ends label v e C special) := by
+  have hSelect (i : I) (hi : i = special ∨ meetsRestoredClass ends label v e (C i)) :
+      ∃ x ∈ quotientIncidences ends (C i) v, label v x = label v e := by
+    rcases hi with rfl | hi
+    · exact ⟨e,he,rfl⟩
+    · obtain ⟨x,hx⟩ := hi
+      exact ⟨x,(mem_filter.mp hx).1,(mem_filter.mp hx).2⟩
+  choose x hx hLabel using hSelect
+  let ord (i : I) (hi : i = special ∨ meetsRestoredClass ends label v e (C i)) :
+      RootedCircuitOrder ends (C i) v (x i hi) :=
+    Classical.choice (exists_rooted_circuit_order ends (C i) (hCircuits i hi)
+      (hLoop i) v _ (hx i hi))
+  refine ⟨⟨x,ord,hLabel,?_⟩⟩
+  intro i hi
+  let o := ord i hi
+  have hLast : o.last ∈ quotientIncidences ends (C i) v :=
+    (o.root_incidence_pair (hCircuits i hi)).symm ▸ mem_insert_of_mem (mem_singleton_self _)
+  constructor
+  · intro hMark
+    by_contra hn
+    exact o.ne_last ((hOrdinary i hn) v _ _ hLast (hx i hi) (hMark.trans (hLabel i hi).symm)).symm
+  · rintro rfl
+    exact hSpecial _ hLast
+
+theorem OrderedDischarge.antiChain_iff_admissible [Fintype Q] [Fintype I]
+    (R : OrderedDischarge ends label v e C special) (F : Finset E)
+    (hLoop : ∀ x ∈ F, (ends x).1 ≠ (ends x).2)
+    (hC : ∀ i, C i ⊆ F)
+    (hEven : ∀ i w, Even (quotientIncidences ends (C i) w).card)
+    (hConnected : ∀ i a b, (quotientIncidences ends (C i) a).Nonempty →
+      (quotientIncidences ends (C i) b).Nonempty → (quotientCopySupport ends (C i)).Reachable a b)
+    (hComp : ∀ i, RespectsIncidenceClasses ends (dischargeIncidence label v e) (C i))
+    (hCover : ∀ x ∈ F, ∃! i, x ∈ C i)
+    (hCircuits : ∀ i, i = special ∨ meetsRestoredClass ends label v e (C i) → IsQuotientCircuit ends (C i)) :
+    HasAdmissibleAntiChain R.arc R.start R.finish ↔ CutAdmissible ends label F := by
+  have hHead (i : I) (hi : i = special ∨ meetsRestoredClass ends label v e (C i)) :
+      R.head i = (R.order i hi).first := dif_pos hi
+  have hTail (i : I) (hi : i = special ∨ meetsRestoredClass ends label v e (C i)) :
+      R.tail i = (R.order i hi).middle.map Prod.snd := dif_pos hi
+  refine antiChain_iff_admissible_of_ordered_even_partition ends F label v e C special
+    hLoop hC hEven hConnected hComp hCover R.head R.tail ?_ ?_ ?_ ?_
+  · intro i hi a
+    rw [hHead i hi,hTail i hi]
+    exact (R.order i hi).nonroot_vertices a
+  · intro X hX i hi
+    rw [hHead i hi,hTail i hi,List.map_map]
+    exact (R.order i hi).crossing_count X hX
+  · intro X hX
+    have hi : special = special ∨ meetsRestoredClass ends label v e (C special) := Or.inl rfl
+    let o := R.order special hi
+    have hc := o.marked_crossing_count label (hCircuits special hi) X hX
+    have hf := R.first_marked special hi
+    have hl : label v o.last = label v (R.firstCopy special hi) :=
+      ((R.last_marked special hi).mpr rfl).trans hf.symm
+    simp only [hl,true_and] at hc
+    rw [hf] at hc
+    dsimp only
+    rw [hHead special hi,hTail special hi,List.map_map]
+    exact hc
+  · intro X hX i hi hb
+    have ha : i = special ∨ meetsRestoredClass ends label v e (C i) := Or.inr hb
+    let o := R.order i ha
+    have hc := o.marked_crossing_count label (hCircuits i ha) X hX
+    have hf := R.first_marked i ha
+    have hn : label v o.last ≠ label v (R.firstCopy i ha) :=
+      fun he => hi ((R.last_marked i ha).mp (he.trans hf))
+    simp only [hn,false_and,ite_false,add_zero] at hc
+    rw [hf] at hc
+    dsimp only
+    rw [hHead i ha]
+    exact hc
+
+end OrderedDischarge
+
 /-- The circuit-partition instance of Fan–Zhang Lemma 5.1.
 The ordered bad circuits and all endpoint crossing counts are obtained
 from the actual copies of the discharged decomposition. -/
@@ -450,61 +570,12 @@ theorem exists_circuit_orders_antiChain_iff_admissible
       HasAdmissibleAntiChain (antiChainArc v special bad V head tail) (antiChainStart v special bad V)
         (fun x => x ≠ v ∧ x ∈ V special) ↔ CutAdmissible ends label F := by
   intro V bad
-  let active (i : Fin k) : Prop := i = special ∨ bad i
-  have hSelect (i : Fin k) (hi : active i) :
-      ∃ x ∈ quotientIncidences ends (C i) v, label v x = label v e ∧
-        (i = special → x = e) := by
-    by_cases hi' : i = special
-    · subst i
-      exact ⟨e,he,rfl,fun _ => rfl⟩
-    · obtain ⟨x,hx⟩ := hi.resolve_left hi'
-      exact ⟨x,(mem_filter.mp hx).1,(mem_filter.mp hx).2,fun h => (hi' h).elim⟩
-  choose x hx hLabel hId using hSelect
-  let ord (i : Fin k) (hi : active i) : RootedCircuitOrder ends (C i) v (x i hi) :=
-    Classical.choice (exists_rooted_circuit_order ends (C i) (hC i).2.1
-      (fun a ha => hLoop a ((hC i).1 ha)) v _ (hx i hi))
-  let head (i : Fin k) : Q := if hi : active i then (ord i hi).first else v
-  let tail (i : Fin k) : List Q := if hi : active i then (ord i hi).middle.map Prod.snd else []
-  have hHead (i : Fin k) (hi : active i) : head i = (ord i hi).first := dif_pos hi
-  have hTail (i : Fin k) (hi : active i) : tail i = (ord i hi).middle.map Prod.snd := dif_pos hi
-  refine ⟨head,tail,antiChain_iff_admissible_of_ordered_discharge ends F label v e C special
-    hLoop hC hCover head tail ?_ ?_ ?_ ?_⟩
-  · intro i hi a
-    rw [hHead i hi,hTail i hi]
-    exact (ord i hi).nonroot_vertices a
-  · intro X hX i hi
-    rw [hHead i hi,hTail i hi,List.map_map]
-    exact (ord i hi).crossing_count X hX
-  · intro X hX
-    have hi : active special := Or.inl rfl
-    let o := ord special hi
-    have hc := o.marked_crossing_count label (hC special).2.1 X hX
-    have heq := hLabel special hi
-    have heq' : label v o.last = label v (x special hi) := by
-      rw [heq]
-      apply hSpecial
-      rw [o.root_incidence_pair (hC special).2.1]
-      exact mem_insert_of_mem (mem_singleton_self _)
-    simp only [heq',true_and] at hc
-    rw [heq] at hc
-    dsimp only
-    rw [hHead special hi,hTail special hi,List.map_map]
-    exact hc
-  · intro X hX i hi hb
-    have ha : active i := Or.inr hb
-    let o := ord i ha
-    have hn : label v o.last ≠ label v (x i ha) := by
-      intro heq
-      have hp := o.root_incidence_pair (hC i).2.1
-      have hLast : o.last ∈ quotientIncidences ends (C i) v :=
-        hp.symm ▸ mem_insert_of_mem (mem_singleton_self _)
-      exact o.ne_last ((hOrdinary i hi) v _ _ hLast (hx i ha) heq).symm
-    have hc := o.marked_crossing_count label (hC i).2.1 X hX
-    simp only [hn,false_and,ite_false,add_zero] at hc
-    rw [hLabel i ha] at hc
-    dsimp only
-    rw [hHead i ha]
-    exact hc
+  have hOrd (i : Fin k) (_ : i = special ∨ meetsRestoredClass ends label v e (C i)) := (hC i).2.1
+  obtain ⟨R⟩ := exists_ordered_discharge hOrd (fun i x hx => hLoop x ((hC i).1 hx))
+    he hSpecial hOrdinary
+  exact ⟨R.head,R.tail,R.antiChain_iff_admissible F hLoop (fun i => (hC i).1)
+    (fun i => (hC i).2.1.evenIncidences) (fun i => (hC i).2.1.2.2) (fun i => (hC i).2.2)
+    hCover hOrd⟩
 
 /-- Discharging one incidence of a minimal counterexample produces
 an actual circuit partition and an admissible anti-chain. -/
@@ -535,5 +606,235 @@ theorem IsMinimalIncidenceCounterexample.exists_admissible_antiChain
   obtain ⟨head,tail,hEquiv⟩ := exists_circuit_orders_antiChain_iff_admissible ends F label v x C i
     hLoop hC hCover hx' hSpecial hOrd
   exact ⟨k,C,i,head,tail,hC,hCover,hOrd,hEquiv.mpr h.2.1⟩
+
+section DeleteBlock
+
+variable {I L : Type*} {ends : E → Q × Q} {label : Q → E → L}
+variable {v : Q} {e : E} {C : I → Finset E} {special : I}
+
+/-- Keep the orders of all retained blocks. -/
+def OrderedDischarge.reindex {J : Type*} (emb : J ↪ I) (s : J)
+    (R : OrderedDischarge ends label v e C (emb s)) :
+    OrderedDischarge ends label v e (C ∘ emb) s where
+  firstCopy j hj := R.firstCopy (emb j) (hj.imp (congrArg emb) id)
+  order j hj := R.order (emb j) (hj.imp (congrArg emb) id)
+  first_marked j hj := R.first_marked (emb j) (hj.imp (congrArg emb) id)
+  last_marked j hj :=
+    (R.last_marked (emb j) (hj.imp (congrArg emb) id)).trans emb.injective.eq_iff
+
+/-- Deleting an index leaves the rooted orders of the other blocks
+unchanged. -/
+def OrderedDischarge.erase (R : OrderedDischarge ends label v e C special) (j : I)
+    (hj : special ≠ j) :
+    OrderedDischarge ends label v e (fun (i : {i // i ≠ j}) => C i.val) ⟨special,hj⟩ :=
+  R.reindex (Function.Embedding.subtype (· ≠ j)) ⟨special,hj⟩
+
+private theorem erase_partition_cover {F : Finset E}
+    (hCover : ∀ x ∈ F, ∃! i, x ∈ C i) (j : I) :
+    ∀ x ∈ F \ C j, ∃! i : {i // i ≠ j}, x ∈ C i.val := by
+  intro x hx
+  obtain ⟨hxF,hxJ⟩ := mem_sdiff.mp hx
+  obtain ⟨i,hi,hUnique⟩ := hCover x hxF
+  have hne : i ≠ j := fun h => hxJ (h ▸ hi)
+  refine ⟨⟨i,hne⟩,hi,fun a ha => Subtype.ext (hUnique a.val ha)⟩
+
+private theorem erase_partition_subset {F : Finset E} (hC : ∀ i, C i ⊆ F)
+    (hCover : ∀ x ∈ F, ∃! i, x ∈ C i) {j : I} (i : {i // i ≠ j}) :
+    C i.val ⊆ F \ C j := by
+  intro x hx
+  have hF := hC i.val hx
+  refine mem_sdiff.mpr ⟨hF,?_⟩
+  intro hJ
+  obtain ⟨t,_,ht⟩ := hCover x hF
+  exact i.property ((ht i.val hx).trans (ht j hJ).symm)
+
+/-- The (5.1) equivalence is stable when a nondistinguished block is
+removed and the surviving orders are retained. -/
+theorem OrderedDischarge.erase_antiChain_iff_admissible [Fintype Q] [Fintype I]
+    (R : OrderedDischarge ends label v e C special) (F : Finset E)
+    (hLoop : ∀ x ∈ F, (ends x).1 ≠ (ends x).2)
+    (hC : ∀ i, C i ⊆ F)
+    (hEven : ∀ i w, Even (quotientIncidences ends (C i) w).card)
+    (hConnected : ∀ i a b, (quotientIncidences ends (C i) a).Nonempty →
+      (quotientIncidences ends (C i) b).Nonempty → (quotientCopySupport ends (C i)).Reachable a b)
+    (hComp : ∀ i, RespectsIncidenceClasses ends (dischargeIncidence label v e) (C i))
+    (hCover : ∀ x ∈ F, ∃! i, x ∈ C i)
+    (hCircuits : ∀ i, i = special ∨ meetsRestoredClass ends label v e (C i) → IsQuotientCircuit ends (C i))
+    (j : I) (hj : special ≠ j) :
+    HasAdmissibleAntiChain (R.erase j hj).arc (R.erase j hj).start (R.erase j hj).finish ↔
+      CutAdmissible ends label (F \ C j) :=
+  (R.erase j hj).antiChain_iff_admissible _ (fun x hx => hLoop x (mem_sdiff.mp hx).1)
+    (erase_partition_subset hC hCover) (fun i => hEven i.val) (fun i => hConnected i.val)
+    (fun i => hComp i.val) (erase_partition_cover hCover j)
+    (fun i hi => hCircuits i.val (hi.imp (congrArg Subtype.val) id))
+
+end DeleteBlock
+
+section UsedBlocks
+
+variable {I L : Type*} {ends : E → Q × Q} {label : Q → E → L}
+variable {v : Q} {e : E} {C : I → Finset E} {special : I}
+
+def OrderedDischarge.startFrom [Fintype Q] (_R : OrderedDischarge ends label v e C special)
+    (i : I) (a : Q) : Prop :=
+  a ≠ v ∧ i ≠ special ∧ ¬ meetsRestoredClass ends label v e (C i) ∧
+    v ∈ circuitVertices ends (C i) ∧ a ∈ circuitVertices ends (C i)
+
+def OrderedDischarge.arcFrom [Fintype Q] (R : OrderedDischarge ends label v e C special)
+    (i : I) (a b : Q) : Prop :=
+  a ≠ v ∧ b ≠ v ∧ i ≠ special ∧
+    ((meetsRestoredClass ends label v e (C i) ∧ circuitStep a b (R.head i :: R.tail i)) ∨
+      (¬ meetsRestoredClass ends label v e (C i) ∧
+        a ∈ circuitVertices ends (C i) ∧ b ∈ circuitVertices ends (C i)))
+
+theorem OrderedDischarge.start_iff_exists_from [Fintype Q] (R : OrderedDischarge ends label v e C special)
+    (a : Q) : R.start a ↔ ∃ i, R.startFrom i a := by
+  unfold OrderedDischarge.start antiChainStart OrderedDischarge.startFrom
+  constructor
+  · rintro ⟨ha,i,hi,hp,hv,ha'⟩
+    exact ⟨i,ha,hi,hp,hv,ha'⟩
+  · rintro ⟨i,ha,hi,hp,hv,ha'⟩
+    exact ⟨ha,i,hi,hp,hv,ha'⟩
+
+theorem OrderedDischarge.arc_iff_exists_from [Fintype Q] (R : OrderedDischarge ends label v e C special)
+    (a b : Q) : R.arc a b ↔ ∃ i, R.arcFrom i a b := by
+  unfold OrderedDischarge.arc antiChainArc OrderedDischarge.arcFrom
+  constructor
+  · rintro ⟨ha,hb,i,hi,hp⟩
+    exact ⟨i,ha,hb,hi,hp⟩
+  · rintro ⟨i,ha,hb,hi,hp⟩
+    exact ⟨ha,hb,i,hi,hp⟩
+
+private theorem OrderedDischarge.erase_head (R : OrderedDischarge ends label v e C special)
+    (j : I) (hj : special ≠ j) (i : {i // i ≠ j}) :
+    (R.erase j hj).head i = R.head i.val := by
+  have hActive : (i = ⟨special,hj⟩ ∨ meetsRestoredClass ends label v e (C i.val)) ↔
+      (i.val = special ∨ meetsRestoredClass ends label v e (C i.val)) :=
+    or_congr ⟨fun h => congrArg Subtype.val h, fun h => Subtype.ext h⟩ Iff.rfl
+  unfold OrderedDischarge.head
+  by_cases h : i = ⟨special,hj⟩ ∨ meetsRestoredClass ends label v e (C i.val)
+  · rw [dif_pos h,dif_pos (hActive.mp h)]
+    rfl
+  · rw [dif_neg h,dif_neg (fun he => h (hActive.mpr he))]
+
+private theorem OrderedDischarge.erase_tail (R : OrderedDischarge ends label v e C special)
+    (j : I) (hj : special ≠ j) (i : {i // i ≠ j}) :
+    (R.erase j hj).tail i = R.tail i.val := by
+  have hActive : (i = ⟨special,hj⟩ ∨ meetsRestoredClass ends label v e (C i.val)) ↔
+      (i.val = special ∨ meetsRestoredClass ends label v e (C i.val)) :=
+    or_congr ⟨fun h => congrArg Subtype.val h, fun h => Subtype.ext h⟩ Iff.rfl
+  unfold OrderedDischarge.tail
+  by_cases h : i = ⟨special,hj⟩ ∨ meetsRestoredClass ends label v e (C i.val)
+  · rw [dif_pos h,dif_pos (hActive.mp h)]
+    rfl
+  · rw [dif_neg h,dif_neg (fun he => h (hActive.mpr he))]
+
+theorem OrderedDischarge.erase_start_iff [Fintype Q] (R : OrderedDischarge ends label v e C special)
+    (j : I) (hj : special ≠ j) (a : Q) :
+    (R.erase j hj).start a ↔ ∃ i, i ≠ j ∧ R.startFrom i a := by
+  rw [OrderedDischarge.start_iff_exists_from]
+  unfold OrderedDischarge.startFrom
+  constructor
+  · rintro ⟨i,ha,hi,hf,hv,ha'⟩
+    exact ⟨i.val,i.property,ha,(fun he => hi (Subtype.ext he)),hf,hv,ha'⟩
+  · rintro ⟨i,hij,ha,hi,hf,hv,ha'⟩
+    exact ⟨⟨i,hij⟩,ha,(fun he => hi (congrArg Subtype.val he)),hf,hv,ha'⟩
+
+theorem OrderedDischarge.erase_arc_iff [Fintype Q] (R : OrderedDischarge ends label v e C special)
+    (j : I) (hj : special ≠ j) (a b : Q) :
+    (R.erase j hj).arc a b ↔ ∃ i, i ≠ j ∧ R.arcFrom i a b := by
+  rw [OrderedDischarge.arc_iff_exists_from]
+  unfold OrderedDischarge.arcFrom
+  constructor
+  · rintro ⟨i,ha,hb,hi,hf⟩
+    rw [R.erase_head j hj i,R.erase_tail j hj i] at hf
+    exact ⟨i.val,i.property,ha,hb,(fun he => hi (Subtype.ext he)),hf⟩
+  · rintro ⟨i,hij,ha,hb,hi,hf⟩
+    let a' : {i // i ≠ j} := ⟨i,hij⟩
+    refine ⟨a',ha,hb,(fun he => hi (congrArg Subtype.val he)),?_⟩
+    rw [R.erase_head j hj a',R.erase_tail j hj a']
+    exact hf
+
+/-- A witness of the chain that avoids the index also witnesses the
+chain in the restricted partition. This keeps the original orders. -/
+theorem OrderedDischarge.antiChain_avoiding_iff [Fintype Q] (R : OrderedDischarge ends label v e C special)
+    (j : I) (hj : special ≠ j) :
+    HasAdmissibleAntiChain
+      (fun a b => ∃ i, i ≠ j ∧ R.arcFrom i a b)
+      (fun a => ∃ i, i ≠ j ∧ R.startFrom i a) R.finish ↔
+    HasAdmissibleAntiChain (R.erase j hj).arc (R.erase j hj).start (R.erase j hj).finish := by
+  have hArc : (fun a b => ∃ i, i ≠ j ∧ R.arcFrom i a b) = (R.erase j hj).arc := by
+    funext a b
+    exact propext (R.erase_arc_iff j hj a b).symm
+  have hStart : (fun a => ∃ i, i ≠ j ∧ R.startFrom i a) = (R.erase j hj).start := by
+    funext a
+    exact propext (R.erase_start_iff j hj a).symm
+  rw [hArc,hStart]
+  rfl
+
+end UsedBlocks
+
+/-- The deletion step in Fan–Zhang Lemma 6.1. Every nonempty
+nondistinguished block must be used by the anti-chain: a path using
+only the surviving indices would decompose the minimal counterexample. -/
+theorem IsMinimalIncidenceCounterexample.no_antiChain_after_erase
+    {I : Type*} [Fintype Q] [Fintype I] {ends : E → Q × Q} {F : Finset E} {label : Q → E → E}
+    (h : IsMinimalIncidenceCounterexample ends F label)
+    {v : Q} {e : E} {C : I → Finset E} {special : I}
+    (R : OrderedDischarge ends label v e C special)
+    (hLoop : ∀ x ∈ F, (ends x).1 ≠ (ends x).2)
+    (hC : ∀ i, C i ⊆ F)
+    (hEven : ∀ i w, Even (quotientIncidences ends (C i) w).card)
+    (hConnected : ∀ i a b, (quotientIncidences ends (C i) a).Nonempty →
+      (quotientIncidences ends (C i) b).Nonempty → (quotientCopySupport ends (C i)).Reachable a b)
+    (hComp : ∀ i, RespectsIncidenceClasses ends (dischargeIncidence label v e) (C i))
+    (hCover : ∀ x ∈ F, ∃! i, x ∈ C i)
+    (hCircuits : ∀ i, i = special ∨ meetsRestoredClass ends label v e (C i) → IsQuotientCircuit ends (C i))
+    (j : I) (hj : special ≠ j) (hNon : (C j).Nonempty)
+    (hOrdinary : RespectsIncidenceClasses ends label (C j)) :
+    ¬ HasAdmissibleAntiChain
+      (fun a b => ∃ i, i ≠ j ∧ R.arcFrom i a b)
+      (fun a => ∃ i, i ≠ j ∧ R.startFrom i a) R.finish := by
+  rw [R.antiChain_avoiding_iff j hj]
+  intro hPath
+  have hAdmRest := (R.erase_antiChain_iff_admissible F hLoop hC hEven hConnected hComp hCover hCircuits j hj).mp hPath
+  have hAdmPart : CutAdmissible ends label (C j) := by
+    exact cutAdmissible_of_even_compatible_partition ends (C j) label (fun _ : Unit => C j)
+      (fun _ => Subset.rfl) (fun _ hx => ⟨(),hx,fun _ _ => Subsingleton.elim _ _⟩)
+      (fun _ => hEven j) (fun _ => hOrdinary) (fun x hx => hLoop x (hC j hx))
+  have hSub : F \ C j ⊆ F := sdiff_subset
+  have hEvenRest (w : Q) : Even (quotientIncidences ends (F \ C j) w).card := by
+    have he : quotientIncidences ends (F \ C j) w =
+        quotientIncidences ends F w \ quotientIncidences ends (C j) w := by
+      ext x
+      change x ∈ (F \ C j).filter (fun a => Incident ends a w) ↔
+        x ∈ (F.filter (fun a => Incident ends a w)) \ (C j).filter (fun a => Incident ends a w)
+      simp only [mem_filter,mem_sdiff]
+      tauto
+    have hSubset : quotientIncidences ends (C j) w ⊆ quotientIncidences ends F w :=
+      filter_subset_filter _ (hC j)
+    rw [he,card_sdiff_of_subset hSubset]
+    rw [Nat.even_iff]
+    have h₁ := Nat.even_iff.mp (h.1 w)
+    have h₂ := Nat.even_iff.mp (hEven j w)
+    omega
+  have hSmallRest : F \ C j ⊂ F := by
+    obtain ⟨x,hx⟩ := hNon
+    exact Finset.ssubset_iff_subset_ne.mpr ⟨hSub,fun he => (mem_sdiff.mp (he.symm ▸ hC j hx)).2 hx⟩
+  have hSmallPart : C j ⊂ F := by
+    obtain ⟨x,hx⟩ := (hCircuits special (Or.inl rfl)).1
+    refine Finset.ssubset_iff_subset_ne.mpr ⟨hC j,?_⟩
+    intro he
+    obtain ⟨i,_,hi⟩ := hCover x (hC special hx)
+    have hxj : x ∈ C j := he.symm ▸ hC special hx
+    exact hj ((hi special hx).trans (hi j hxj).symm)
+  obtain ⟨m,A,hA,hCoverA⟩ := h.2.2.2 (C j) label (hC j) (IncidenceRefines.refl _ _ _)
+    (Or.inl hSmallPart) (hEven j) hAdmPart
+  obtain ⟨n,B,hB,hCoverB⟩ := h.2.2.2 (F \ C j) label hSub (IncidenceRefines.refl _ _ _)
+    (Or.inl hSmallRest) hEvenRest hAdmRest
+  apply h.2.2.1
+  simpa only [HasCompatibleCircuitDecomposition, union_sdiff_of_subset (hC j)] using
+    combine_disjoint_compatible_decompositions ends label (C j) (F \ C j)
+      disjoint_sdiff m n A B hA hB hCoverA hCoverB
 
 end OverfullWork.ChenShan

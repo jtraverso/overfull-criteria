@@ -298,15 +298,15 @@ theorem IsMinimalIncidenceCounterexample.discharge_distinguished_circuit
   exact hj ((hp j (mem_filter.mp hxj).1).trans (hp i hXi).symm)
 
 private theorem card_eq_sum_circuit_parts
-    (T : Finset E) {k : ℕ} (C : Fin k → Finset E)
+    {I : Type*} [Fintype I] (T : Finset E) (C : I → Finset E)
     (hCover : ∀ e ∈ T, ∃! i, e ∈ C i) :
     T.card = ∑ j, (T ∩ C j).card := by
-  have hUnion : (univ : Finset (Fin k)).biUnion (fun i => T ∩ C i) = T := by
+  have hUnion : (univ : Finset I).biUnion (fun i => T ∩ C i) = T := by
     ext e
     exact ⟨fun he => by obtain ⟨i,_,hi⟩ := mem_biUnion.mp he; exact (mem_inter.mp hi).1,
       fun he => by obtain ⟨i,hi,_⟩ := hCover e he; exact mem_biUnion.mpr ⟨i,mem_univ _,mem_inter.mpr ⟨he,hi⟩⟩⟩
   calc
-    T.card = ((univ : Finset (Fin k)).biUnion (fun i => T ∩ C i)).card := congrArg card hUnion.symm
+    T.card = ((univ : Finset I).biUnion (fun i => T ∩ C i)).card := congrArg card hUnion.symm
     _ = ∑ j, (T ∩ C j).card := card_biUnion ?_
   intro i _ j _ hne
   apply Finset.disjoint_left.mpr
@@ -469,7 +469,7 @@ theorem IsMinimalIncidenceCounterexample.no_small_separator
 of the original copies. -/
 theorem circuit_partition_cut_counts
     (ends : E → Q × Q) (F : Finset E) (label : Q → E → L)
-    {k : ℕ} (C : Fin k → Finset E) (hC : ∀ i, C i ⊆ F)
+    {I : Type*} [Fintype I] (C : I → Finset E) (hC : ∀ i, C i ⊆ F)
     (hCover : ∀ e ∈ F, ∃! i, e ∈ C i) (X : Finset Q) (v : Q) (l : L) :
     (crossingCopies ends F X).card = ∑ i, (crossingCopies ends (C i) X).card ∧
       (classCutCopies ends label F X v l).card =
@@ -478,12 +478,12 @@ theorem circuit_partition_cut_counts
   let A := classCutCopies ends label F X v l
   have hT : T ⊆ F := filter_subset _ _
   have hA : A ⊆ T := (filter_subset _ _).trans (filter_subset _ _)
-  have hTC (i : Fin k) : T ∩ C i = crossingCopies ends (C i) X := by
+  have hTC (i : I) : T ∩ C i = crossingCopies ends (C i) X := by
     ext e
     exact ⟨fun he => mem_filter.mpr ⟨(mem_inter.mp he).2,(mem_filter.mp (mem_inter.mp he).1).2⟩,
       fun he => by obtain ⟨hc,he⟩ := mem_filter.mp he
                    exact mem_inter.mpr ⟨mem_filter.mpr ⟨hC i hc,he⟩,hc⟩⟩
-  have hAC (i : Fin k) : A ∩ C i = classCutCopies ends label (C i) X v l := by
+  have hAC (i : I) : A ∩ C i = classCutCopies ends label (C i) X v l := by
     ext e
     constructor
     · intro he
@@ -504,6 +504,37 @@ theorem circuit_partition_cut_counts
   · rw [card_eq_sum_circuit_parts A C (fun e he => hCover e (hT (hA he)))]
     exact sum_congr rfl (fun i _ => congrArg card (hAC i))
 
+/-- Each quotient circuit has even incidence degrees. -/
+theorem IsQuotientCircuit.evenIncidences {ends : E → Q × Q} {C : Finset E}
+    (hC : IsQuotientCircuit ends C) (v : Q) : Even (quotientIncidences ends C v).card := by
+  by_cases hn : (quotientIncidences ends C v).Nonempty
+  · rw [hC.2.1 v hn]
+    decide
+  · rw [not_nonempty_iff_eq_empty.mp hn,card_empty]
+    exact Even.zero
+
+/-- A partition into compatible even blocks certifies every cut
+inequality, including after several circuits have been merged. -/
+theorem cutAdmissible_of_even_compatible_partition {I : Type*} [Fintype I]
+    (ends : E → Q × Q) (F : Finset E) (label : Q → E → L) (C : I → Finset E)
+    (hSub : ∀ i, C i ⊆ F) (hCover : ∀ e ∈ F, ∃! i, e ∈ C i)
+    (hEven : ∀ i v, Even (quotientIncidences ends (C i) v).card)
+    (hComp : ∀ i, RespectsIncidenceClasses ends label (C i))
+    (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2) :
+    CutAdmissible ends label F := by
+  intro X v l
+  obtain ⟨hTotal,hClass⟩ := circuit_partition_cut_counts ends F label C hSub hCover X v l
+  rw [hTotal,hClass,mul_sum]
+  apply sum_le_sum
+  intro i _
+  have hCross := Nat.even_iff.mp (even_crossingCopies ends (C i) X
+    (fun e he => hLoop e (hSub i he)) (hEven i))
+  have hClass := compatible_classCutCopies_card_le_one ends label (C i) (hComp i) X v l
+  have hSub' : classCutCopies ends label (C i) X v l ⊆ crossingCopies ends (C i) X :=
+    (filter_subset _ _).trans (filter_subset _ _)
+  have := card_le_card hSub'
+  omega
+
 /-- A compatible circuit partition certifies every cut inequality. -/
 theorem HasCompatibleCircuitDecomposition.cutAdmissible
     {ends : E → Q × Q} {F : Finset E} {label : Q → E → L}
@@ -511,24 +542,8 @@ theorem HasCompatibleCircuitDecomposition.cutAdmissible
     (hLoop : ∀ e ∈ F, (ends e).1 ≠ (ends e).2) :
     CutAdmissible ends label F := by
   obtain ⟨k,C,hC,hCover⟩ := h
-  intro X v l
-  obtain ⟨hTotal,hClass⟩ := circuit_partition_cut_counts ends F label C (fun i => (hC i).1) hCover X v l
-  rw [hTotal,hClass,mul_sum]
-  apply sum_le_sum
-  intro i _
-  have hEven (q : Q) : Even (quotientIncidences ends (C i) q).card := by
-    by_cases hn : (quotientIncidences ends (C i) q).Nonempty
-    · rw [(hC i).2.1.2.1 q hn]
-      decide
-    · rw [not_nonempty_iff_eq_empty.mp hn,card_empty]
-      exact Even.zero
-  have hCross := Nat.even_iff.mp (even_crossingCopies ends (C i) X
-    (fun e he => hLoop e ((hC i).1 he)) hEven)
-  have hClass := compatible_classCutCopies_card_le_one ends label (C i) (hC i).2.2 X v l
-  have hSub : classCutCopies ends label (C i) X v l ⊆ crossingCopies ends (C i) X :=
-    (filter_subset _ _).trans (filter_subset _ _)
-  have := card_le_card hSub
-  omega
+  exact cutAdmissible_of_even_compatible_partition ends F label C (fun i => (hC i).1) hCover
+    (fun i v => (hC i).2.1.evenIncidences v) (fun i => (hC i).2.2) hLoop
 
 /-- When undoing a discharge, only the original class of the
 discharged incidence needs to be tested on each cut. -/

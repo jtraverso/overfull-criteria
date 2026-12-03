@@ -393,8 +393,10 @@ variable {Q E L : Type*}
 noncomputable def circuitVertices [Fintype Q] (ends : E → Q × Q) (C : Finset E) : Finset Q :=
   univ.filter (fun v => (quotientIncidences ends C v).Nonempty)
 
-theorem circuit_crossing_zero_iff [Fintype Q] (ends : E → Q × Q) (C : Finset E)
-    (hC : IsQuotientCircuit ends C) (X : Finset Q) :
+theorem connected_copy_crossing_zero_iff [Fintype Q] (ends : E → Q × Q) (C : Finset E)
+    (hConnected : ∀ v w, (quotientIncidences ends C v).Nonempty →
+      (quotientIncidences ends C w).Nonempty → (quotientCopySupport ends C).Reachable v w)
+    (X : Finset Q) :
     (crossingCopies ends C X).card = 0 ↔ circuitVertices ends C ⊆ X ∨ Disjoint (circuitVertices ends C) X := by
   let V := circuitVertices ends C
   have hEnds (e : E) (he : e ∈ C) : (ends e).1 ∈ V ∧ (ends e).2 ∈ V :=
@@ -421,7 +423,7 @@ theorem circuit_crossing_zero_iff [Fintype Q] (ends : E → Q × Q) (C : Finset 
     · left
       obtain ⟨w,hw,hwX⟩ := hh
       intro v hv
-      have hr := hC.2.2 v w (mem_filter.mp hv).2 (mem_filter.mp hw).2
+      have hr := hConnected v w (mem_filter.mp hv).2 (mem_filter.mp hw).2
       rw [reachable_iff_reflTransGen] at hr
       have sameSide {a b : Q} (h : Relation.ReflTransGen (quotientCopySupport ends C).Adj a b) :
           a ∈ X ↔ b ∈ X := by
@@ -443,6 +445,76 @@ theorem circuit_crossing_zero_iff [Fintype Q] (ends : E → Q × Q) (C : Finset 
     · rcases hc with hh | hh
       · exact (Finset.disjoint_left.mp h) hv hh.1
       · exact (Finset.disjoint_left.mp h) hw hh.1
+
+theorem circuit_crossing_zero_iff [Fintype Q] (ends : E → Q × Q) (C : Finset E)
+    (hC : IsQuotientCircuit ends C) (X : Finset Q) :
+    (crossingCopies ends C X).card = 0 ↔ circuitVertices ends C ⊆ X ∨ Disjoint (circuitVertices ends C) X :=
+  connected_copy_crossing_zero_iff ends C hC.2.2 X
+
+/-- Fan–Zhang Lemma 5.1 for an even partition with connected blocks with the orders and
+marked endpoint counts of the bad and distinguished circuits supplied. -/
+theorem antiChain_iff_admissible_of_ordered_even_partition
+    {I : Type*} [Fintype I] [Fintype Q] (ends : E → Q × Q) (F : Finset E) (label : Q → E → L)
+    (v : Q) (e : E) (C : I → Finset E) (special : I)
+    (hLoop : ∀ x ∈ F, (ends x).1 ≠ (ends x).2)
+    (hC : ∀ i, C i ⊆ F)
+    (hEvenC : ∀ i w, Even (quotientIncidences ends (C i) w).card)
+    (hConnected : ∀ i a b, (quotientIncidences ends (C i) a).Nonempty →
+      (quotientIncidences ends (C i) b).Nonempty → (quotientCopySupport ends (C i)).Reachable a b)
+    (hComp : ∀ i, RespectsIncidenceClasses ends (dischargeIncidence label v e) (C i))
+    (hCover : ∀ x ∈ F, ∃! i, x ∈ C i)
+    (head : I → Q) (tail : I → List Q) :
+    let V (i : I) := circuitVertices ends (C i)
+    let bad (i : I) :=
+      ((quotientIncidences ends (C i) v).filter (fun x => label v x = label v e)).Nonempty
+    let m (X : Finset Q) (i : I) := (classCutCopies ends label (C i) X v (label v e)).card
+    (∀ i, i = special ∨ bad i → ∀ x, x ∈ head i :: tail i ↔ x ≠ v ∧ x ∈ V i) →
+    (∀ X, v ∉ X → ∀ i, i = special ∨ bad i →
+      (crossingCopies ends (C i) X).card = shoreCrossings false
+        (decide (head i ∈ X) :: (tail i).map (fun x => decide (x ∈ X)))) →
+    (∀ X, v ∉ X → m X special = (if head special ∈ X then 1 else 0) +
+      (if shoreLast (decide (head special ∈ X)) ((tail special).map (fun x => decide (x ∈ X)))
+        then 1 else 0)) →
+    (∀ X, v ∉ X → ∀ i, i ≠ special → bad i → m X i = if head i ∈ X then 1 else 0) →
+    (HasAdmissibleAntiChain (antiChainArc v special bad V head tail) (antiChainStart v special bad V)
+      (fun x => x ≠ v ∧ x ∈ V special) ↔ CutAdmissible ends label F) := by
+  intro V bad m hVerts hTotal hSpecial hBad
+  let total (X : Finset Q) (i : I) := (crossingCopies ends (C i) X).card
+  have hEven (X : Finset Q) (_ : v ∉ X) (i : I) : Even (total X i) :=
+    even_crossingCopies ends (C i) X (fun x hx => hLoop x (hC i hx)) (hEvenC i)
+  have hGood (X : Finset Q) (_ : v ∉ X) (i : I) (_ : i ≠ special) (hi : ¬ bad i) :
+      m X i = 0 ∧ (total X i = 0 ↔ V i ⊆ X ∨ Disjoint (V i) X) := by
+    refine ⟨?_,connected_copy_crossing_zero_iff ends (C i) (hConnected i) X⟩
+    apply card_eq_zero.mpr
+    apply filter_eq_empty_iff.mpr
+    intro x hx hLabel
+    exact hi ⟨x, mem_filter.mpr ⟨mem_filter.mpr ⟨(mem_filter.mp (mem_filter.mp hx).1).1,
+      (mem_filter.mp hx).2⟩,hLabel⟩⟩
+  rw [antiChain_iff_restored_cut_inequalities_of_circuit_orders v special bad V head tail hVerts
+    total m hEven hTotal hSpecial hBad hGood]
+  have hSum (X : Finset Q) := circuit_partition_cut_counts ends F label C hC
+    hCover X v (label v e)
+  constructor
+  · intro hCuts
+    apply cutAdmissible_of_discharge ends F label v e
+    · exact cutAdmissible_of_even_compatible_partition ends F (dischargeIncidence label v e)
+        C hC hCover hEvenC hComp hLoop
+    · intro X
+      by_cases hv : v ∈ X
+      · obtain ⟨ht,hm⟩ := hSum Xᶜ
+        have h := hCuts Xᶜ (by simpa using hv)
+        change 2 * (∑ i, (classCutCopies ends label (C i) Xᶜ v (label v e)).card) ≤
+          ∑ i, (crossingCopies ends (C i) Xᶜ).card at h
+        rw [← ht,← hm] at h
+        simpa only [classCutCopies,crossingCopies_compl] using h
+      · obtain ⟨ht,hm⟩ := hSum X
+        rw [ht,hm]
+        exact hCuts X hv
+  · intro h X hX
+    obtain ⟨ht,hm⟩ := hSum X
+    have hc := h X v (label v e)
+    rw [ht,hm] at hc
+    exact hc
 
 /-- Fan–Zhang Lemma 5.1 for a circuit partition with the orders and
 marked endpoint counts of the bad and distinguished circuits supplied. -/
@@ -467,49 +539,10 @@ theorem antiChain_iff_admissible_of_ordered_discharge
         then 1 else 0)) →
     (∀ X, v ∉ X → ∀ i, i ≠ special → bad i → m X i = if head i ∈ X then 1 else 0) →
     (HasAdmissibleAntiChain (antiChainArc v special bad V head tail) (antiChainStart v special bad V)
-      (fun x => x ≠ v ∧ x ∈ V special) ↔ CutAdmissible ends label F) := by
-  intro V bad m hVerts hTotal hSpecial hBad
-  let total (X : Finset Q) (i : Fin k) := (crossingCopies ends (C i) X).card
-  have hEven (X : Finset Q) (_ : v ∉ X) (i : Fin k) : Even (total X i) := by
-    apply even_crossingCopies ends (C i) X (fun x hx => hLoop x ((hC i).1 hx))
-    intro w
-    by_cases hn : (quotientIncidences ends (C i) w).Nonempty
-    · rw [(hC i).2.1.2.1 w hn]
-      decide
-    · rw [not_nonempty_iff_eq_empty.mp hn,card_empty]
-      exact Even.zero
-  have hGood (X : Finset Q) (_ : v ∉ X) (i : Fin k) (_ : i ≠ special) (hi : ¬ bad i) :
-      m X i = 0 ∧ (total X i = 0 ↔ V i ⊆ X ∨ Disjoint (V i) X) := by
-    refine ⟨?_,circuit_crossing_zero_iff ends (C i) (hC i).2.1 X⟩
-    apply card_eq_zero.mpr
-    apply filter_eq_empty_iff.mpr
-    intro x hx hLabel
-    exact hi ⟨x, mem_filter.mpr ⟨mem_filter.mpr ⟨(mem_filter.mp (mem_filter.mp hx).1).1,
-      (mem_filter.mp hx).2⟩,hLabel⟩⟩
-  rw [antiChain_iff_restored_cut_inequalities_of_circuit_orders v special bad V head tail hVerts
-    total m hEven hTotal hSpecial hBad hGood]
-  have hSum (X : Finset Q) := circuit_partition_cut_counts ends F label C (fun i => (hC i).1)
-    hCover X v (label v e)
-  constructor
-  · intro hCuts
-    apply cutAdmissible_of_discharge ends F label v e
-    · exact HasCompatibleCircuitDecomposition.cutAdmissible ⟨k,C,hC,hCover⟩ hLoop
-    · intro X
-      by_cases hv : v ∈ X
-      · obtain ⟨ht,hm⟩ := hSum Xᶜ
-        have h := hCuts Xᶜ (by simpa using hv)
-        change 2 * (∑ i, (classCutCopies ends label (C i) Xᶜ v (label v e)).card) ≤
-          ∑ i, (crossingCopies ends (C i) Xᶜ).card at h
-        rw [← ht,← hm] at h
-        simpa only [classCutCopies,crossingCopies_compl] using h
-      · obtain ⟨ht,hm⟩ := hSum X
-        rw [ht,hm]
-        exact hCuts X hv
-  · intro h X hX
-    obtain ⟨ht,hm⟩ := hSum X
-    have hc := h X v (label v e)
-    rw [ht,hm] at hc
-    exact hc
+      (fun x => x ≠ v ∧ x ∈ V special) ↔ CutAdmissible ends label F) :=
+  antiChain_iff_admissible_of_ordered_even_partition ends F label v e C special hLoop
+    (fun i => (hC i).1) (fun i w => (hC i).2.1.evenIncidences w)
+    (fun i => (hC i).2.1.2.2) (fun i => (hC i).2.2) hCover head tail
 
 end Quotient
 
