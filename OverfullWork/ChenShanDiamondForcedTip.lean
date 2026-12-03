@@ -18,7 +18,8 @@ private theorem tipShore_coordinates (u s t : Bool) :
     tipShore u (if u then t else s) (if u then s else t) = diamondShore s t := by
   cases u <;> rfl
 
-private theorem diamond_tipCut_counts
+/-- A tip singleton counts the two arms incident to the tip. -/
+theorem diamond_tipCut_counts
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F : Finset E)
     (hSupport : IsDiamondSupport ends F) (u : Bool) (v : Fin 4) (l : L) :
     (crossingCopies ends F {diamondTip u}).card =

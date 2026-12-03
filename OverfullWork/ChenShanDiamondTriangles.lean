@@ -19,7 +19,8 @@ def CoversTightCutClasses
   ∀ v l, 2 * (classCutCopies ends label F X v l).card = (crossingCopies ends F X).card →
     ∃ e ∈ D, Incident ends e v ∧ label v e = l
 
-private theorem coversTightCutClasses_crossing_iff
+/-- Covering a tight class is equivalent to having a selected crossing copy in that class. -/
+theorem coversTightCutClasses_crossing_iff
     (ends : E → Fin 4 × Fin 4) (label : Fin 4 → E → L) (F C : Finset E)
     (X : Finset (Fin 4)) :
     CoversTightCutClasses ends label F X (crossingCopies ends C X) ↔
