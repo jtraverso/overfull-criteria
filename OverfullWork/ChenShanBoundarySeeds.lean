@@ -11,18 +11,12 @@ open scoped Classical
 
 variable {V : Type*} [Fintype V]
 
-omit [Fintype V] in
-theorem boundary_copy_mem_iff_incident (G : MultiGraph V) (e : Copies G) (v : V) :
-    v ∈ e.1 ↔ Incident (ends G) e v := by
-  rw [← endpoints_eq e.1,Sym2.mem_iff]
-  exact or_congr eq_comm eq_comm
-
 theorem boundary_join_copy_in_core (G : MultiGraph V) (A B : Finset V) (e : Copies G)
     (he : e ∈ boundaryResourceCopies G A B (.inl none)) {v : V}
     (hv : Incident (ends G) e v) : v ∈ A ∪ B := by
   obtain ⟨⟨x,y⟩,hxy,heq⟩ := mem_image.mp (mem_filter.mp he).2
   obtain ⟨hx,hy⟩ := mem_product.mp hxy
-  have h := (boundary_copy_mem_iff_incident G e v).mpr hv
+  have h := (incident_iff G e v).mp hv
   rw [← heq,Sym2.mem_iff] at h
   exact h.elim (fun h => h ▸ mem_union_left B hx) (fun h => h ▸ mem_union_right A hy)
 
@@ -31,7 +25,7 @@ theorem boundary_pair_copy_membership (G : MultiGraph V) (A B : Finset V)
     (he : e ∈ boundaryResourceCopies G A B (.inl (some p))) {v : V}
     (hv : Incident (ends G) e v) : ∃ z ∈ p.val, z.val = v := by
   have heq : e.1 = Sym2.map Subtype.val p.val := mem_singleton.mp (mem_filter.mp he).2
-  exact Sym2.mem_map.mp (heq ▸ (boundary_copy_mem_iff_incident G e v).mpr hv)
+  exact Sym2.mem_map.mp (heq ▸ (incident_iff G e v).mp hv)
 
 private theorem matching_internal_edges_disjoint (M : SimpleGraph V) (A B Z : Finset V)
     (hPerfect : ∀ v, ∃! w, M.Adj v w)
@@ -106,7 +100,7 @@ theorem boundary_pattern_realized_of_count {I Z : Type*} [Fintype I]
   exact (not_le_of_gt (by exact_mod_cast hm : (0 : ℝ) < m))
     (hCount.trans (mul_nonpos_of_nonneg_of_nonpos (sub_nonneg.mpr hη) hNonpos))
 
-noncomputable local instance (G : MultiGraph V) : DecidableEq (Copies G) := Classical.decEq _
+noncomputable local instance boundarySeedsCopyDecidableEq (G : MultiGraph V) : DecidableEq (Copies G) := Classical.decEq _
 
 set_option maxHeartbeats 1500000 in
 /-- Choose all exceptional-pair and joining copies simultaneously.

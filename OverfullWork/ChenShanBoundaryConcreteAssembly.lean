@@ -11,7 +11,7 @@ open scoped Classical
 
 variable {V : Type*} [Fintype V]
 
-noncomputable local instance (G : MultiGraph V) : DecidableEq (Copies G) := Classical.decEq _
+noncomputable local instance boundaryConcreteAssemblyCopyDecidableEq (G : MultiGraph V) : DecidableEq (Copies G) := Classical.decEq _
 
 set_option maxHeartbeats 350000 in
 /-- Realize all selected boundary patterns by simultaneous matchings

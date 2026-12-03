@@ -105,6 +105,33 @@ theorem boundary_resource_copies_disjoint (G : MultiGraph V)
   exact Finset.disjoint_left.mp (boundary_resource_edges_disjoint A B hAB hne)
     (mem_filter.mp he).2 (mem_filter.mp he').2
 
+/-- A boundary copy never has both endpoints in the same core. -/
+theorem boundary_resource_copy_avoids_core_interiors (G : MultiGraph V)
+    (A B : Finset V) (hAB : Disjoint A B)
+    (j : BoundaryResource ↥((A ∪ B)ᶜ : Finset V)) (e : Copies G)
+    (he : e ∈ boundaryResourceCopies G A B j) :
+    (¬ ((ends G e).1 ∈ A ∧ (ends G e).2 ∈ A)) ∧
+      (¬ ((ends G e).1 ∈ B ∧ (ends G e).2 ∈ B)) := by
+  have hKey := boundaryResourceEdges_tag A B hAB j e.1 (mem_filter.mp he).2
+  have hDiag : ¬ (boundaryResourceKey j).IsDiag := by
+    rcases j with ((_|p)|⟨z,b⟩)
+    · simp [boundaryResourceKey]
+    · exact fun h => p.property ((Sym2.isDiag_map Sum.inr_injective).mp h)
+    · simp [boundaryResourceKey]
+  apply And.intro
+  · rintro ⟨hx,hy⟩
+    apply hDiag
+    rw [← hKey,← endpoints_eq e.1,Sym2.map_mk]
+    change (s(boundaryVertexTag A B (ends G e).1,boundaryVertexTag A B (ends G e).2)).IsDiag
+    simp [boundaryVertexTag,hx,hy]
+  · rintro ⟨hx,hy⟩
+    apply hDiag
+    have hnx : (ends G e).1 ∉ A := fun ha => Finset.disjoint_left.mp hAB ha hx
+    have hny : (ends G e).2 ∉ A := fun ha => Finset.disjoint_left.mp hAB ha hy
+    rw [← hKey,← endpoints_eq e.1,Sym2.map_mk]
+    change (s(boundaryVertexTag A B (ends G e).1,boundaryVertexTag A B (ends G e).2)).IsDiag
+    simp [boundaryVertexTag,hnx,hny,hx,hy]
+
 /-- In a vertex-to-core bundle, orient the copy toward the core
 independently of the ordering chosen for its original endpoints. -/
 noncomputable def boundaryCoreEndpoint (G : MultiGraph V) (A B : Finset V) (e : Copies G) : V :=

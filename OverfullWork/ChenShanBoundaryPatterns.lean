@@ -363,7 +363,8 @@ noncomputable def boundaryPatternCut {Z : Type*} [Fintype Z]
         ((z ∈ T) ↔ (if P.assignedSecond z then b else a) = false))).card +
     (if a ≠ b ∧ P.joiningOdd = true then 1 else 0)
 
-private theorem boundaryCrosses_mk (X : Finset V) (x y : V) :
+omit [Fintype V] in
+theorem boundaryCrosses_mk (X : Finset V) (x y : V) :
     boundaryCrosses X s(x,y) ↔ ((x ∈ X) ↔ y ∉ X) := by
   simp only [boundaryCrosses,Sym2.mem_iff]
   constructor

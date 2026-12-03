@@ -321,20 +321,16 @@ theorem boundary_whole_cut_count {Z : Type*} [Fintype Z] :
   simp [BoundaryWholeCut,pow_add]
   omega
 
-/-- The encoded whole-cut family supplies the domination hypothesis
-of the selection theorem directly from the scaled matching law. -/
-theorem boundary_whole_cut_weighted_le {V I : Type*} [Fintype V] [Fintype I]
-    (G : MultiGraph V) (M : I → SimpleGraph V) (weight : I → ℝ)
-    (hWeight : ∀ i, 0 ≤ weight i)
-    (hMarg : ∀ e : Sym2 V, (∑ i, if e ∈ (M i).edgeFinset then weight i else 0) = G.mult e)
-    (hPerfect : ∀ i v, ∃! u, (M i).Adj v u)
+/-- Membership in a whole shore reads off the two core bits and the
+exceptional subset. -/
+theorem boundary_whole_shore_membership {V : Type*} [Fintype V]
     (A B : Finset V) (hAB : Disjoint A B)
     (x : BoundaryWholeCut ↥((A ∪ B)ᶜ : Finset V)) :
-    let pat := fun i => boundaryPatternOfMatching (M i) A B (A ∪ B)ᶜ
-    (∑ p, boundaryPatternWeight pat weight p * (boundaryPatternCut p x.2.2 x.1 x.2.1 : ℝ)) ≤
-      G.cutSize (boundaryWholeShore A B x) := by
-  intro pat
-  let S := boundaryWholeShore A B x
+    let S := boundaryWholeShore A B x
+    (∀ v ∈ A, v ∈ S ↔ x.1 = true) ∧
+    (∀ v ∈ B, v ∈ S ↔ x.2.1 = true) ∧
+    (univ.filter (fun z : ↥((A ∪ B)ᶜ : Finset V) => z.val ∈ S)) = x.2.2 := by
+  intro S
   have hMap (v : V) : v ∈ x.2.2.map (Function.Embedding.subtype _) →
       v ∉ A ∪ B := by
     intro hv
@@ -373,6 +369,23 @@ theorem boundary_whole_cut_weighted_le {V I : Type*} [Fintype V] [Fintype I]
       · exact hM.mp h
     · intro h
       exact Or.inr (hM.mpr h)
+  exact ⟨hA,hB,hT⟩
+
+/-- The encoded whole-cut family supplies the domination hypothesis
+of the selection theorem directly from the scaled matching law. -/
+theorem boundary_whole_cut_weighted_le {V I : Type*} [Fintype V] [Fintype I]
+    (G : MultiGraph V) (M : I → SimpleGraph V) (weight : I → ℝ)
+    (hWeight : ∀ i, 0 ≤ weight i)
+    (hMarg : ∀ e : Sym2 V, (∑ i, if e ∈ (M i).edgeFinset then weight i else 0) = G.mult e)
+    (hPerfect : ∀ i v, ∃! u, (M i).Adj v u)
+    (A B : Finset V) (hAB : Disjoint A B)
+    (x : BoundaryWholeCut ↥((A ∪ B)ᶜ : Finset V)) :
+    let pat := fun i => boundaryPatternOfMatching (M i) A B (A ∪ B)ᶜ
+    (∑ p, boundaryPatternWeight pat weight p * (boundaryPatternCut p x.2.2 x.1 x.2.1 : ℝ)) ≤
+      G.cutSize (boundaryWholeShore A B x) := by
+  intro pat
+  let S := boundaryWholeShore A B x
+  obtain ⟨hA,hB,hT⟩ := boundary_whole_shore_membership A B hAB x
   have h := boundary_pattern_weighted_cut_le G M weight hWeight hMarg hPerfect
     A B S x.1 x.2.1 hAB hA hB
   change (∑ p, boundaryPatternWeight pat weight p *
