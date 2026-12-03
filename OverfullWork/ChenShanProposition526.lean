@@ -18,11 +18,12 @@ set_option maxRecDepth 3000 in
 two absorptions and the intervening matching deletions leave at most
 a fixed number of exceptional vertices and meet the prescribed
 error function at the selected bound. -/
-theorem exists_cluster_bounded_exception_reduction
-    (κ β ν τ : ℝ) (c : ℕ) (f : ℕ → ℝ)
+theorem exists_cluster_bounded_exception_reduction_uniform
+    (κ β ν τ : ℝ) (c : ℕ)
     (hκ : 0 < κ) (hκOne : κ ≤ 1) (hβ : 0 < β)
-    (hν : 0 < ν) (hντ : ν ≤ τ) (hτ : τ ≤ κ / 32) (hf : ∀ t, 0 < f t) :
-    ∃ (δ μ σ : ℝ) (N T : ℕ), 0 < δ ∧ 0 < μ ∧ 0 < σ ∧
+    (hν : 0 < ν) (hντ : ν ≤ τ) (hτ : τ ≤ κ / 32) :
+    ∃ (μ σ : ℝ), 0 < μ ∧ 0 < σ ∧ μ ≤ σ ∧ σ ≤ κ / 10240 ∧
+      ∀ f : ℕ → ℝ, (∀ t, 0 < f t) → ∃ (δ : ℝ) (N T : ℕ), 0 < δ ∧
       ∀ {V : Type u} {I : Type v} [Fintype V] [Fintype I] [Nonempty I]
         (G : SimpleGraph V) (U : I → Finset V) (h a : ℕ)
         (assign : ↥((univ.biUnion U)ᶜ : Finset V) → I),
@@ -58,6 +59,10 @@ theorem exists_cluster_bounded_exception_reduction
     (by dsimp [κ']; linarith only [hτ]) hσ
   let δstar := min (κ'/20480) (ε*β/8)
   have hδstar : 0 < δstar := lt_min (by positivity) (by positivity)
+  have hμout : μ/2 ≤ 2*σ := by linarith only [hμσ,hσ]
+  have hσout : 2*σ ≤ κ/10240 := by dsimp [σ]; linarith
+  refine ⟨μ/2,2*σ,by positivity,by positivity,hμout,hσout,?_⟩
+  intro f hf
   let g (t : ℕ) := min (δstar/4) (f t/8)
   have hg (t : ℕ) : 0 < g t := lt_min (by positivity) (div_pos (hf t) (by norm_num))
   obtain ⟨ρ,hρ,hρPos,hρStep⟩ := exists_exceptional_degree_thresholds c g hg
@@ -89,7 +94,7 @@ theorem exists_cluster_bounded_exception_reduction
   let L := max ((T : ℝ)/δstar) (max (4*(T : ℝ)/(σ*β))
     (max (8*(T : ℝ)/(μ*β)) (8*((D : ℝ)+1)/(fmin*κ))))
   obtain ⟨N,hN⟩ := exists_nat_gt L
-  refine ⟨δ,μ/2,2*σ,max Nb N,T,hδ,by positivity,by positivity,?_⟩
+  refine ⟨δ,max Nb N,T,hδ,?_⟩
   intro V I _ _ _ G U h a oldAssign hOrder hDensity hUpper hI ha hExc hReg hNo hDis hCore hExterior hExp hAssigned
   let n := Fintype.card V
   let Z : Finset V := (univ.biUnion U)ᶜ
@@ -270,5 +275,40 @@ theorem exists_cluster_bounded_exception_reduction
   have he : ((F.neighborFinset v \ absorbAssignedCores W B assign j).card : ℝ) ≤
       (max a₁ D : ℕ) := by exact_mod_cast hError j v hv
   exact he.trans hFinalBound
+
+
+/-- Proposition 5.26. Choose all constants before the graph. The
+two absorptions and the intervening matching deletions leave at most
+a fixed number of exceptional vertices and meet the prescribed
+error function at the selected bound. -/
+theorem exists_cluster_bounded_exception_reduction
+    (κ β ν τ : ℝ) (c : ℕ) (f : ℕ → ℝ)
+    (hκ : 0 < κ) (hκOne : κ ≤ 1) (hβ : 0 < β)
+    (hν : 0 < ν) (hντ : ν ≤ τ) (hτ : τ ≤ κ / 32) (hf : ∀ t, 0 < f t) :
+    ∃ (δ μ σ : ℝ) (N T : ℕ), 0 < δ ∧ 0 < μ ∧ 0 < σ ∧
+      ∀ {V : Type u} {I : Type v} [Fintype V] [Fintype I] [Nonempty I]
+        (G : SimpleGraph V) (U : I → Finset V) (h a : ℕ)
+        (assign : ↥((univ.biUnion U)ᶜ : Finset V) → I),
+      N ≤ Fintype.card V → κ * Fintype.card V ≤ h → h ≤ Fintype.card V →
+      Fintype.card I ≤ 4 → (a : ℝ) ≤ δ * Fintype.card V →
+      (((univ.biUnion U)ᶜ : Finset V).card : ℝ) ≤ δ * Fintype.card V →
+      (ofSimpleGraph G).IsRegularOfDegree h → (ofSimpleGraph G).NoOddOverfull h →
+      (Pairwise fun i j => Disjoint (U i) (U j)) →
+      (∀ i, β * Fintype.card V ≤ (U i).card) →
+      (∀ i v, v ∈ U i → (G.neighborFinset v \ U i).card ≤ a) →
+      (∀ i, ExpandsInside (G.induce (U i : Set V)) ν τ univ) →
+      (clusterUnassignedEdges G U assign).card ≤ c * h →
+      ∃ (F : SimpleGraph V) (k t : ℕ) (W : I → Finset V),
+        F ≤ G ∧ k ≤ h ∧ 3 * h ≤ 4 * k ∧ t ≤ T ∧
+        Relation.ReflTransGen ClusterPerfectMatchingDeletion G F ∧
+        (ofSimpleGraph F).IsRegularOfDegree k ∧ (ofSimpleGraph F).NoOddOverfull k ∧
+        (Pairwise fun i j => Disjoint (W i) (W j)) ∧ (∀ i, U i ⊆ W i) ∧
+        ((univ.biUnion W)ᶜ : Finset V).card ≤ t ∧
+        (∀ i v, v ∈ W i → ((F.neighborFinset v \ W i).card : ℝ) ≤ f t * k) ∧
+        (∀ i, ExpandsInside (F.induce (W i : Set V)) μ σ univ) := by
+  obtain ⟨μ,σ,hμ,hσ,_,_,hReduce⟩ := exists_cluster_bounded_exception_reduction_uniform.{u,v}
+    κ β ν τ c hκ hκOne hβ hν hντ hτ
+  obtain ⟨δ,N,T,hδ,hResult⟩ := hReduce f hf
+  exact ⟨δ,μ,σ,N,T,hδ,hμ,hσ,hResult⟩
 
 end OverfullWork.ChenShan

@@ -15,12 +15,13 @@ noncomputable local instance (priority := high) lemma527CopyDecidableEq {V : Typ
     DecidableEq (Copies G) := Classical.decEq _
 
 set_option maxHeartbeats 2600000 in
-/-- Lemma 5.27, including the reserved joining matching or star when
-the four enlarged parts all have odd order. -/
-theorem chen_shan_lemma527 (t : ℕ) (α σ ν θ : ℝ)
+/-- Lemma 5.27 with robust parameters chosen before the target
+relative boundary error. -/
+theorem chen_shan_lemma527_uniform (t : ℕ) (α σ ν : ℝ)
     (hα : 0 < α) (hα₁ : α ≤ 1) (hν : 0 < ν) (hνσ : ν ≤ σ)
-    (hσα : σ ≤ α/8) (hθ : 0 < θ) :
-    ∃ (δ νout τout : ℝ) (N : ℕ), 0 < δ ∧ 0 < νout ∧ 0 < τout ∧ τout ≤ σ ∧
+    (hσα : σ ≤ α/8) :
+    ∃ (νout τout : ℝ), 0 < νout ∧ 0 < τout ∧ νout ≤ τout ∧ τout ≤ σ ∧
+      ∀ θ : ℝ, 0 < θ → ∃ (δ : ℝ) (N : ℕ), 0 < δ ∧
       ∀ {V : Type u} [Fintype V] [Nonempty V] {I : Type l} [Fintype I] [Nonempty I]
         (G : SimpleGraph V) (U : I → Finset V) (k a : ℕ),
       let n := Fintype.card V
@@ -52,8 +53,6 @@ theorem chen_shan_lemma527 (t : ℕ) (α σ ν θ : ℝ)
           ∀ b : Sym2 I, b ∈ F.edgeFinset → r₀ ≤ (ordinaryJoiningBundle R.supportGraph W b).card) := by
   let B : ℝ := ordinaryBoundaryPatternBound t
   have hB : 0 < B := by dsimp [B,ordinaryBoundaryPatternBound]; positivity
-  let θ' := min θ (1/10 : ℝ)
-  have hθ' : 0 < θ' := lt_min hθ (by norm_num)
   let γ := α/(3*B)
   have hγ : 0 < γ := by dsimp [γ]; positivity
   let τ₀ := min (σ/2) (α/(60*B))
@@ -72,18 +71,25 @@ theorem chen_shan_lemma527 (t : ℕ) (α σ ν θ : ℝ)
     apply hτBase.trans
     apply (div_le_iff₀ (by positivity : 0 < 60*B)).mpr
     linarith only [hα₁,hB₁]
-  obtain ⟨η,ε,K,hη,hη₁,hε,_,hError⟩ :=
-    exists_ordinary_boundary_error_parameters t θ' hθ'
   obtain ⟨εP,νP,NP,hεP,hνP,hPack⟩ :=
     exists_ordinary_completed_boundary_colors.{u,l,max u l} α γ ν σ τ₀
       hα hα₁ hγ hν hνσ hσα hτ₀
-  let ν₀ := min νP 1
-  have hν₀ : 0 < ν₀ := lt_min hνP zero_lt_one
+  let ν₀ := min νP τ₀
+  have hν₀ : 0 < ν₀ := lt_min hνP hτ₀
+  have hντOut : ν₀/2 ≤ 2*τ₀ := by
+    have hb : ν₀ ≤ τ₀ := min_le_right _ _
+    linarith only [hb,hτ₀]
+  refine ⟨ν₀/2,2*τ₀,by positivity,by positivity,hντOut,hτOutput,?_⟩
+  intro θ hθ
+  let θ' := min θ (1/10 : ℝ)
+  have hθ' : 0 < θ' := lt_min hθ (by norm_num)
+  obtain ⟨η,ε,K,hη,hη₁,hε,_,hError⟩ :=
+    exists_ordinary_boundary_error_parameters t θ' hθ'
   let δ := α*min ε εP
   have hδ : 0 < δ := mul_pos hα (lt_min hε hεP)
   obtain ⟨N,hOrder⟩ := exists_ordinary_boundary_order_threshold t NP α εP τ₀ ν₀
     hα hεP hτ₀ hν₀ (max K (6*B))
-  refine ⟨δ,ν₀/2,2*τ₀,N,hδ,by positivity,by positivity,hτOutput,?_⟩
+  refine ⟨δ,N,hδ,?_⟩
   intro V _ _ I _ _ G U k a n g hn hk hg hNo hI ht hDis hSize ha haδ hMin hExp
   have hkn : k ≤ n := by
     let v : V := Classical.choice inferInstance
@@ -195,7 +201,7 @@ theorem chen_shan_lemma527 (t : ℕ) (α σ ν θ : ℝ)
     (mul_le_mul_of_nonneg_left (by exact_mod_cast ht) (by norm_num)).trans (hOrders i).2.2.2.2.1
   obtain ⟨hW,hCover,hContain,hWMin,hWExp⟩ :=
     ordinary_boundary_absorb_reserved_exceptions (C j₀) hDis (hj₀.symm ▸ hEmpty)
-      R h a r₀ hReg hSimple hMinR hReserved ν₀ τ₀ hν₀.le (min_le_right _ _) hτ₀.le hτHalf
+      R h a r₀ hReg hSimple hMinR hReserved ν₀ τ₀ hν₀.le ((min_le_right _ _).trans (hτHalf.trans (by norm_num))) hτ₀.le hτHalf
       hRobust' hWindow hSurplus
   refine ⟨count,H,h,r₀,(C j₀).patternCore,hPerfect,hHDis,hReg,hNoR,hSimple,hR₀,hhr,
     hError'.trans (mul_le_mul_of_nonneg_right (min_le_left _ _) (Nat.cast_nonneg h)),
@@ -212,5 +218,46 @@ theorem chen_shan_lemma527 (t : ℕ) (α σ ν θ : ℝ)
     obtain ⟨b',hb',rfl⟩ := he.1
     exact (hReserved (.inr b') (decide_eq_true hb')).trans
       (card_le_card ((C j₀).joining_bundle_le_enlarged R.supportGraph b'.val))
+
+
+/-- Lemma 5.27, including the reserved joining matching or star when
+the four enlarged parts all have odd order. -/
+theorem chen_shan_lemma527 (t : ℕ) (α σ ν θ : ℝ)
+    (hα : 0 < α) (hα₁ : α ≤ 1) (hν : 0 < ν) (hνσ : ν ≤ σ)
+    (hσα : σ ≤ α/8) (hθ : 0 < θ) :
+    ∃ (δ νout τout : ℝ) (N : ℕ), 0 < δ ∧ 0 < νout ∧ 0 < τout ∧ τout ≤ σ ∧
+      ∀ {V : Type u} [Fintype V] [Nonempty V] {I : Type l} [Fintype I] [Nonempty I]
+        (G : SimpleGraph V) (U : I → Finset V) (k a : ℕ),
+      let n := Fintype.card V
+      let g := ofSimpleGraph G
+      N ≤ n → α*n ≤ (k : ℝ) →
+      g.IsRegularOfDegree k → g.NoOddOverfull k →
+      Fintype.card I ≤ 4 →
+      ((univ.biUnion U)ᶜ : Finset V).card ≤ t →
+      (Pairwise fun i j => Disjoint (U i) (U j)) →
+      (∀ i, α*n ≤ ((U i).card : ℝ)) →
+      1 ≤ a → (a : ℝ) ≤ δ*n →
+      (∀ i (v : ↥(U i)), k-a ≤ (g.supportGraph.induce (U i : Set V)).degree v) →
+      (∀ i, ExpandsInside (g.supportGraph.induce (U i : Set V)) ν σ univ) →
+      ∃ (count : OrdinaryBoundaryPattern I ↥((univ.biUnion U)ᶜ : Finset V) → ℕ)
+        (H : OrdinaryPatternColor count → Finset (Copies g)) (h r₀ : ℕ) (W : I → Finset V),
+      let R := boundaryGraphOfCopies g (univ \ univ.biUnion H)
+      (∀ c v, (quotientIncidences (ends g) (H c) v).card = 1) ∧
+      (Pairwise fun c c' => Disjoint (H c) (H c')) ∧
+      R.IsRegularOfDegree h ∧ R.NoOddOverfull h ∧ (∀ e, R.mult e ≤ 1) ∧
+      (k : ℝ) / (3 * ordinaryBoundaryPatternBound t) ≤ r₀ ∧ r₀ ≤ h ∧
+      (h : ℝ) - r₀ + a ≤ θ*h ∧ (Pairwise fun i j => Disjoint (W i) (W j)) ∧ univ.biUnion W = univ ∧
+      (∀ i, U i ⊆ W i) ∧
+      (∀ i (v : ↥(W i)), h - max a (h-r₀) ≤ (R.supportGraph.induce (W i : Set V)).degree v) ∧
+      (∀ i, ExpandsInside (R.supportGraph.induce (W i : Set V)) νout τout univ) ∧
+      (Fintype.card I = 4 → (∀ i, Odd (W i).card) →
+        ∃ F : SimpleGraph I,
+          ((∀ i, ∃! j, F.Adj i j) ∨ ∃ center, ∀ x y, F.Adj x y ↔ x ≠ y ∧ (x = center ∨ y = center)) ∧
+          (∀ A : Finset I, r₀ * OddCutDeficit.cutEdges F A ≤ R.cutSize (A.biUnion W)) ∧
+          ∀ b : Sym2 I, b ∈ F.edgeFinset → r₀ ≤ (ordinaryJoiningBundle R.supportGraph W b).card) := by
+  obtain ⟨νout,τout,hνout,hτout,_,hτle,hReduce⟩ :=
+    chen_shan_lemma527_uniform.{u,l} t α σ ν hα hα₁ hν hνσ hσα
+  obtain ⟨δ,N,hδ,hResult⟩ := hReduce θ hθ
+  exact ⟨δ,νout,τout,N,hδ,hνout,hτout,hτle,hResult⟩
 
 end OverfullWork.ChenShan
