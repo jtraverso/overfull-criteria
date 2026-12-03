@@ -13,13 +13,13 @@ open scoped Classical
 
 variable {V I : Type*} [Fintype V]
 
-/-- A cut refinement may shrink the core by one vertex. Transport
-the robust expansion of the old induced graph to the smaller core. -/
-theorem cluster_trimmed_core_expansion (G : SimpleGraph V) (U W : Finset V)
-    (hSub : W ⊆ U) (hDrop : (U \ W).card ≤ 1)
-    (ν τ : ℝ) (hν : 0 ≤ ν) (hνOne : ν ≤ 1) (hτ : 0 ≤ τ) (hτHalf : τ ≤ 1 / 2)
+/-- Transport robust expansion between two induced cores whose
+vertex sets differ by at most the allowed edit budget. -/
+theorem cluster_edited_core_expansion (G : SimpleGraph V) (U W : Finset V)
+    (ν τ e : ℝ) (hν : 0 ≤ ν) (hνOne : ν ≤ 1) (hτ : 0 ≤ τ) (hτHalf : τ ≤ 1 / 2)
     (hExp : ExpandsInside (G.induce (U : Set V)) ν τ univ)
-    (hWindow : 4 ≤ τ * (U.card : ℝ)) (hSurplus : 8 ≤ ν * (U.card : ℝ)) :
+    (hEdit : ((U \ W).card : ℝ) + ((W \ U).card : ℝ) ≤ e)
+    (hWindow : 4 * e ≤ τ * (U.card : ℝ)) (hSurplus : 8 * e ≤ ν * (U.card : ℝ)) :
     ExpandsInside (G.induce (W : Set V)) (ν / 2) (2 * τ) univ := by
   let eU : ↥U ↪ V := Function.Embedding.subtype _
   let eW : ↥W ↪ V := Function.Embedding.subtype _
@@ -34,13 +34,24 @@ theorem cluster_trimmed_core_expansion (G : SimpleGraph V) (U W : Finset V)
       exact mem_map.mpr ⟨⟨v,hv⟩,mem_univ _,rfl⟩
   have hOld := expandsInside_induced_image (G.induce (U : Set V)) G eU (fun _ _ => Iff.rfl) hExp
   rw [show univ.map eU = U from hMap U] at hOld
-  have hEdit : ((U \ W).card : ℝ) + ((W \ U).card : ℝ) ≤ 1 := by
-    rw [sdiff_eq_empty_iff_subset.mpr hSub,card_empty,Nat.cast_zero,add_zero]
-    exact_mod_cast hDrop
-  have hNew := expandsInside_of_small_edit G U W ν τ 1 hν hνOne hτ hτHalf
-    hOld hEdit (by simpa using hWindow) (by simpa using hSurplus)
+  have hNew := expandsInside_of_small_edit G U W ν τ e hν hνOne hτ hτHalf
+    hOld hEdit hWindow hSurplus
   apply expandsInside_of_induced_map (G.induce (W : Set V)) G eW (fun _ _ => Iff.rfl)
   rwa [show univ.map eW = W from hMap W]
+
+/-- A cut refinement may shrink the core by one vertex. Transport
+the robust expansion of the old induced graph to the smaller core. -/
+theorem cluster_trimmed_core_expansion (G : SimpleGraph V) (U W : Finset V)
+    (hSub : W ⊆ U) (hDrop : (U \ W).card ≤ 1)
+    (ν τ : ℝ) (hν : 0 ≤ ν) (hνOne : ν ≤ 1) (hτ : 0 ≤ τ) (hτHalf : τ ≤ 1 / 2)
+    (hExp : ExpandsInside (G.induce (U : Set V)) ν τ univ)
+    (hWindow : 4 ≤ τ * (U.card : ℝ)) (hSurplus : 8 ≤ ν * (U.card : ℝ)) :
+    ExpandsInside (G.induce (W : Set V)) (ν / 2) (2 * τ) univ := by
+  apply cluster_edited_core_expansion G U W ν τ 1 hν hνOne hτ hτHalf hExp
+  · rw [sdiff_eq_empty_iff_subset.mpr hSub,card_empty,Nat.cast_zero,add_zero]
+    exact_mod_cast hDrop
+  · simpa using hWindow
+  · simpa using hSurplus
 
 /-- In a refinement, a surviving vertex can acquire at most one
 new exterior neighbour for each vertex trimmed out of its core. -/

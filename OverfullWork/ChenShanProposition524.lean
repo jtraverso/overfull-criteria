@@ -20,7 +20,7 @@ than the assigned ones is linear in its regular degree. -/
 theorem exists_cluster_exceptional_boundary_reduction (κ β : ℝ) (t₀ : ℕ)
     (ht₀ : 40960020 ≤ t₀) (hκ : 0 < κ) (hκOne : κ ≤ 1) (hβ : 0 < β)
     (initial : ClusterRestartRequest (κ / 256)) :
-    ∃ (δ μ σ : ℝ) (N : ℕ), 0 < δ ∧ 0 < μ ∧ 0 < σ ∧
+    ∃ (δ μ σ : ℝ) (N : ℕ), 0 < δ ∧ 0 < μ ∧ 0 < σ ∧ μ ≤ σ ∧ σ ≤ κ / 8192 ∧
       ∀ {V : Type u} {I : Type v} [Fintype V] [Fintype I] [Nonempty I]
         (G₀ : SimpleGraph V) (U : I → Finset V) (k₀ a t : ℕ),
       let n := Fintype.card V
@@ -52,7 +52,9 @@ theorem exists_cluster_exceptional_boundary_reduction (κ β : ℝ) (t₀ : ℕ)
   obtain ⟨S,δ,N,hδ,hBudget⟩ := exists_cluster_scheduled_phase_budget.{u,v}
     κ β σ t₀ hκ hκOne hβ hσ hWindow initial
   obtain ⟨μ,_,_,hμ,_,hUniform⟩ := S.uniform_margins
-  refine ⟨δ,μ,σ,N,hδ,hμ,hσ,?_⟩
+  have hμσ := (hUniform 0 (by decide)).1.trans (S.phase 0).surplus_le_window
+  have hσcap : σ ≤ κ / 8192 := by dsimp [σ]; linarith only [hκ]
+  refine ⟨δ,μ,σ,N,hδ,hμ,hσ,hμσ,hσcap,?_⟩
   intro V I _ _ _ G₀ U k₀ a t n c₂ hN hDensity hOrder hI hReg hNo hDis
     hCore ha ht hExc hExterior hExp
   let B := ClusterRefinementFrame.initial G₀ k₀ U hDis
