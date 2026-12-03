@@ -31,7 +31,7 @@ def HasLemma530TwoOddBoundaryPalette (P : QuotientParts V Q) (G : MultiGraph V) 
     univ.biUnion H ∪ univ.biUnion L = P.real G
 
 omit [Fintype Q] in
-private theorem lemma530_ends_in_shore (P : QuotientParts V Q) (G : MultiGraph V)
+theorem lemma530_ends_in_shore (P : QuotientParts V Q) (G : MultiGraph V)
     (q : Q) (x : Copies G) (hx : x ∈ P.real G) :
     ¬ ((ends G x).1 ∈ P.shore {q} ∧ (ends G x).2 ∈ P.shore {q}) := by
   intro hh
@@ -39,7 +39,7 @@ private theorem lemma530_ends_in_shore (P : QuotientParts V Q) (G : MultiGraph V
   have h₂ : P.part (ends G x).2 = q := by simpa [QuotientParts.shore] using hh.2
   exact (P.mem_real_iff G x).mp hx (h₁.trans h₂.symm)
 
-private theorem lemma530_card_of_vertex_load {D : Type*} (items : Finset D)
+theorem lemma530_card_of_vertex_load {D : Type*} (items : Finset D)
     (vertices : D → Finset V) (a : ℕ)
     (hSeen : ∀ i ∈ items, (vertices i).Nonempty)
     (hLoad : ∀ v, (items.filter (fun i => v ∈ vertices i)).card ≤ a) :
